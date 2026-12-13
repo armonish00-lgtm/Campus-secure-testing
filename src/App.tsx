@@ -85,6 +85,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { evaluateBiometrics } from "./biometrics";
+import WebPortalLayout, { isWebPortalRole } from "./webPortalShell";
 import {
   AuditLogItem,
   LogFieldVisibility,
@@ -801,7 +802,6 @@ function BottomNav({ role, active, go }: { role: Role; active: Screen; go: (scre
     cso: [
       { screen: "home", label: "Overview", icon: <Shield size={20} /> },
       { screen: "scan", label: "Scan", icon: <ScanFace size={20} /> },
-      { screen: "campus-entries", label: "Entries", icon: <DoorOpen size={20} /> },
       { screen: "alerts", label: "Alerts", icon: <Bell size={20} /> },
     ],
     manager: [
@@ -821,7 +821,41 @@ function BottomNav({ role, active, go }: { role: Role; active: Screen; go: (scre
   ))}</nav>;
 }
 
-function Page({ children, nav, role, active, go }: { children: ReactNode; nav?: boolean; role: Role; active: Screen; go: (screen: Screen) => void }) {
+function Page({
+  children,
+  nav,
+  role,
+  active,
+  go,
+  webLayout = false,
+  session,
+  onLogout,
+  alertCount = 0,
+}: {
+  children: ReactNode;
+  nav?: boolean;
+  role: Role;
+  active: Screen;
+  go: (screen: Screen) => void;
+  webLayout?: boolean;
+  session?: StoredSession | null;
+  onLogout?: () => void;
+  alertCount?: number;
+}) {
+  if (webLayout && isWebPortalRole(role)) {
+    return (
+      <WebPortalLayout
+        role={role}
+        active={active}
+        go={go}
+        session={session}
+        onLogout={onLogout}
+        alertCount={alertCount}
+      >
+        {children}
+      </WebPortalLayout>
+    );
+  }
   return <main className={`phone-page ${nav ? "with-nav" : ""}`}>{children}{nav && <BottomNav role={role} active={active} go={go} />}</main>;
 }
 
@@ -4832,13 +4866,45 @@ function Assignments({
   editorRole?: AuditLogItem["editorRole"];
 }) {
   const { tr } = useLanguage();
+  const isCsoScope = editorRole === "CSO";
   const [editing, setEditing] = useState<number | null>(null);
   const [selectedOfficer, setSelectedOfficer] = useState("Vikram Das");
   const [startTime, setStartTime] = useState("08:00");
   const [endTime, setEndTime] = useState("16:00");
   const [reassignReason, setReassignReason] = useState("");
   const [reasonError, setReasonError] = useState("");
+  const [officerNames, setOfficerNames] = useState<string[]>(() =>
+    Array.from(new Set([...defaultSecurityDirectory.map(s => s.name), "Vikram Das", "Sarah John", "Ravi Menon"])),
+  );
   const [guards, setGuards] = useState([["Main Gate", "Arun Kumar", "08:00–16:00"], ["Block A", "Kavya Rao", "08:00–16:00"], ["Block B", "Joseph Mathew", "12:00–20:00"], ["Library Block", "Imran Ali", "08:00–16:00"], ["Hostel Gate", "Neha Singh", "16:00–00:00"]]);
+
+  useEffect(() => {
+    if (!isCsoScope) return;
+    let active = true;
+    (async () => {
+      const session = await getStoredSession();
+      const headers: Record<string, string> = session?.token
+        ? { Authorization: `Bearer ${session.token}` }
+        : {};
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/v1/guards/`, { headers });
+        if (!active || !res.ok) return;
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows.length > 0) {
+          const names = rows.map((r: any) => String(r?.name || "").trim()).filter(Boolean);
+          if (names.length > 0) {
+            setOfficerNames(Array.from(new Set([...names, "Vikram Das", "Sarah John", "Ravi Menon"])));
+          }
+        }
+      } catch {
+        // retain fallback officer list when offline
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isCsoScope]);
+
   const reassign = (index: number) => {
     if (!reassignReason.trim()) {
       setReasonError(tr("Please enter a comment or reason for reassignment.", "மறு ஒதுக்கீட்டிற்கான கருத்து அல்லது காரணத்தை உள்ளிடவும்."));
@@ -4856,7 +4922,7 @@ function Assignments({
         editedBy: editorName,
         editorRole,
         action: "Security Assignment Updated",
-        institution: "Institution B",
+        institution: isCsoScope ? "All institutions" : "Institution B",
         block: prev[0],
         actionDetails: `Reassigned ${prev[0]} from ${prev[1]} to ${selectedOfficer} (${nextShift})`,
         comments: reassignReason.trim(),
@@ -4877,8 +4943,8 @@ function Assignments({
       setReasonError("");
       return;
     }
-    const [currentStart, currentEnd] = guards[index][2].split("–");
-    setSelectedOfficer("Vikram Das");
+    const [currentStart = "08:00", currentEnd = "16:00"] = guards[index][2].split("–");
+    setSelectedOfficer(officerNames[0] || "Vikram Das");
     setStartTime(currentStart);
     setEndTime(currentEnd);
     setReassignReason("");
@@ -4887,16 +4953,112 @@ function Assignments({
   };
   return <>
     <TopBar
-      title={tr("Security assignments", "பாதுகாப்பு ஒதுக்கீடுகள்")}
-      subtitle={editorRole === "CSO" ? tr("All institutions · Security gates", "அனைத்து நிறுவனங்கள் · பாதுகாப்பு வாயில்கள்") : tr("Institution B · 5 blocks", "நிறுவனம் B · 5 தொகுதிகள்")}
+      title={isCsoScope ? tr("Block Assignments", "தொகுதி ஒதுக்கீடுகள்") : tr("Security assignments", "பாதுகாப்பு ஒதுக்கீடுகள்")}
+      subtitle={isCsoScope ? tr("All institutions · Security gates", "அனைத்து நிறுவனங்கள் · பாதுகாப்பு வாயில்கள்") : tr("Institution B · 5 blocks", "நிறுவனம் B · 5 தொகுதிகள்")}
       back={() => go("home")}
     />
     <div className="page-content">
-      <div className="assignment-list">{guards.map((guard, index) => <section key={guard[0]}><div className="block-icon"><Building2 size={20} /></div><div><span>{guard[0]}</span><strong>{guard[1]}</strong><small>{guard[2]} · {tr("On duty", "பணியில்")}</small></div>{editorRole === "CSO" && <button onClick={() => toggleReassignment(index)}>{editing === index ? tr("Cancel", "ரத்து செய்") : tr("Reassign", "மறு ஒதுக்கீடு")}</button>}{editorRole === "CSO" && editing === index && <div className="reassign-panel"><Field label={tr("Available security officer", "கிடைக்கும் பாதுகாப்பு அதிகாரி")}><select value={selectedOfficer} onChange={e => setSelectedOfficer(e.target.value)}><option>Vikram Das</option><option>Sarah John</option><option>Ravi Menon</option></select></Field><div className="two-fields"><label className="field"><span>{tr("Start Time", "தொடக்க நேரம்")}</span><input type="time" value={startTime} onChange={event => setStartTime(event.target.value)} /></label><label className="field"><span>{tr("End Time", "முடிவு நேரம்")}</span><input type="time" value={endTime} onChange={event => setEndTime(event.target.value)} /></label></div><label className="field"><span>{tr("Comment / Reason for Edit", "மாற்றத்திற்கான கருத்து / காரணம்")} <b>*</b></span><VoiceCommentField fieldId={`reassign-reason-${index}`} rows={2} value={reassignReason} onChangeValue={val => { setReassignReason(val); if (val.trim()) setReasonError(""); }} placeholder={tr("Enter reason for security reassignment...", "பாதுகாப்பு மறு ஒதுக்கீட்டுக்கான காரணத்தை உள்ளிடவும்...")} />{reasonError && <small className="field-error">{reasonError}</small>}</label><Button onClick={() => reassign(index)}>{tr("Confirm reassignment", "மறு ஒதுக்கீட்டை உறுதி செய்")}</Button></div>}</section>)}</div>
-      {editorRole === "CSO" && (
-        <Button variant="secondary" onClick={() => go("create-guard")} icon={<UserPlus size={17} />}>{tr("Manage securities & supervisors", "பாதுகாப்பு & மேற்பார்வையாளர்களை நிர்வகி")}</Button>
+      {isCsoScope ? (
+        <>
+          <div className="cso-directory-table-wrap">
+            <table className="cso-directory-table">
+              <thead>
+                <tr>
+                  <th>{tr("Block / Gate", "தொகுதி / வாயில்")}</th>
+                  <th>{tr("Assigned Officer", "ஒதுக்கப்பட்ட அதிகாரி")}</th>
+                  <th>{tr("Shift Timing", "ஷிப்ட் நேரம்")}</th>
+                  <th>{tr("Status", "நிலை")}</th>
+                  <th className="cso-action-col">{tr("Action", "செயல்")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {guards.map((guard, index) => (
+                  <tr key={guard[0]}>
+                    <td className="cso-emp-id">{guard[0]}</td>
+                    <td><strong>{guard[1]}</strong></td>
+                    <td>{guard[2]}</td>
+                    <td><Status tone="green">{tr("On duty", "பணியில்")}</Status></td>
+                    <td className="cso-action-col">
+                      <button
+                        type="button"
+                        className="cso-bulk-toggle-btn"
+                        style={{ height: "30px", padding: "0 10px", fontSize: "11px" }}
+                        onClick={() => toggleReassignment(index)}
+                      >
+                        {tr("Reassign", "மறு ஒதுக்கீடு")}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Button variant="secondary" onClick={() => go("create-guard")} icon={<UserPlus size={17} />}>{tr("Manage securities & supervisors", "பாதுகாப்பு & மேற்பார்வையாளர்களை நிர்வகி")}</Button>
+        </>
+      ) : (
+        <div className="assignment-list">{guards.map(guard => <section key={guard[0]}><div className="block-icon"><Building2 size={20} /></div><div><span>{guard[0]}</span><strong>{guard[1]}</strong><small>{guard[2]} · {tr("On duty", "பணியில்")}</small></div></section>)}</div>
       )}
     </div>
+
+    {isCsoScope && editing !== null && guards[editing] && (
+      <div className="dialog-backdrop" role="presentation" onClick={() => setEditing(null)}>
+        <section
+          className="confirm-dialog cso-detail-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cso-reassign-title"
+          onClick={e => e.stopPropagation()}
+        >
+          <div className="cso-modal-head">
+            <div>
+              <span className="overline">{tr("BLOCK REASSIGNMENT", "தொகுதி மறு ஒதுக்கீடு")}</span>
+              <h2 id="cso-reassign-title">{guards[editing][0]}</h2>
+            </div>
+            <button type="button" className="icon-btn" aria-label={tr("Close", "மூடு")} onClick={() => setEditing(null)}>
+              <X size={17} />
+            </button>
+          </div>
+          <div className="form-stack cso-edit-form">
+            <label className="field">
+              <span>{tr("Available security officer", "கிடைக்கும் பாதுகாப்பு அதிகாரி")}</span>
+              <select value={selectedOfficer} onChange={e => setSelectedOfficer(e.target.value)}>
+                {officerNames.map(name => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
+              </select>
+            </label>
+            <div className="two-fields">
+              <label className="field">
+                <span>{tr("Start Time", "தொடக்க நேரம்")}</span>
+                <input type="time" value={startTime} onChange={e => setStartTime(e.target.value)} />
+              </label>
+              <label className="field">
+                <span>{tr("End Time", "முடிவு நேரம்")}</span>
+                <input type="time" value={endTime} onChange={e => setEndTime(e.target.value)} />
+              </label>
+            </div>
+            <label className="field">
+              <span>{tr("Comment / Reason for Edit", "மாற்றத்திற்கான கருத்து / காரணம்")} <b>*</b></span>
+              <VoiceCommentField
+                fieldId={`cso-reassign-reason-${editing}`}
+                rows={2}
+                value={reassignReason}
+                onChangeValue={val => {
+                  setReassignReason(val);
+                  if (val.trim()) setReasonError("");
+                }}
+                placeholder={tr("Enter reason for security reassignment...", "பாதுகாப்பு மறு ஒதுக்கீட்டுக்கான காரணத்தை உள்ளிடவும்...")}
+              />
+              {reasonError && <small className="field-error">{reasonError}</small>}
+            </label>
+          </div>
+          <div className="dialog-actions">
+            <Button variant="secondary" onClick={() => setEditing(null)}>{tr("Cancel", "ரத்து செய்")}</Button>
+            <Button onClick={() => reassign(editing)}>{tr("Confirm reassignment", "மறு ஒதுக்கீட்டை உறுதி செய்")}</Button>
+          </div>
+        </section>
+      </div>
+    )}
   </>;
 }
 
@@ -5006,9 +5168,12 @@ function CreateGuard({
   const [selectedType, setSelectedType] = useState<"security" | "supervisor">(accountType);
   const isSupervisor = selectedType === "supervisor";
   const [creating, setCreating] = useState(false);
+  const [createMode, setCreateMode] = useState<"single" | "bulk">("single");
   const [created, setCreated] = useState(false);
   const [securities, setSecurities] = useState<SecurityDirectoryItem[]>(defaultSecurityDirectory);
   const [supervisors, setSupervisors] = useState<SupervisorDirectoryItem[]>(defaultSupervisorDirectory);
+  const [viewingSecurity, setViewingSecurity] = useState<SecurityDirectoryItem | null>(null);
+  const [viewingSupervisor, setViewingSupervisor] = useState<SupervisorDirectoryItem | null>(null);
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [secDraft, setSecDraft] = useState<SecurityDirectoryItem>(defaultSecurityDirectory[0]);
   const [supDraft, setSupDraft] = useState<SupervisorDirectoryItem>(defaultSupervisorDirectory[0]);
@@ -5018,8 +5183,7 @@ function CreateGuard({
   const [createError, setCreateError] = useState("");
   const [submittingCreate, setSubmittingCreate] = useState(false);
 
-  // Bulk import state (scoped separately to the currently visible Security or Supervisor section)
-  const [bulkOpen, setBulkOpen] = useState(false);
+  // Bulk import state (used inside the Create New User -> Bulk Creation mode)
   const [bulkFileName, setBulkFileName] = useState("");
   const [bulkSecRows, setBulkSecRows] = useState<BulkParsedSecurityRow[]>([]);
   const [bulkSupRows, setBulkSupRows] = useState<BulkParsedSupervisorRow[]>([]);
@@ -5136,9 +5300,13 @@ function CreateGuard({
   };
 
   const openCreateForm = (targetType: "security" | "supervisor") => {
+    setViewingSecurity(null);
+    setViewingSupervisor(null);
     setEditingKey(null);
     setEditError("");
     setCreated(false);
+    setCreateMode("single");
+    resetBulkState();
     prepareCreateDefaults(targetType);
     setCreating(true);
     window.scrollTo(0, 0);
@@ -5146,6 +5314,8 @@ function CreateGuard({
 
   const handleSelectTab = (nextType: "security" | "supervisor") => {
     setSelectedType(nextType);
+    setViewingSecurity(null);
+    setViewingSupervisor(null);
     setEditingKey(null);
     setEditError("");
     resetBulkState();
@@ -5153,6 +5323,7 @@ function CreateGuard({
 
   const handleSelectTypeInForm = (nextType: "security" | "supervisor") => {
     if (nextType === selectedType) return;
+    resetBulkState();
     prepareCreateDefaults(nextType);
   };
 
@@ -5503,6 +5674,8 @@ function CreateGuard({
 
   const startEditSecurity = (item: SecurityDirectoryItem) => {
     const key = `sec:${item.guardCode}`;
+    setViewingSecurity(null);
+    setViewingSupervisor(null);
     if (editingKey === key) {
       setEditingKey(null);
       setEditError("");
@@ -5516,6 +5689,8 @@ function CreateGuard({
 
   const startEditSupervisor = (item: SupervisorDirectoryItem) => {
     const key = `sup:${item.supervisorCode}`;
+    setViewingSecurity(null);
+    setViewingSupervisor(null);
     if (editingKey === key) {
       setEditingKey(null);
       setEditError("");
@@ -5913,6 +6088,15 @@ function CreateGuard({
   const validBulkCount = activeBulkRows.filter(r => !r.error).length;
 
   if (!creating) {
+    const editedSecurity =
+      editingKey && editingKey.startsWith("sec:")
+        ? securities.find(item => `sec:${item.guardCode}` === editingKey) || null
+        : null;
+    const editedSupervisor =
+      editingKey && editingKey.startsWith("sup:")
+        ? supervisors.find(item => `sup:${item.supervisorCode}` === editingKey) || null
+        : null;
+
     return <>
       <TopBar
         title={tr("Securities & Supervisors", "பாதுகாப்பு & மேற்பார்வையாளர்கள்")}
@@ -5925,11 +6109,12 @@ function CreateGuard({
         action={
           <button
             type="button"
-            className="icon-btn primary"
+            className="cso-plus-btn"
             onClick={() => openCreateForm(selectedType)}
-            aria-label={isSupervisor ? tr("Add supervisor", "மேற்பார்வையாளரைச் சேர்") : tr("Add security", "பாதுகாப்பு அதிகாரியைச் சேர்")}
+            title={tr("Create new user", "புதிய பயனரை உருவாக்கு")}
+            aria-label={tr("Create new user", "புதிய பயனரை உருவாக்கு")}
           >
-            <Plus size={19} />
+            <Plus size={16} />
           </button>
         }
       />
@@ -5938,7 +6123,7 @@ function CreateGuard({
           className="report-classification-row"
           role="tablist"
           aria-label={tr("Securities and supervisors", "பாதுகாப்பு மற்றும் மேற்பார்வையாளர்கள்")}
-          style={{ marginBottom: "12px" }}
+          style={{ marginBottom: "14px" }}
         >
           <button
             type="button"
@@ -5962,388 +6147,407 @@ function CreateGuard({
           </button>
         </div>
 
-        {/* Scoped section actions: Add Single or Bulk Import for the active section (Security OR Supervisor) */}
-        <section
-          style={{
-            marginBottom: "14px",
-            padding: "12px 14px",
-            borderRadius: "12px",
-            border: "1px solid #dbe4f0",
-            backgroundColor: "#f8fafc",
-          }}
-        >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "9px", minWidth: 0 }}>
-              <FileSpreadsheet size={18} color="#1d55a0" style={{ flexShrink: 0 }} />
-              <strong style={{ fontSize: "13px", color: "#0f172a", lineHeight: 1.3 }}>
-                {isSupervisor
-                  ? tr("Bulk import supervisors", "மேற்பார்வையாளர்களை மொத்தமாக இறக்குமதி செய்")
-                  : tr("Bulk import securities", "பாதுகாப்பு அதிகாரிகளை மொத்தமாக இறக்குமதி செய்")}
-              </strong>
-            </div>
-            <button
-              type="button"
-              className="btn secondary"
-              style={{
-                width: "auto",
-                minHeight: "32px",
-                padding: "0 12px",
-                fontSize: "12px",
-                fontWeight: 700,
-                borderRadius: "8px",
-                flexShrink: 0,
-                whiteSpace: "nowrap",
-              }}
-              onClick={() => {
-                setBulkOpen(cur => !cur);
-                setBulkError("");
-              }}
-            >
-              <UploadCloud size={14} />
-              {bulkOpen ? tr("Close", "மூடு") : tr("Import", "இறக்குமதி")}
-            </button>
-          </div>
-
-          {bulkOpen && (
-            <div style={{ marginTop: "12px", paddingTop: "12px", borderTop: "1px dashed #cbd5e1", display: "flex", flexDirection: "column", gap: "10px" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "8px", alignItems: "stretch" }}>
-                <button
-                  type="button"
-                  className="btn secondary"
-                  style={{ width: "100%", minHeight: "38px", padding: "0 12px", fontSize: "12px", fontWeight: 700, borderRadius: "10px" }}
-                  onClick={() => void handleDownloadBulkTemplate(selectedType)}
-                >
-                  <Download size={14} />
-                  {isSupervisor ? tr("Supervisor template (.xlsx)", "மேற்பார்வையாளர் மாதிரி (.xlsx)") : tr("Security template (.xlsx)", "பாதுகாப்பு மாதிரி (.xlsx)")}
-                </button>
-                <label
-                  style={{
-                    width: "100%",
-                    minHeight: "38px",
-                    padding: "0 12px",
-                    borderRadius: "10px",
-                    backgroundColor: "#1d55a0",
-                    color: "#fff",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "6px",
-                    fontSize: "12px",
-                    fontWeight: 700,
-                    cursor: "pointer",
-                    boxSizing: "border-box",
-                  }}
-                >
-                  <Upload size={14} />
-                  {tr("Upload spreadsheet", "அட்டவணை பதிவேற்று")}
-                  <input
-                    ref={bulkInputRef}
-                    type="file"
-                    accept=".xlsx,.xls,.csv"
-                    style={{ display: "none" }}
-                    onChange={handleBulkSpreadsheetUpload}
-                  />
-                </label>
-              </div>
-
-              {bulkFileName && (
-                <div style={{ fontSize: "12px", color: "#1e293b", fontWeight: 600 }}>
-                  File: {bulkFileName} · {activeBulkRows.length} row(s) detected ({validBulkCount} ready)
-                </div>
-              )}
-
-              {bulkError && (
-                <div className="login-error">
-                  <AlertTriangle size={14} />
-                  {bulkError}
-                </div>
-              )}
-
-              {bulkSummary && (
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "8px",
-                    padding: "9px 11px",
-                    borderRadius: "8px",
-                    backgroundColor: "#ecfdf5",
-                    border: "1px solid #a7f3d0",
-                    color: "#065f46",
-                    fontSize: "12px",
-                    fontWeight: 600,
-                  }}
-                >
-                  <CheckCircle2 size={15} />
-                  <span>{bulkSummary}</span>
-                </div>
-              )}
-
-              {activeBulkRows.length > 0 && (
-                <div style={{ overflowX: "auto", borderRadius: "8px", border: "1px solid #cbd5e1", backgroundColor: "#fff" }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px", textAlign: "left" }}>
-                    <thead>
-                      <tr style={{ backgroundColor: "#f1f5f9", color: "#334155" }}>
-                        <th style={{ padding: "6px 8px" }}>Row</th>
-                        <th style={{ padding: "6px 8px" }}>ID</th>
-                        <th style={{ padding: "6px 8px" }}>Name</th>
-                        <th style={{ padding: "6px 8px" }}>Institution</th>
-                        <th style={{ padding: "6px 8px" }}>Active</th>
-                        <th style={{ padding: "6px 8px" }}>Check</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {activeBulkRows.map(row => (
-                        <tr key={`${row.rowNum}-${isSupervisor ? (row as BulkParsedSupervisorRow).supervisor_code : (row as BulkParsedSecurityRow).guard_code}`} style={{ borderTop: "1px solid #e2e8f0" }}>
-                          <td style={{ padding: "6px 8px" }}>{row.rowNum}</td>
-                          <td style={{ padding: "6px 8px", fontWeight: 600 }}>
-                            {isSupervisor ? (row as BulkParsedSupervisorRow).supervisor_code || "—" : (row as BulkParsedSecurityRow).guard_code || "—"}
-                          </td>
-                          <td style={{ padding: "6px 8px" }}>{row.name || "—"}</td>
-                          <td style={{ padding: "6px 8px" }}>{row.institution}</td>
-                          <td style={{ padding: "6px 8px" }}>{row.is_active ? "Active" : "Inactive"}</td>
-                          <td style={{ padding: "6px 8px", color: row.error ? "#b91c1c" : "#047857", fontWeight: 600 }}>
-                            {row.error || "Ready"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-
-              {activeBulkRows.length > 0 && (
-                <Button
-                  type="button"
-                  disabled={bulkImporting || validBulkCount === 0}
-                  onClick={() => void handleConfirmBulkImport()}
-                >
-                  {bulkImporting
-                    ? tr("Importing accounts...", "கணக்குகள் இறக்குமதி செய்யப்படுகின்றன...")
-                    : isSupervisor
-                      ? tr(`Import ${validBulkCount} supervisor(s)`, `${validBulkCount} மேற்பார்வையாளர்களை இறக்குமதி செய்`)
-                      : tr(`Import ${validBulkCount} security account(s)`, `${validBulkCount} பாதுகாப்பு கணக்குகளை இறக்குமதி செய்`)}
-                </Button>
-              )}
-            </div>
-          )}
-        </section>
-
-        <div className="portal-user-list">
-          {!isSupervisor ? (
-            securities.map(item => {
-              const key = `sec:${item.guardCode}`;
-              const isEditing = editingKey === key;
-              const initials = item.name.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase() || "SG";
-              return (
-                <section key={item.id ?? item.guardCode}>
-                  <div className="person-avatar">{initials}</div>
-                  <div>
-                    <strong>{item.name}</strong>
-                    <span>{item.guardCode} · {item.institution} · {item.currentGate}</span>
-                    <small>{item.shiftName} ({item.shiftStart}–{item.shiftEnd}) · {item.phone}</small>
-                  </div>
-                  <Status tone={!item.isActive ? "red" : item.status === "On Duty" ? "green" : item.status === "Break" ? "amber" : "red"}>
-                    {!item.isActive ? tr("Inactive", "செயலற்றது") : item.status}
-                  </Status>
-                  <button
-                    type="button"
-                    className="user-edit-button"
-                    onClick={() => startEditSecurity(item)}
-                    aria-label={`Edit ${item.name}`}
-                    aria-expanded={isEditing}
-                    style={{ width: "auto", padding: "0 9px", display: "inline-flex", gap: "4px", fontSize: "9px", fontWeight: 700, color: "#1d55a0" }}
-                  >
-                    <Pencil size={13} />
-                    {isEditing ? tr("Close", "மூடு") : tr("Edit", "திருத்து")}
-                  </button>
-                  {isEditing && (
-                    <div className="portal-user-editor">
-                      <div className="audit-detail-title">{tr("EDIT SECURITY DETAILS", "பாதுகாப்பு விவரங்களைத் திருத்து")}</div>
-                      <div className="form-stack">
-                        <label className="field">
-                          <span>{tr("Full name", "முழுப் பெயர்")}</span>
-                          <input value={secDraft.name} onChange={e => setSecDraft(cur => ({ ...cur, name: e.target.value }))} />
-                        </label>
-                        <label className="field">
-                          <span>{tr("Security employee ID", "பாதுகாப்பு பணியாளர் எண்")}</span>
-                          <input value={secDraft.guardCode} onChange={e => setSecDraft(cur => ({ ...cur, guardCode: e.target.value }))} />
-                        </label>
-                        <label className="field">
-                          <span>{tr("Official mobile number", "கைபேசி எண்")}</span>
-                          <input type="tel" value={secDraft.phone} onChange={e => setSecDraft(cur => ({ ...cur, phone: e.target.value }))} />
-                        </label>
-                        <label className="field">
-                          <span>{tr("Institution", "நிறுவனம்")}</span>
-                          <select value={secDraft.institution} onChange={e => setSecDraft(cur => ({ ...cur, institution: e.target.value }))}>
-                            {institutionChoices.map(inst => <option key={inst} value={inst}>{inst}</option>)}
-                          </select>
-                        </label>
-                        <label className="field">
-                          <span>{tr("Assigned block or gate", "ஒதுக்கப்பட்ட தொகுதி அல்லது வாயில்")}</span>
-                          <input value={secDraft.currentGate} onChange={e => setSecDraft(cur => ({ ...cur, currentGate: e.target.value }))} />
-                        </label>
-                        <label className="field">
-                          <span>{tr("Shift name", "ஷிப்ட் பெயர்")}</span>
-                          <input value={secDraft.shiftName} onChange={e => setSecDraft(cur => ({ ...cur, shiftName: e.target.value }))} />
-                        </label>
-                        <div className="two-fields">
-                          <label className="field">
-                            <span>{tr("Shift starts", "ஷிப்ட் தொடக்கம்")}</span>
-                            <input value={secDraft.shiftStart} onChange={e => setSecDraft(cur => ({ ...cur, shiftStart: e.target.value }))} />
-                          </label>
-                          <label className="field">
-                            <span>{tr("Shift ends", "ஷிப்ட் முடிவு")}</span>
-                            <input value={secDraft.shiftEnd} onChange={e => setSecDraft(cur => ({ ...cur, shiftEnd: e.target.value }))} />
-                          </label>
-                        </div>
-                        <label className="field">
-                          <span>{tr("Duty status", "பணி நிலை")}</span>
-                          <select value={secDraft.status} onChange={e => setSecDraft(cur => ({ ...cur, status: e.target.value }))}>
-                            <option value="On Duty">On Duty</option>
-                            <option value="Break">Break</option>
-                            <option value="Off Duty">Off Duty</option>
-                          </select>
-                        </label>
-                        <div className={`account-status-control ${secDraft.isActive ? "active" : "disabled"}`}>
-                          <div>
-                            <strong>{tr("Account status", "கணக்கு நிலை")}</strong>
-                            <span>{secDraft.isActive ? tr("Active", "செயலில்") : tr("Inactive", "செயலற்றது")}</span>
-                          </div>
-                          <button
-                            type="button"
-                            className="status-switch"
-                            role="switch"
-                            aria-checked={secDraft.isActive}
-                            aria-label={`Set security account ${secDraft.isActive ? "inactive" : "active"}`}
-                            onClick={() => setSecDraft(cur => ({ ...cur, isActive: !cur.isActive }))}
-                          >
-                            <i />
-                          </button>
-                        </div>
-                        <label className="field">
-                          <span>{tr("Comment / Reason for Edit", "மாற்றத்திற்கான காரணம்")}</span>
-                          <textarea rows={2} value={editComment} onChange={e => setEditComment(e.target.value)} placeholder={tr("Optional reason or assignment update note...", "விருப்பக் குறிப்பு...")} />
-                        </label>
-                        {editError && <small className="field-error">{editError}</small>}
+        <div className="cso-directory-table-wrap">
+          <table className="cso-directory-table">
+            <thead>
+              <tr>
+                <th>{tr("Emp ID", "பணியாளர் எண்")}</th>
+                <th>{tr("Name", "பெயர்")}</th>
+                <th>{tr("Mobile No", "கைபேசி எண்")}</th>
+                <th>{tr("Institute", "நிறுவனம்")}</th>
+                <th>{tr("Assigned Block", "ஒதுக்கப்பட்ட தொகுதி")}</th>
+                <th className="cso-action-col">{tr("Action", "செயல்")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {!isSupervisor ? (
+                securities.map(item => (
+                  <tr key={item.id ?? item.guardCode}>
+                    <td className="cso-emp-id">{item.guardCode}</td>
+                    <td><strong>{item.name}</strong></td>
+                    <td>{item.phone || "—"}</td>
+                    <td>{item.institution}</td>
+                    <td>{item.currentGate}</td>
+                    <td className="cso-action-col">
+                      <div className="cso-row-actions">
+                        <button
+                          type="button"
+                          className="cso-icon-action view"
+                          onClick={() => {
+                            setEditingKey(null);
+                            setViewingSupervisor(null);
+                            setViewingSecurity(item);
+                          }}
+                          title={tr("View security details", "பாதுகாப்பு விவரங்களைப் பார்")}
+                          aria-label={`View ${item.name}`}
+                        >
+                          <Eye size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="cso-icon-action edit"
+                          onClick={() => startEditSecurity(item)}
+                          title={tr("Edit security details", "பாதுகாப்பு விவரங்களைத் திருத்து")}
+                          aria-label={`Edit ${item.name}`}
+                        >
+                          <Pencil size={15} />
+                        </button>
                       </div>
-                      <div className="editor-actions">
-                        <Button variant="secondary" onClick={() => setEditingKey(null)}>{tr("Cancel", "ரத்து செய்")}</Button>
-                        <Button onClick={() => void saveSecurityEdit(item)} disabled={savingEdit}>
-                          {savingEdit ? tr("Saving...", "சேமிக்கிறது...") : tr("Save changes", "மாற்றங்களைச் சேமி")}
-                        </Button>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                supervisors.map(item => (
+                  <tr key={item.id ?? item.supervisorCode}>
+                    <td className="cso-emp-id">{item.supervisorCode}</td>
+                    <td><strong>{item.name}</strong></td>
+                    <td>{item.phone || "—"}</td>
+                    <td>{item.institution}</td>
+                    <td>{item.assignedZone}</td>
+                    <td className="cso-action-col">
+                      <div className="cso-row-actions">
+                        <button
+                          type="button"
+                          className="cso-icon-action view"
+                          onClick={() => {
+                            setEditingKey(null);
+                            setViewingSecurity(null);
+                            setViewingSupervisor(item);
+                          }}
+                          title={tr("View supervisor details", "மேற்பார்வையாளர் விவரங்களைப் பார்")}
+                          aria-label={`View ${item.name}`}
+                        >
+                          <Eye size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="cso-icon-action edit"
+                          onClick={() => startEditSupervisor(item)}
+                          title={tr("Edit supervisor details", "மேற்பார்வையாளர் விவரங்களைத் திருத்து")}
+                          aria-label={`Edit ${item.name}`}
+                        >
+                          <Pencil size={15} />
+                        </button>
                       </div>
-                    </div>
-                  )}
-                </section>
-              );
-            })
-          ) : (
-            supervisors.map(item => {
-              const key = `sup:${item.supervisorCode}`;
-              const isEditing = editingKey === key;
-              const initials = item.name.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase() || "SP";
-              return (
-                <section key={item.id ?? item.supervisorCode}>
-                  <div className="person-avatar">{initials}</div>
-                  <div>
-                    <strong>{item.name}</strong>
-                    <span>{item.supervisorCode} · {item.institution} · {item.assignedZone}</span>
-                    <small>{item.department} · {item.phone || "—"}</small>
-                  </div>
-                  <Status tone={item.isActive ? "green" : "red"}>
-                    {item.isActive ? tr("Active", "செயலில்") : tr("Inactive", "செயலற்றது")}
-                  </Status>
-                  <button
-                    type="button"
-                    className="user-edit-button"
-                    onClick={() => startEditSupervisor(item)}
-                    aria-label={`Edit ${item.name}`}
-                    aria-expanded={isEditing}
-                    style={{ width: "auto", padding: "0 9px", display: "inline-flex", gap: "4px", fontSize: "9px", fontWeight: 700, color: "#1d55a0" }}
-                  >
-                    <Pencil size={13} />
-                    {isEditing ? tr("Close", "மூடு") : tr("Edit", "திருத்து")}
-                  </button>
-                  {isEditing && (
-                    <div className="portal-user-editor">
-                      <div className="audit-detail-title">{tr("EDIT SUPERVISOR DETAILS", "மேற்பார்வையாளர் விவரங்களைத் திருத்து")}</div>
-                      <div className="form-stack">
-                        <label className="field">
-                          <span>{tr("Full name", "முழுப் பெயர்")}</span>
-                          <input value={supDraft.name} onChange={e => setSupDraft(cur => ({ ...cur, name: e.target.value }))} />
-                        </label>
-                        <label className="field">
-                          <span>{tr("Supervisor employee ID", "மேற்பார்வையாளர் பணியாளர் எண்")}</span>
-                          <input value={supDraft.supervisorCode} onChange={e => setSupDraft(cur => ({ ...cur, supervisorCode: e.target.value }))} />
-                        </label>
-                        <label className="field">
-                          <span>{tr("Phone number", "கைபேசி எண்")}</span>
-                          <input type="tel" value={supDraft.phone} onChange={e => setSupDraft(cur => ({ ...cur, phone: e.target.value }))} />
-                        </label>
-                        <label className="field">
-                          <span>{tr("Institution", "நிறுவனம்")}</span>
-                          <select value={supDraft.institution} onChange={e => setSupDraft(cur => ({ ...cur, institution: e.target.value }))}>
-                            {institutionChoices.map(inst => <option key={inst} value={inst}>{inst}</option>)}
-                          </select>
-                        </label>
-                        <label className="field">
-                          <span>{tr("Department", "துறை")}</span>
-                          <input value={supDraft.department} onChange={e => setSupDraft(cur => ({ ...cur, department: e.target.value }))} />
-                        </label>
-                        <label className="field">
-                          <span>{tr("Assigned campus / zone", "ஒதுக்கப்பட்ட வளாகம் / மண்டலம்")}</span>
-                          <input value={supDraft.assignedZone} onChange={e => setSupDraft(cur => ({ ...cur, assignedZone: e.target.value }))} />
-                        </label>
-                        <div className={`account-status-control ${supDraft.isActive ? "active" : "disabled"}`}>
-                          <div>
-                            <strong>{tr("Account status", "கணக்கு நிலை")}</strong>
-                            <span>{supDraft.isActive ? tr("Active", "செயலில்") : tr("Inactive", "செயலற்றது")}</span>
-                          </div>
-                          <button
-                            type="button"
-                            className="status-switch"
-                            role="switch"
-                            aria-checked={supDraft.isActive}
-                            aria-label={`Set supervisor account ${supDraft.isActive ? "inactive" : "active"}`}
-                            onClick={() => setSupDraft(cur => ({ ...cur, isActive: !cur.isActive }))}
-                          >
-                            <i />
-                          </button>
-                        </div>
-                        <label className="field">
-                          <span>{tr("Comment / Reason for Edit", "மாற்றத்திற்கான காரணம்")}</span>
-                          <textarea rows={2} value={editComment} onChange={e => setEditComment(e.target.value)} placeholder={tr("Optional reason or scope update note...", "விருப்பக் குறிப்பு...")} />
-                        </label>
-                        {editError && <small className="field-error">{editError}</small>}
-                      </div>
-                      <div className="editor-actions">
-                        <Button variant="secondary" onClick={() => setEditingKey(null)}>{tr("Cancel", "ரத்து செய்")}</Button>
-                        <Button onClick={() => void saveSupervisorEdit(item)} disabled={savingEdit}>
-                          {savingEdit ? tr("Saving...", "சேமிக்கிறது...") : tr("Save changes", "மாற்றங்களைச் சேமி")}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </section>
-              );
-            })
-          )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
+
+      {(viewingSecurity || viewingSupervisor) && (
+        <div
+          className="dialog-backdrop"
+          role="presentation"
+          onClick={() => {
+            setViewingSecurity(null);
+            setViewingSupervisor(null);
+          }}
+        >
+          <section
+            className="confirm-dialog cso-detail-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cso-view-title"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="cso-modal-head">
+              <div>
+                <span className="overline">
+                  {viewingSecurity ? tr("SECURITY PROFILE", "பாதுகாப்பு விவரம்") : tr("SUPERVISOR PROFILE", "மேற்பார்வையாளர் விவரம்")}
+                </span>
+                <h2 id="cso-view-title">{viewingSecurity ? viewingSecurity.name : viewingSupervisor?.name}</h2>
+              </div>
+              <Status
+                tone={
+                  viewingSecurity
+                    ? !viewingSecurity.isActive
+                      ? "red"
+                      : viewingSecurity.status === "On Duty"
+                      ? "green"
+                      : viewingSecurity.status === "Break"
+                      ? "amber"
+                      : "red"
+                    : viewingSupervisor?.isActive
+                    ? "green"
+                    : "red"
+                }
+              >
+                {viewingSecurity
+                  ? !viewingSecurity.isActive
+                    ? tr("Inactive", "செயலற்றது")
+                    : viewingSecurity.status
+                  : viewingSupervisor?.isActive
+                  ? tr("Active", "செயலில்")
+                  : tr("Inactive", "செயலற்றது")}
+              </Status>
+            </div>
+            <dl className="cso-detail-grid">
+              <div>
+                <dt>{tr("Emp ID", "பணியாளர் எண்")}</dt>
+                <dd>{viewingSecurity ? viewingSecurity.guardCode : viewingSupervisor?.supervisorCode}</dd>
+              </div>
+              <div>
+                <dt>{tr("Name", "பெயர்")}</dt>
+                <dd>{viewingSecurity ? viewingSecurity.name : viewingSupervisor?.name}</dd>
+              </div>
+              <div>
+                <dt>{tr("Mobile No", "கைபேசி எண்")}</dt>
+                <dd>{(viewingSecurity ? viewingSecurity.phone : viewingSupervisor?.phone) || "—"}</dd>
+              </div>
+              <div>
+                <dt>{tr("Institute", "நிறுவனம்")}</dt>
+                <dd>{viewingSecurity ? viewingSecurity.institution : viewingSupervisor?.institution}</dd>
+              </div>
+              <div>
+                <dt>{tr("Assigned Block", "ஒதுக்கப்பட்ட தொகுதி")}</dt>
+                <dd>{viewingSecurity ? viewingSecurity.currentGate : viewingSupervisor?.assignedZone}</dd>
+              </div>
+              {viewingSecurity ? (
+                <>
+                  <div>
+                    <dt>{tr("Shift", "ஷிப்ட்")}</dt>
+                    <dd>{viewingSecurity.shiftName} ({viewingSecurity.shiftStart}–{viewingSecurity.shiftEnd})</dd>
+                  </div>
+                  <div>
+                    <dt>{tr("Account status", "கணக்கு நிலை")}</dt>
+                    <dd>{viewingSecurity.isActive ? tr("Active", "செயலில்") : tr("Inactive", "செயலற்றது")}</dd>
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <dt>{tr("Department", "துறை")}</dt>
+                  <dd>{viewingSupervisor?.department}</dd>
+                </div>
+              )}
+            </dl>
+            <div className="dialog-actions">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setViewingSecurity(null);
+                  setViewingSupervisor(null);
+                }}
+              >
+                {tr("Close", "மூடு")}
+              </Button>
+              <Button
+                icon={<Pencil size={15} />}
+                onClick={() => {
+                  if (viewingSecurity) {
+                    const target = viewingSecurity;
+                    setViewingSecurity(null);
+                    startEditSecurity(target);
+                  } else if (viewingSupervisor) {
+                    const target = viewingSupervisor;
+                    setViewingSupervisor(null);
+                    startEditSupervisor(target);
+                  }
+                }}
+              >
+                {tr("Edit details", "விவரங்களைத் திருத்து")}
+              </Button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {(editedSecurity || editedSupervisor) && (
+        <div className="dialog-backdrop" role="presentation" onClick={() => setEditingKey(null)}>
+          <section
+            className="confirm-dialog cso-detail-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cso-edit-title"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="cso-modal-head">
+              <div>
+                <span className="overline">
+                  {editedSecurity ? tr("EDIT SECURITY DETAILS", "பாதுகாப்பு விவரங்களைத் திருத்து") : tr("EDIT SUPERVISOR DETAILS", "மேற்பார்வையாளர் விவரங்களைத் திருத்து")}
+                </span>
+                <h2 id="cso-edit-title">{editedSecurity ? editedSecurity.name : editedSupervisor?.name}</h2>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={tr("Close", "மூடு")}
+                onClick={() => setEditingKey(null)}
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            {editedSecurity ? (
+              <div className="form-stack cso-edit-form">
+                <label className="field">
+                  <span>{tr("Full name", "முழுப் பெயர்")}</span>
+                  <input value={secDraft.name} onChange={e => setSecDraft(cur => ({ ...cur, name: e.target.value }))} />
+                </label>
+                <label className="field">
+                  <span>{tr("Security employee ID", "பாதுகாப்பு பணியாளர் எண்")}</span>
+                  <input value={secDraft.guardCode} onChange={e => setSecDraft(cur => ({ ...cur, guardCode: e.target.value }))} />
+                </label>
+                <label className="field">
+                  <span>{tr("Official mobile number", "கைபேசி எண்")}</span>
+                  <input type="tel" value={secDraft.phone} onChange={e => setSecDraft(cur => ({ ...cur, phone: e.target.value }))} />
+                </label>
+                <label className="field">
+                  <span>{tr("Institution", "நிறுவனம்")}</span>
+                  <select value={secDraft.institution} onChange={e => setSecDraft(cur => ({ ...cur, institution: e.target.value }))}>
+                    {institutionChoices.map(inst => <option key={inst} value={inst}>{inst}</option>)}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>{tr("Assigned block or gate", "ஒதுக்கப்பட்ட தொகுதி அல்லது வாயில்")}</span>
+                  <input value={secDraft.currentGate} onChange={e => setSecDraft(cur => ({ ...cur, currentGate: e.target.value }))} />
+                </label>
+                <label className="field">
+                  <span>{tr("Shift name", "ஷிப்ட் பெயர்")}</span>
+                  <input value={secDraft.shiftName} onChange={e => setSecDraft(cur => ({ ...cur, shiftName: e.target.value }))} />
+                </label>
+                <div className="two-fields">
+                  <label className="field">
+                    <span>{tr("Shift starts", "ஷிப்ட் தொடக்கம்")}</span>
+                    <input value={secDraft.shiftStart} onChange={e => setSecDraft(cur => ({ ...cur, shiftStart: e.target.value }))} />
+                  </label>
+                  <label className="field">
+                    <span>{tr("Shift ends", "ஷிப்ட் முடிவு")}</span>
+                    <input value={secDraft.shiftEnd} onChange={e => setSecDraft(cur => ({ ...cur, shiftEnd: e.target.value }))} />
+                  </label>
+                </div>
+                <label className="field">
+                  <span>{tr("Duty status", "பணி நிலை")}</span>
+                  <select value={secDraft.status} onChange={e => setSecDraft(cur => ({ ...cur, status: e.target.value }))}>
+                    <option value="On Duty">On Duty</option>
+                    <option value="Break">Break</option>
+                    <option value="Off Duty">Off Duty</option>
+                  </select>
+                </label>
+                <div className={`account-status-control ${secDraft.isActive ? "active" : "disabled"}`}>
+                  <div>
+                    <strong>{tr("Account status", "கணக்கு நிலை")}</strong>
+                    <span>{secDraft.isActive ? tr("Active", "செயலில்") : tr("Inactive", "செயலற்றது")}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="status-switch"
+                    role="switch"
+                    aria-checked={secDraft.isActive}
+                    aria-label={`Set security account ${secDraft.isActive ? "inactive" : "active"}`}
+                    onClick={() => setSecDraft(cur => ({ ...cur, isActive: !cur.isActive }))}
+                  >
+                    <i />
+                  </button>
+                </div>
+                <label className="field">
+                  <span>{tr("Comment / Reason for Edit", "மாற்றத்திற்கான காரணம்")}</span>
+                  <textarea rows={2} value={editComment} onChange={e => setEditComment(e.target.value)} placeholder={tr("Optional reason or assignment update note...", "விருப்பக் குறிப்பு...")} />
+                </label>
+                {editError && <small className="field-error">{editError}</small>}
+              </div>
+            ) : (
+              <div className="form-stack cso-edit-form">
+                <label className="field">
+                  <span>{tr("Full name", "முழுப் பெயர்")}</span>
+                  <input value={supDraft.name} onChange={e => setSupDraft(cur => ({ ...cur, name: e.target.value }))} />
+                </label>
+                <label className="field">
+                  <span>{tr("Supervisor employee ID", "மேற்பார்வையாளர் பணியாளர் எண்")}</span>
+                  <input value={supDraft.supervisorCode} onChange={e => setSupDraft(cur => ({ ...cur, supervisorCode: e.target.value }))} />
+                </label>
+                <label className="field">
+                  <span>{tr("Phone number", "கைபேசி எண்")}</span>
+                  <input type="tel" value={supDraft.phone} onChange={e => setSupDraft(cur => ({ ...cur, phone: e.target.value }))} />
+                </label>
+                <label className="field">
+                  <span>{tr("Institution", "நிறுவனம்")}</span>
+                  <select value={supDraft.institution} onChange={e => setSupDraft(cur => ({ ...cur, institution: e.target.value }))}>
+                    {institutionChoices.map(inst => <option key={inst} value={inst}>{inst}</option>)}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>{tr("Department", "துறை")}</span>
+                  <input value={supDraft.department} onChange={e => setSupDraft(cur => ({ ...cur, department: e.target.value }))} />
+                </label>
+                <label className="field">
+                  <span>{tr("Assigned campus / zone", "ஒதுக்கப்பட்ட வளாகம் / மண்டலம்")}</span>
+                  <input value={supDraft.assignedZone} onChange={e => setSupDraft(cur => ({ ...cur, assignedZone: e.target.value }))} />
+                </label>
+                <div className={`account-status-control ${supDraft.isActive ? "active" : "disabled"}`}>
+                  <div>
+                    <strong>{tr("Account status", "கணக்கு நிலை")}</strong>
+                    <span>{supDraft.isActive ? tr("Active", "செயலில்") : tr("Inactive", "செயலற்றது")}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="status-switch"
+                    role="switch"
+                    aria-checked={supDraft.isActive}
+                    aria-label={`Set supervisor account ${supDraft.isActive ? "inactive" : "active"}`}
+                    onClick={() => setSupDraft(cur => ({ ...cur, isActive: !cur.isActive }))}
+                  >
+                    <i />
+                  </button>
+                </div>
+                <label className="field">
+                  <span>{tr("Comment / Reason for Edit", "மாற்றத்திற்கான காரணம்")}</span>
+                  <textarea rows={2} value={editComment} onChange={e => setEditComment(e.target.value)} placeholder={tr("Optional reason or scope update note...", "விருப்பக் குறிப்பு...")} />
+                </label>
+                {editError && <small className="field-error">{editError}</small>}
+              </div>
+            )}
+
+            <div className="dialog-actions">
+              <Button variant="secondary" onClick={() => setEditingKey(null)}>{tr("Cancel", "ரத்து செய்")}</Button>
+              <Button
+                disabled={savingEdit}
+                onClick={() => {
+                  if (editedSecurity) void saveSecurityEdit(editedSecurity);
+                  else if (editedSupervisor) void saveSupervisorEdit(editedSupervisor);
+                }}
+              >
+                {savingEdit ? tr("Saving...", "சேமிக்கிறது...") : tr("Save changes", "மாற்றங்களைச் சேமி")}
+              </Button>
+            </div>
+          </section>
+        </div>
+      )}
     </>;
   }
 
   return <>
     <TopBar
-      title={isSupervisor ? tr("Create supervisor", "மேற்பார்வையாளரை உருவாக்கு") : tr("Create security", "பாதுகாப்பு கணக்கை உருவாக்கு")}
+      title={tr("Create new user", "புதிய பயனரை உருவாக்கு")}
       subtitle={isCsoScope ? tr("All institutions · CSO directory", "அனைத்து நிறுவனங்கள் · CSO பட்டியல்") : tr("Securities & Supervisors", "பாதுகாப்பு & மேற்பார்வையாளர்கள்")}
       back={() => setCreating(false)}
+      action={
+        <button
+          type="button"
+          className="cso-bulk-toggle-btn"
+          onClick={() => {
+            if (createMode === "single") {
+              setCreateMode("bulk");
+              setCreateError("");
+            } else {
+              setCreateMode("single");
+              setBulkError("");
+              setBulkSummary("");
+            }
+          }}
+        >
+          {createMode === "single" ? <UploadCloud size={15} /> : <UserPlus size={15} />}
+          {createMode === "single" ? tr("Bulk Creation", "மொத்த உருவாக்கம்") : tr("Create Single", "தனிப் பயனர்")}
+        </button>
+      }
     />
-    <form className="page-content form-page" onSubmit={handleCreateGuard}>
+    <div className="page-content form-page">
       <div className="form-section-title"><span>1</span><div><strong>{tr("Select user role", "பயனர் பதவியைத் தேர்ந்தெடுக்கவும்")}</strong></div></div>
       <div className="form-stack guard-form" style={{ marginBottom: "14px" }}>
-        <label className="field">
+        <label className="field" style={{ gridColumn: "1 / -1" }}>
           <span>{tr("Account type", "கணக்கு வகை")} <b>*</b></span>
           <div className="report-classification-row" role="group" aria-label={tr("Account type", "கணக்கு வகை")}>
             <button
@@ -6365,41 +6569,158 @@ function CreateGuard({
           </div>
         </label>
       </div>
-      <div className="form-section-title"><span>2</span><div><strong>{isSupervisor ? tr("Supervisor identity", "மேற்பார்வையாளர் அடையாளம்") : tr("Security identity", "பாதுகாப்பு அடையாளம்")}</strong></div></div>
-      <div className="form-stack guard-form">
-        <label className="field"><span>{tr("Full name", "முழுப் பெயர்")} <b>*</b></span><input required placeholder={tr("Enter the officer's legal name", "அதிகாரியின் முழுப் பெயரை உள்ளிடவும்")} value={guardName} onChange={e => setGuardName(e.target.value)} /></label>
-        <label className="field"><span>{isSupervisor ? tr("Supervisor employee ID", "மேற்பார்வையாளர் பணியாளர் எண்") : tr("Security employee ID", "பாதுகாப்பு பணியாளர் எண்")} <b>*</b></span><input required placeholder={isSupervisor ? "e.g. SUP-02" : "e.g. SG-105"} value={guardId} onChange={e => setGuardId(e.target.value)} /></label>
-        <label className="field"><span>{tr("Employment type", "வேலை வகை")} <b>*</b></span><select required value={employmentType} onChange={e => setEmploymentType(e.target.value)}><option value="Full-time">{translateEmploymentType(isTamil, "Full-time")}</option><option value="Contract">{translateEmploymentType(isTamil, "Contract")}</option>{!isSupervisor && <option value="Relief security">{translateEmploymentType(isTamil, "Relief security")}</option>}</select></label>
-        <label className="field"><span>{tr("Date of joining", "சேர்ந்த தேதி")} <b>*</b></span><input required type="date" defaultValue="2025-06-16" /></label>
-      </div>
-      <div className="form-section-title"><span>3</span><div><strong>{tr("Contact and sign-in", "தொடர்பு & உள்நுழைவு")}</strong></div></div>
-      <div className="form-stack guard-form">
-        <label className="field"><span>{tr("Official mobile number", "அதிகாரப்பூர்வ கைபேசி எண்")} <b>*</b></span><input required type="tel" placeholder={tr("Enter 10-digit mobile number", "10 இலக்க கைபேசி எண்ணை உள்ளிடவும்")} value={mobileNumber} onChange={e => setMobileNumber(e.target.value)} /></label>
-        <label className="field"><span>{tr("Emergency contact", "அவசர தொடர்பு")} <b>*</b></span><input required type="tel" placeholder={tr("Enter emergency contact number", "அவசர தொடர்பு எண்ணை உள்ளிடவும்")} defaultValue="9876501234" /></label>
-      </div>
-      <div className="form-section-title"><span>4</span><div><strong>{isSupervisor ? tr("Supervisor scope & shift", "மேற்பார்வையாளர் வரம்பு & ஷிப்ட்") : tr("Duty assignment", "பணி ஒதுக்கீடு")}</strong></div></div>
-      <div className="form-stack guard-form">
-        <label className="field">
-          <span>{tr("Institution", "நிறுவனம்")} <b>*</b></span>
-          {isCsoScope ? (
-            <select required value={guardInstitution} onChange={e => setGuardInstitution(e.target.value)}>
-              {institutionChoices.map(inst => <option key={inst} value={inst}>{inst}</option>)}
-            </select>
-          ) : (
-            <input required value="Institution B" readOnly />
+
+      {createMode === "single" ? (
+        <form onSubmit={handleCreateGuard}>
+          <div className="form-section-title"><span>2</span><div><strong>{isSupervisor ? tr("Supervisor identity", "மேற்பார்வையாளர் அடையாளம்") : tr("Security identity", "பாதுகாப்பு அடையாளம்")}</strong></div></div>
+          <div className="form-stack guard-form">
+            <label className="field"><span>{tr("Full name", "முழுப் பெயர்")} <b>*</b></span><input required placeholder={tr("Enter the officer's legal name", "அதிகாரியின் முழுப் பெயரை உள்ளிடவும்")} value={guardName} onChange={e => setGuardName(e.target.value)} /></label>
+            <label className="field"><span>{isSupervisor ? tr("Supervisor employee ID", "மேற்பார்வையாளர் பணியாளர் எண்") : tr("Security employee ID", "பாதுகாப்பு பணியாளர் எண்")} <b>*</b></span><input required placeholder={isSupervisor ? "e.g. SUP-02" : "e.g. SG-105"} value={guardId} onChange={e => setGuardId(e.target.value)} /></label>
+            <label className="field"><span>{tr("Employment type", "வேலை வகை")} <b>*</b></span><select required value={employmentType} onChange={e => setEmploymentType(e.target.value)}><option value="Full-time">{translateEmploymentType(isTamil, "Full-time")}</option><option value="Contract">{translateEmploymentType(isTamil, "Contract")}</option>{!isSupervisor && <option value="Relief security">{translateEmploymentType(isTamil, "Relief security")}</option>}</select></label>
+            <label className="field"><span>{tr("Date of joining", "சேர்ந்த தேதி")} <b>*</b></span><input required type="date" defaultValue="2025-06-16" /></label>
+          </div>
+          <div className="form-section-title"><span>3</span><div><strong>{tr("Contact and sign-in", "தொடர்பு & உள்நுழைவு")}</strong></div></div>
+          <div className="form-stack guard-form">
+            <label className="field"><span>{tr("Official mobile number", "அதிகாரப்பூர்வ கைபேசி எண்")} <b>*</b></span><input required type="tel" placeholder={tr("Enter 10-digit mobile number", "10 இலக்க கைபேசி எண்ணை உள்ளிடவும்")} value={mobileNumber} onChange={e => setMobileNumber(e.target.value)} /></label>
+            <label className="field"><span>{tr("Emergency contact", "அவசர தொடர்பு")} <b>*</b></span><input required type="tel" placeholder={tr("Enter emergency contact number", "அவசர தொடர்பு எண்ணை உள்ளிடவும்")} defaultValue="9876501234" /></label>
+          </div>
+          <div className="form-section-title"><span>4</span><div><strong>{isSupervisor ? tr("Supervisor scope & shift", "மேற்பார்வையாளர் வரம்பு & ஷிப்ட்") : tr("Duty assignment", "பணி ஒதுக்கீடு")}</strong></div></div>
+          <div className="form-stack guard-form">
+            <label className="field">
+              <span>{tr("Institution", "நிறுவனம்")} <b>*</b></span>
+              {isCsoScope ? (
+                <select required value={guardInstitution} onChange={e => setGuardInstitution(e.target.value)}>
+                  {institutionChoices.map(inst => <option key={inst} value={inst}>{inst}</option>)}
+                </select>
+              ) : (
+                <input required value="Institution B" readOnly />
+              )}
+            </label>
+            <label className="field"><span>{isSupervisor ? tr("Assigned campus / block", "ஒதுக்கப்பட்ட வளாகம் / தொகுதி") : tr("Assigned block or gate", "ஒதுக்கப்பட்ட தொகுதி அல்லது வாயில்")} <b>*</b></span><select required value={assignedPost} onChange={e => setAssignedPost(e.target.value)}>{postOptions.map(opt => <option key={opt}>{opt}</option>)}</select></label>
+            <div className="two-fields">
+              <label className="field"><span>{tr("Shift starts", "ஷிப்ட் தொடக்கம்")} <b>*</b></span><input required type="time" value={shiftStart} onChange={e => setShiftStart(e.target.value)} /></label>
+              <label className="field"><span>{tr("Shift ends", "ஷிப்ட் முடிவு")} <b>*</b></span><input required type="time" value={shiftEnd} onChange={e => setShiftEnd(e.target.value)} /></label>
+            </div>
+            <label className="field"><span>{tr("Comments / Reason", "கருத்துகள் / காரணம்")}</span><textarea rows={3} placeholder={tr("Optional onboarding or assignment notes", "விருப்ப பணி ஒதுக்கீட்டு குறிப்புகள்")} value={supervisorNotes} onChange={e => setSupervisorNotes(e.target.value)} /></label>
+          </div>
+          {createError && <div className="login-error" style={{ marginBottom: "10px" }}><AlertTriangle size={14} />{createError}</div>}
+          <label className="confirmation-check"><input required type="checkbox" defaultChecked /><span>{tr("I confirm that the employment details and initial duty assignment are correct.", "பணி விவரங்கள் மற்றும் ஆரம்பப் பணி ஒதுக்கீடு சரியானவை என உறுதிப்படுத்துகிறேன்.")} <b>*</b></span></label>
+          <Button type="submit" disabled={submittingCreate} icon={<UserPlus size={17} />}>{submittingCreate ? tr("Creating...", "உருவாக்கப்படுகிறது...") : isSupervisor ? tr("Create supervisor account", "மேற்பார்வையாளர் கணக்கை உருவாக்கு") : tr("Create security account", "பாதுகாப்பு கணக்கை உருவாக்கு")}</Button>
+        </form>
+      ) : (
+        <div className="cso-bulk-panel">
+          <div className="form-section-title">
+            <span>2</span>
+            <div>
+              <strong>
+                {isSupervisor
+                  ? tr("Bulk import supervisors", "மேற்பார்வையாளர்களை மொத்தமாக இறக்குமதி செய்")
+                  : tr("Bulk import securities", "பாதுகாப்பு அதிகாரிகளை மொத்தமாக இறக்குமதி செய்")}
+              </strong>
+            </div>
+          </div>
+          <p className="cso-bulk-hint">
+            {isSupervisor
+              ? tr("Download the supervisor spreadsheet template, fill in details, and upload to create multiple supervisor accounts.", "மேற்பார்வையாளர் அட்டவணை மாதிரியைப் பதிவிறக்கி விவரங்களை நிரப்பி பதிவேற்றவும்.")
+              : tr("Download the security spreadsheet template, fill in details, and upload to create multiple security accounts.", "பாதுகாப்பு அட்டவணை மாதிரியைப் பதிவிறக்கி விவரங்களை நிரப்பி பதிவேற்றவும்.")}
+          </p>
+          <div className="cso-bulk-actions">
+            <button
+              type="button"
+              className="btn secondary"
+              onClick={() => void handleDownloadBulkTemplate(selectedType)}
+            >
+              <Download size={15} />
+              {isSupervisor ? tr("Supervisor template (.xlsx)", "மேற்பார்வையாளர் மாதிரி (.xlsx)") : tr("Security template (.xlsx)", "பாதுகாப்பு மாதிரி (.xlsx)")}
+            </button>
+            <label className="btn primary cso-upload-label">
+              <Upload size={15} />
+              {tr("Upload spreadsheet", "அட்டவணை பதிவேற்று")}
+              <input
+                ref={bulkInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                style={{ display: "none" }}
+                onChange={handleBulkSpreadsheetUpload}
+              />
+            </label>
+          </div>
+
+          {bulkFileName && (
+            <div className="cso-bulk-meta">
+              <FileSpreadsheet size={15} />
+              <span>File: {bulkFileName} · {activeBulkRows.length} row(s) detected ({validBulkCount} ready)</span>
+            </div>
           )}
-        </label>
-        <label className="field"><span>{isSupervisor ? tr("Assigned campus / block", "ஒதுக்கப்பட்ட வளாகம் / தொகுதி") : tr("Assigned block or gate", "ஒதுக்கப்பட்ட தொகுதி அல்லது வாயில்")} <b>*</b></span><select required value={assignedPost} onChange={e => setAssignedPost(e.target.value)}>{postOptions.map(opt => <option key={opt}>{opt}</option>)}</select></label>
-        <div className="two-fields">
-          <label className="field"><span>{tr("Shift starts", "ஷிப்ட் தொடக்கம்")} <b>*</b></span><input required type="time" value={shiftStart} onChange={e => setShiftStart(e.target.value)} /></label>
-          <label className="field"><span>{tr("Shift ends", "ஷிப்ட் முடிவு")} <b>*</b></span><input required type="time" value={shiftEnd} onChange={e => setShiftEnd(e.target.value)} /></label>
+
+          {bulkError && (
+            <div className="login-error">
+              <AlertTriangle size={14} />
+              {bulkError}
+            </div>
+          )}
+
+          {bulkSummary && (
+            <div className="cso-bulk-success">
+              <CheckCircle2 size={15} />
+              <span>{bulkSummary}</span>
+            </div>
+          )}
+
+          {activeBulkRows.length > 0 && (
+            <div className="bulk-preview-table-wrap">
+              <table className="cso-directory-table">
+                <thead>
+                  <tr>
+                    <th>Row</th>
+                    <th>Emp ID</th>
+                    <th>Name</th>
+                    <th>Institute</th>
+                    <th>Active</th>
+                    <th>Check</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {activeBulkRows.map(row => (
+                    <tr key={`${row.rowNum}-${isSupervisor ? (row as BulkParsedSupervisorRow).supervisor_code : (row as BulkParsedSecurityRow).guard_code}`}>
+                      <td>{row.rowNum}</td>
+                      <td className="cso-emp-id">
+                        {isSupervisor ? (row as BulkParsedSupervisorRow).supervisor_code || "—" : (row as BulkParsedSecurityRow).guard_code || "—"}
+                      </td>
+                      <td>{row.name || "—"}</td>
+                      <td>{row.institution}</td>
+                      <td>{row.is_active ? "Active" : "Inactive"}</td>
+                      <td style={{ color: row.error ? "#b91c1c" : "#047857", fontWeight: 600 }}>
+                        {row.error || "Ready"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <div className="cso-bulk-footer">
+            {activeBulkRows.length > 0 && (
+              <Button
+                type="button"
+                disabled={bulkImporting || validBulkCount === 0}
+                onClick={() => void handleConfirmBulkImport()}
+              >
+                {bulkImporting
+                  ? tr("Importing accounts...", "கணக்குகள் இறக்குமதி செய்யப்படுகின்றன...")
+                  : isSupervisor
+                    ? tr(`Import ${validBulkCount} supervisor(s)`, `${validBulkCount} மேற்பார்வையாளர்களை இறக்குமதி செய்`)
+                    : tr(`Import ${validBulkCount} security account(s)`, `${validBulkCount} பாதுகாப்பு கணக்குகளை இறக்குமதி செய்`)}
+              </Button>
+            )}
+            <Button variant="secondary" type="button" onClick={() => setCreating(false)}>
+              {tr("Back to Securities & Supervisors", "பாதுகாப்பு & மேற்பார்வையாளர் பட்டியலுக்குத் திரும்பு")}
+            </Button>
+          </div>
         </div>
-        <label className="field"><span>{tr("Comments / Reason", "கருத்துகள் / காரணம்")}</span><textarea rows={3} placeholder={tr("Optional onboarding or assignment notes", "விருப்ப பணி ஒதுக்கீட்டு குறிப்புகள்")} value={supervisorNotes} onChange={e => setSupervisorNotes(e.target.value)} /></label>
-      </div>
-      {createError && <div className="login-error" style={{ marginBottom: "10px" }}><AlertTriangle size={14} />{createError}</div>}
-      <label className="confirmation-check"><input required type="checkbox" defaultChecked /><span>{tr("I confirm that the employment details and initial duty assignment are correct.", "பணி விவரங்கள் மற்றும் ஆரம்பப் பணி ஒதுக்கீடு சரியானவை என உறுதிப்படுத்துகிறேன்.")} <b>*</b></span></label>
-      <Button type="submit" disabled={submittingCreate} icon={<UserPlus size={17} />}>{submittingCreate ? tr("Creating...", "உருவாக்கப்படுகிறது...") : isSupervisor ? tr("Create supervisor account", "மேற்பார்வையாளர் கணக்கை உருவாக்கு") : tr("Create security account", "பாதுகாப்பு கணக்கை உருவாக்கு")}</Button>
-    </form>
+      )}
+    </div>
   </>;
 }
 
@@ -7758,46 +8079,571 @@ function AccessDenied({ role, go }: { role: Role; go: (screen: Screen) => void }
   </>;
 }
 
+function PersonAnalyticsPieCard({
+  cardClassName,
+  overline,
+  title,
+  actionLabel,
+  onAction,
+  primary,
+  secondary,
+  totalLabel,
+  emptyLabel,
+  loading = false,
+  loadingLabel = "Loading live person analytics...",
+  controls,
+}: {
+  cardClassName: string;
+  overline: string;
+  title: string;
+  actionLabel: string;
+  onAction: () => void;
+  primary: { label: string; sub: string; count: number; color: string };
+  secondary: { label: string; sub: string; count: number; color: string };
+  totalLabel: string;
+  emptyLabel: string;
+  loading?: boolean;
+  loadingLabel?: string;
+  controls?: ReactNode;
+}) {
+  const [hoveredSegment, setHoveredSegment] = useState<"primary" | "secondary" | null>(null);
+  const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
+
+  const pieTotal = primary.count + secondary.count;
+  const primaryPct = pieTotal > 0 ? (primary.count / pieTotal) * 100 : 0;
+  const secondaryPct = pieTotal > 0 ? 100 - primaryPct : 0;
+  const formatPct = (val: number) => (pieTotal === 0 ? "0%" : `${val.toFixed(1)}%`);
+  const primaryAngle = pieTotal > 0 ? (primary.count / pieTotal) * 360 : 0;
+
+  const buildPieWedgePath = (cx: number, cy: number, r: number, startDeg: number, endDeg: number) => {
+    const rad = (deg: number) => ((deg - 90) * Math.PI) / 180;
+    const x1 = cx + r * Math.cos(rad(startDeg));
+    const y1 = cy + r * Math.sin(rad(startDeg));
+    const x2 = cx + r * Math.cos(rad(endDeg));
+    const y2 = cy + r * Math.sin(rad(endDeg));
+    const largeArc = endDeg - startDeg > 180 ? 1 : 0;
+    return `M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
+  };
+
+  const updatePointerTooltip = (e: { currentTarget: Element; clientX: number; clientY: number }) => {
+    const svgRect = e.currentTarget.closest(".cso-pie-chart-wrap")?.getBoundingClientRect();
+    if (!svgRect) return;
+    setTooltipPos({
+      x: Math.round(e.clientX - svgRect.left),
+      y: Math.round(e.clientY - svgRect.top),
+    });
+  };
+
+  const activateSegment = (
+    segment: "primary" | "secondary",
+    e: { currentTarget: Element; clientX: number; clientY: number },
+  ) => {
+    setHoveredSegment(prev => (prev === segment ? prev : segment));
+    updatePointerTooltip(e);
+  };
+
+  const hoveredInfo = hoveredSegment === "primary"
+    ? { label: primary.label, count: primary.count, pct: formatPct(primaryPct), color: primary.color }
+    : hoveredSegment === "secondary"
+    ? { label: secondary.label, count: secondary.count, pct: formatPct(secondaryPct), color: secondary.color }
+    : null;
+
+  return (
+    <section className={`cso-pie-card ${cardClassName}`} aria-label={title}>
+      <div className="cso-pie-header">
+        <div>
+          <span className="overline">{overline}</span>
+          <h3>{title}</h3>
+        </div>
+        <button type="button" className="cso-pie-link" onClick={onAction}>
+          {actionLabel}
+          <ChevronRight size={14} />
+        </button>
+      </div>
+
+      {controls}
+
+      <div className="cso-pie-body">
+        <div
+          className="cso-pie-chart-wrap"
+          onMouseLeave={() => {
+            setHoveredSegment(null);
+            setTooltipPos(null);
+          }}
+        >
+          <svg
+            className="cso-pie-svg"
+            viewBox="0 0 180 180"
+            role="img"
+            aria-label={`${title}: ${primary.label} ${primary.count} (${formatPct(primaryPct)}), ${secondary.label} ${secondary.count} (${formatPct(secondaryPct)})`}
+          >
+            <circle cx="90" cy="90" r="84" fill="#e2e8f0" />
+            {pieTotal > 0 && primary.count > 0 && secondary.count === 0 && (
+              <circle
+                cx="90"
+                cy="90"
+                r="84"
+                fill={primary.color}
+                className={`cso-pie-segment ${hoveredSegment === "primary" ? "active" : ""}`}
+                tabIndex={0}
+                aria-label={`${primary.label}: ${primary.count} (${formatPct(primaryPct)})`}
+                onMouseEnter={e => activateSegment("primary", e)}
+                onMouseMove={e => activateSegment("primary", e)}
+                onFocus={() => {
+                  setHoveredSegment("primary");
+                  setTooltipPos({ x: 90, y: 24 });
+                }}
+                onBlur={() => {
+                  setHoveredSegment(null);
+                  setTooltipPos(null);
+                }}
+              />
+            )}
+            {pieTotal > 0 && secondary.count > 0 && primary.count === 0 && (
+              <circle
+                cx="90"
+                cy="90"
+                r="84"
+                fill={secondary.color}
+                className={`cso-pie-segment ${hoveredSegment === "secondary" ? "active" : ""}`}
+                tabIndex={0}
+                aria-label={`${secondary.label}: ${secondary.count} (${formatPct(secondaryPct)})`}
+                onMouseEnter={e => activateSegment("secondary", e)}
+                onMouseMove={e => activateSegment("secondary", e)}
+                onFocus={() => {
+                  setHoveredSegment("secondary");
+                  setTooltipPos({ x: 90, y: 24 });
+                }}
+                onBlur={() => {
+                  setHoveredSegment(null);
+                  setTooltipPos(null);
+                }}
+              />
+            )}
+            {pieTotal > 0 && primary.count > 0 && secondary.count > 0 && (
+              <>
+                <path
+                  d={buildPieWedgePath(90, 90, 84, 0, primaryAngle)}
+                  fill={primary.color}
+                  stroke="#ffffff"
+                  strokeWidth="2"
+                  className={`cso-pie-segment ${hoveredSegment === "primary" ? "active" : hoveredSegment === "secondary" ? "dimmed" : ""}`}
+                  tabIndex={0}
+                  aria-label={`${primary.label}: ${primary.count} (${formatPct(primaryPct)})`}
+                  onMouseEnter={e => activateSegment("primary", e)}
+                  onMouseMove={e => activateSegment("primary", e)}
+                  onFocus={() => {
+                    setHoveredSegment("primary");
+                    setTooltipPos({ x: 90, y: 24 });
+                  }}
+                  onBlur={() => {
+                    setHoveredSegment(null);
+                    setTooltipPos(null);
+                  }}
+                />
+                <path
+                  d={buildPieWedgePath(90, 90, 84, primaryAngle, 360)}
+                  fill={secondary.color}
+                  stroke="#ffffff"
+                  strokeWidth="2"
+                  className={`cso-pie-segment ${hoveredSegment === "secondary" ? "active" : hoveredSegment === "primary" ? "dimmed" : ""}`}
+                  tabIndex={0}
+                  aria-label={`${secondary.label}: ${secondary.count} (${formatPct(secondaryPct)})`}
+                  onMouseEnter={e => activateSegment("secondary", e)}
+                  onMouseMove={e => activateSegment("secondary", e)}
+                  onFocus={() => {
+                    setHoveredSegment("secondary");
+                    setTooltipPos({ x: 90, y: 24 });
+                  }}
+                  onBlur={() => {
+                    setHoveredSegment(null);
+                    setTooltipPos(null);
+                  }}
+                />
+              </>
+            )}
+          </svg>
+
+          {hoveredInfo && (
+            <div
+              className="cso-pie-tooltip"
+              role="tooltip"
+              style={
+                tooltipPos
+                  ? { left: `${Math.min(Math.max(tooltipPos.x, 45), 145)}px`, top: `${Math.max(tooltipPos.y - 12, 8)}px` }
+                  : undefined
+              }
+            >
+              <span className="cso-pie-dot" style={{ background: hoveredInfo.color }} />
+              <div>
+                <strong>{hoveredInfo.label}</strong>
+                <span>{hoveredInfo.count} {hoveredInfo.count === 1 ? "person" : "persons"} · {hoveredInfo.pct}</span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="cso-pie-legend">
+          <div
+            className={`cso-pie-legend-item ${hoveredSegment === "primary" ? "highlighted" : ""}`}
+            onMouseEnter={() => {
+              setHoveredSegment("primary");
+              setTooltipPos({ x: 90, y: 24 });
+            }}
+            onMouseLeave={() => {
+              setHoveredSegment(null);
+              setTooltipPos(null);
+            }}
+          >
+            <span className="cso-pie-dot" style={{ background: primary.color }} />
+            <div className="cso-pie-legend-copy">
+              <strong>{primary.label}</strong>
+              <small>{primary.sub}</small>
+            </div>
+            <div className="cso-pie-legend-val">
+              <strong>{primary.count}</strong>
+              <span>{formatPct(primaryPct)}</span>
+            </div>
+          </div>
+
+          <div
+            className={`cso-pie-legend-item ${hoveredSegment === "secondary" ? "highlighted" : ""}`}
+            onMouseEnter={() => {
+              setHoveredSegment("secondary");
+              setTooltipPos({ x: 90, y: 24 });
+            }}
+            onMouseLeave={() => {
+              setHoveredSegment(null);
+              setTooltipPos(null);
+            }}
+          >
+            <span className="cso-pie-dot" style={{ background: secondary.color }} />
+            <div className="cso-pie-legend-copy">
+              <strong>{secondary.label}</strong>
+              <small>{secondary.sub}</small>
+            </div>
+            <div className="cso-pie-legend-val">
+              <strong>{secondary.count}</strong>
+              <span>{formatPct(secondaryPct)}</span>
+            </div>
+          </div>
+
+          <div className="cso-pie-total-row">
+            <span>{pieTotal === 0 ? (loading ? loadingLabel : emptyLabel) : totalLabel}</span>
+            <strong>{pieTotal}</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function OversightHome({
   role,
   go,
+  logs,
 }: {
   role: "cso" | "manager";
   go: (screen: Screen) => void;
+  logs?: LogRecord[];
 }) {
   const cso = role === "cso";
+  const [reportsList, setReportsList] = useState<SecurityReport[]>([]);
+  const [accessRows, setAccessRows] = useState<any[] | null>(null);
+  const [loadingStats, setLoadingStats] = useState(false);
+
+  // Manager dashboard date filters
+  const [managerDatePreset, setManagerDatePreset] = useState<"today" | "week" | "month" | "custom">("today");
+  const [customFromDate, setCustomFromDate] = useState(() => getLocalIsoDate());
+  const [customToDate, setCustomToDate] = useState(() => getLocalIsoDate());
+
+  useEffect(() => {
+    let active = true;
+    setLoadingStats(true);
+    (async () => {
+      const session = await getStoredSession();
+      const token = session?.token || (() => {
+        try { return localStorage.getItem("campus_token") || ""; } catch { return ""; }
+      })();
+      const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+      try {
+        const [accessRes, reportData] = await Promise.all([
+          fetch(`${API_BASE_URL}/api/v1/access-logs/?limit=500`, { headers })
+            .then(r => (r.ok ? r.json() : null))
+            .catch(() => null),
+          fetchReports().catch(() => null),
+        ]);
+        if (!active) return;
+        if (Array.isArray(accessRes)) {
+          setAccessRows(accessRes);
+        }
+        if (Array.isArray(reportData)) {
+          setReportsList(reportData);
+        }
+      } finally {
+        if (active) setLoadingStats(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [role, logs]);
+
+  const currentLogs = logs ?? logRows;
+
+  // CSO analytics counts (unchanged)
+  const authorizedAccessCount = accessRows !== null
+    ? accessRows.filter(item => item.verification_status !== "Unauthorized" && item.review_status !== "Unauthorised").length
+    : currentLogs.filter(row => row.accessCategory !== "Unauthorized").length;
+  const unauthorizedAccessCount = accessRows !== null
+    ? accessRows.length - authorizedAccessCount
+    : currentLogs.filter(row => row.accessCategory === "Unauthorized").length;
+
+  const csoAuthorizedCount = cso
+    ? authorizedAccessCount + reportsList.filter(r => r.classification === "AUTHORISED").length
+    : 0;
+  const csoUnauthorizedCount = cso
+    ? unauthorizedAccessCount + reportsList.filter(r => r.classification === "UNAUTHORISED").length
+    : 0;
+
+  // Manager analytics counts (unique Authorized Persons vs unique Reported Persons, date-filtered)
+  const todayIso = getLocalIsoDate();
+  const managerRange = (() => {
+    if (managerDatePreset === "today") return { from: todayIso, to: todayIso };
+    if (managerDatePreset === "week") {
+      const d = new Date();
+      const diff = (d.getDay() + 6) % 7;
+      d.setDate(d.getDate() - diff);
+      const startIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      return { from: startIso, to: todayIso };
+    }
+    if (managerDatePreset === "month") {
+      return { from: `${todayIso.slice(0, 7)}-01`, to: todayIso };
+    }
+    const f = customFromDate || "";
+    const t = customToDate || "";
+    if (f && t && f > t) return { from: t, to: f };
+    return { from: f, to: t };
+  })();
+
+  const inManagerRange = (isoDate: string) => {
+    if (!isoDate) return false;
+    if (managerRange.from && isoDate < managerRange.from) return false;
+    if (managerRange.to && isoDate > managerRange.to) return false;
+    return true;
+  };
+
+  const toLocalDateStr = (raw: string | undefined | null) => {
+    if (!raw) return "";
+    const parsed = parseBackendUtcDate(raw);
+    if (!parsed) return String(raw).slice(0, 10);
+    return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`;
+  };
+
+  const managerAuthorizedCount = (() => {
+    if (cso) return 0;
+    const uniqueAuth = new Set<string>();
+    if (accessRows !== null) {
+      accessRows.forEach(item => {
+        if (item.verification_status === "Unauthorized" || item.review_status === "Unauthorised") return;
+        const dt = backendTimestampToLocal(item.timestamp).dateTime.slice(0, 10);
+        if (!inManagerRange(dt)) return;
+        const key =
+          (item.identifier_value || "").trim().toLowerCase() ||
+          (item.phone_number || "").replace(/\D/g, "").slice(-10) ||
+          (item.name || "").trim().toLowerCase() ||
+          item.record_identifier ||
+          String(item.id);
+        if (key) uniqueAuth.add(key);
+      });
+    } else {
+      currentLogs.forEach(row => {
+        if (row.accessCategory === "Unauthorized") return;
+        const dt = (row.dateTime || "").slice(0, 10);
+        if (!inManagerRange(dt)) return;
+        const key =
+          (row.id && row.id !== "Not available" ? row.id.trim().toLowerCase() : "") ||
+          (row.phoneNumber || "").replace(/\D/g, "").slice(-10) ||
+          (row.name || "").trim().toLowerCase() ||
+          row.logId;
+        if (key) uniqueAuth.add(key);
+      });
+    }
+    return uniqueAuth.size;
+  })();
+
+  const managerReportedCount = (() => {
+    if (cso) return 0;
+    const uniqueReported = new Set<string>();
+    reportsList.forEach(r => {
+      if (r.classification !== "AUTHORISED") return;
+      const dt = toLocalDateStr(r.created_at);
+      if (!inManagerRange(dt)) return;
+      const key =
+        (r.register_number || "").trim().toLowerCase() ||
+        (r.mobile_number || "").replace(/\D/g, "").slice(-10) ||
+        (r.person_name || "").trim().toLowerCase() ||
+        r.report_id;
+      if (key) uniqueReported.add(key);
+    });
+    return uniqueReported.size;
+  })();
+
   const stats = cso
     ? [["8,426", "Authorized"], ["27", "Unauthorized"]]
     : [["1,842", "Authorized"]];
-  return <>
-    <TopBar title="Campus Secure" subtitle={cso ? "CSO Portal" : "Manager Portal"} action={<Status tone="green">{cso ? "All institutions" : "Institution B"}</Status>} />
-    <div className="page-content"><ProfileHead role={role} go={go} />
-      <section className="admin-hero"><div><span>{cso ? "ALL CAMPUS ENTRIES TODAY" : "INSTITUTION B ENTRIES TODAY"}</span><strong>{cso ? "8,453" : "1,842"}</strong></div>{cso ? <ShieldAlert size={50} /> : <Building2 size={50} />}</section>
-      <div className="dashboard-stats">{stats.map(([value, label]) => <div key={label}><strong>{value}</strong><small>{label}</small></div>)}</div>
-      {cso && (
-        <div className="guard-actions" style={{ marginBottom: "14px" }}>
-          <button className="scan-action single-scan" onClick={() => go("scan")}>
-            <span><ScanFace size={28} /></span>
-            <div>
-              <strong>Scan person & verify access</strong>
-              <small>Live facial scan & identity check</small>
+  return (
+    <div className="page-content web-dashboard">
+      <div className="web-dashboard-top">
+        <section className="admin-hero">
+          <div>
+            <span>{cso ? "ALL CAMPUS ENTRIES TODAY" : "INSTITUTION B ENTRIES TODAY"}</span>
+            <strong>{cso ? "8,453" : "1,842"}</strong>
+            <p>{cso ? "Chief Security Officer · All institutions security & personnel oversight" : "Institute Manager · Student, staff & entry administration"}</p>
+          </div>
+          {cso ? <ShieldAlert size={54} /> : <Building2 size={54} />}
+        </section>
+        <div className="dashboard-stats">
+          {stats.map(([value, label]) => (
+            <div key={label}>
+              <strong>{value}</strong>
+              <small>{label}</small>
             </div>
-            <ChevronRight size={18} />
-          </button>
+          ))}
+        </div>
+      </div>
+
+      {cso ? (
+        <div className="cso-dashboard-insights">
+          <div className="guard-actions">
+            <button className="scan-action single-scan" onClick={() => go("scan")}>
+              <span><ScanFace size={28} /></span>
+              <div>
+                <strong>Scan person &amp; verify access</strong>
+                <small>Live facial scan &amp; identity check</small>
+              </div>
+              <ChevronRight size={18} />
+            </button>
+          </div>
+
+          <PersonAnalyticsPieCard
+            cardClassName="cso-pie-exclusive"
+            overline="PERSON ACCESS ANALYTICS"
+            title="Authorized vs Unauthorized Persons"
+            actionLabel="View Alerts"
+            onAction={() => go("alerts")}
+            primary={{
+              label: "Authorized Persons",
+              sub: "Verified & reported authorized records",
+              count: csoAuthorizedCount,
+              color: "#10b981",
+            }}
+            secondary={{
+              label: "Unauthorized Persons",
+              sub: "Unauthorized detections & alerts",
+              count: csoUnauthorizedCount,
+              color: "#ef4444",
+            }}
+            totalLabel="Total Tracked Persons"
+            emptyLabel="No person access records available"
+            loading={loadingStats}
+            loadingLabel="Loading live person access data..."
+          />
+        </div>
+      ) : (
+        <div className="manager-dashboard-analytics">
+          <PersonAnalyticsPieCard
+            cardClassName="manager-pie-card"
+            overline="INSTITUTION B ANALYTICS"
+            title="Authorized vs Reported Persons Analytics"
+            actionLabel="View Reports"
+            onAction={() => go("alerts")}
+            primary={{
+              label: "Authorized Persons",
+              sub: "Unique authorized persons in Institution B",
+              count: managerAuthorizedCount,
+              color: "#16A779",
+            }}
+            secondary={{
+              label: "Reported Persons",
+              sub: "Unique persons in security & incident reports",
+              count: managerReportedCount,
+              color: "#E5484D",
+            }}
+            totalLabel="Total Tracked Records"
+            emptyLabel="No records found for this date range"
+            loading={loadingStats}
+            loadingLabel="Loading live analytics..."
+            controls={
+              <div className="manager-pie-filters">
+                <div className="manager-date-pills" role="group" aria-label="Reporting period">
+                  {(
+                    [
+                      ["today", "Today"],
+                      ["week", "This Week"],
+                      ["month", "This Month"],
+                      ["custom", "Custom Date"],
+                    ] as const
+                  ).map(([preset, label]) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      className={`manager-date-pill ${managerDatePreset === preset ? "active" : ""}`}
+                      onClick={() => setManagerDatePreset(preset)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {managerDatePreset === "custom" && (
+                  <div className="manager-custom-dates">
+                    <label>
+                      <span>From</span>
+                      <input
+                        type="date"
+                        value={customFromDate}
+                        max={customToDate || undefined}
+                        onChange={e => setCustomFromDate(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      <span>To</span>
+                      <input
+                        type="date"
+                        value={customToDate}
+                        min={customFromDate || undefined}
+                        onChange={e => setCustomToDate(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                )}
+              </div>
+            }
+          />
         </div>
       )}
-      <div className="admin-list">
-        {cso && <button onClick={() => go("campus-entries")}><span><DoorOpen size={21} /></span><div><strong>Campus entries</strong><small>All institutions · Misbehaviour &amp; Unauthorised</small></div><ChevronRight size={18} /></button>}
+
+      <div className="section-heading compact">
+        <div>
+          <h2>{cso ? "Security & Oversight Modules" : "Institution Management Modules"}</h2>
+          <p>{cso ? "All institutions · Personnel worklogs, guard directories, assignments, and alerts" : "Manage students, portal users, logs, audit trails, and alerts"}</p>
+        </div>
+      </div>
+
+      <div className="admin-list web-module-grid">
         {cso && <button onClick={() => go("login-logs")}><span><FileClock size={21} /></span><div><strong>Worklog</strong><small>All institutions · Security &amp; supervisors</small></div><ChevronRight size={18} /></button>}
-        {cso && <button onClick={() => go("create-guard")}><span><UserPlus size={21} /></span><div><strong>Securities &amp; Supervisors</strong><small>All institutions · View, edit &amp; bulk import</small></div><ChevronRight size={18} /></button>}
-        {!cso && <button onClick={() => go("manager-students")}><span><Users size={21} /></span><div><strong>Manage institution students</strong><small>View & edit student details</small></div><ChevronRight size={18} /></button>}
-        {!cso && <button onClick={() => go("institution-users")}><span><UserCog size={21} /></span><div><strong>Institution users</strong><small>Manage officers & staff</small></div><ChevronRight size={18} /></button>}
-        {!cso && <button onClick={() => go("campus-entries")}><span><DoorOpen size={21} /></span><div><strong>Institution entry logs</strong></div><ChevronRight size={18} /></button>}
-        {!cso && <button onClick={() => go("admin-audit-logs")}><span><FileClock size={21} /></span><div><strong>Institution audit logs</strong><small>Track all changes & edits made</small></div><ChevronRight size={18} /></button>}
-        {!cso && <button onClick={() => go("alerts")}><span><Bell size={21} /></span><div><strong>Alerts &amp; Misbehaviour</strong></div><ChevronRight size={18} /></button>}
+        {cso && <button onClick={() => go("create-guard")}><span><UserPlus size={21} /></span><div><strong>Securities &amp; Supervisors</strong><small>All institutions · View, edit &amp; create</small></div><ChevronRight size={18} /></button>}
+        {cso && <button onClick={() => go("assignments")}><span><UserCog size={21} /></span><div><strong>Block assignments</strong><small>Reassign gates, blocks &amp; shift timings</small></div><ChevronRight size={18} /></button>}
+        {cso && <button onClick={() => go("alerts")}><span><Bell size={21} /></span><div><strong>Alerts &amp; Misbehaviour</strong><small>Review escalated alerts &amp; security reports</small></div><ChevronRight size={18} /></button>}
+        {!cso && <button onClick={() => go("manager-students")}><span><Users size={21} /></span><div><strong>Manage institution students</strong><small>View &amp; edit student details</small></div><ChevronRight size={18} /></button>}
+        {!cso && <button onClick={() => go("add-student")}><span><UserPlus size={21} /></span><div><strong>Add student</strong><small>Enroll a new student &amp; face profile</small></div><ChevronRight size={18} /></button>}
+        {!cso && <button onClick={() => go("institution-users")}><span><UserCog size={21} /></span><div><strong>Institution users</strong><small>Manage officers &amp; staff</small></div><ChevronRight size={18} /></button>}
+        {!cso && <button onClick={() => go("campus-entries")}><span><DoorOpen size={21} /></span><div><strong>Institution entry logs</strong><small>Search &amp; export campus entries</small></div><ChevronRight size={18} /></button>}
+        {!cso && <button onClick={() => go("admin-audit-logs")}><span><FileClock size={21} /></span><div><strong>Institution audit logs</strong><small>Track all changes &amp; edits made</small></div><ChevronRight size={18} /></button>}
+        {!cso && <button onClick={() => go("alerts")}><span><Bell size={21} /></span><div><strong>Alerts &amp; Misbehaviour</strong><small>View notifications &amp; admin replies</small></div><ChevronRight size={18} /></button>}
       </div>
     </div>
-  </>;
+  );
 }
 
 type PortalDesignation = "Security" | "Campus Supervisor" | "Warden" | "Access Supervisor" | "CSO" | "Welfare";
@@ -7851,7 +8697,36 @@ function InstitutionUserDirectory({ go }: { go: (screen: Screen) => void }) {
       <div className="search-input"><Search size={17} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search name, ID or email" />{query && <button onClick={() => setQuery("")}>Clear</button>}</div>
       <section className="filter-panel login-filter worklog-filter"><div className="filter-fields single-field"><Field label="Designation"><select value={designationFilter} onChange={event => setDesignationFilter(event.target.value)}><option>All designations</option>{portalDesignationFilters.map(item => <option key={item}>{item}</option>)}</select></Field></div><div className="date-filter worklog-date-range"><label><CalendarDays size={15} /><span>Start Date</span><input type="date" value={startDate} onChange={event => setStartDate(event.target.value)} /></label><span>to</span><label><CalendarDays size={15} /><span>End Date</span><input type="date" value={endDate} onChange={event => setEndDate(event.target.value)} /></label></div></section>
       <div className="manager-directory-summary"><strong>{rows.length}</strong><span>users found</span></div>
-      <div className="directory-list manager-directory">{rows.map(user => <section key={user.id}><button onClick={() => setSelectedId(user.id)}><div className="person-avatar violet">{user.initials}</div><div><strong>{user.name}</strong><span>{user.id}</span><small>{user.designation}</small></div><Status tone={user.status === "Active" ? "green" : "gray"}>{user.status}</Status><ChevronRight size={16} /></button></section>)}</div>
+      {rows.length > 0 && (
+        <div className="cso-directory-table-wrap">
+          <table className="cso-directory-table">
+            <thead>
+              <tr>
+                <th>Full name</th>
+                <th>User ID</th>
+                <th>Designation</th>
+                <th>Assigned scope</th>
+                <th>Added on</th>
+                <th>Phone number</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(user => (
+                <tr key={user.id} onClick={() => setSelectedId(user.id)} style={{ cursor: "pointer" }}>
+                  <td><strong>{user.name}</strong></td>
+                  <td className="cso-emp-id">{user.id}</td>
+                  <td>{user.designation}</td>
+                  <td>{user.scope}</td>
+                  <td>{user.addedOn}</td>
+                  <td>{user.phone}</td>
+                  <td><Status tone={user.status === "Active" ? "green" : "gray"}>{user.status}</Status></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {rows.length === 0 && <div className="empty-state"><Users size={25} /><strong>No matching users</strong><span>Change one or more filters.</span></div>}
     </div>
   </>;
@@ -7873,17 +8748,49 @@ function StudentAffairsHome({ go }: { go: (screen: Screen) => void }) {
 }
 
 function AdminHome({ go }: { go: (screen: Screen) => void }) {
-  return <>
-    <TopBar title="Campus Secure" subtitle="Super admin Portal" action={<Status tone="green">All institutions</Status>} />
-    <div className="page-content"><ProfileHead role="admin" go={go} />
-      <section className="admin-hero"><div><span>TODAY'S CAMPUS ENTRIES</span><strong>8,426</strong></div><BarChart3 size={50} /></section>
-      <div className="dashboard-stats three"><div><strong>42</strong><small>Portal users</small></div><div><strong>8,426</strong><small>Authorized</small></div><div><strong>27</strong><small>Unauthorized</small></div></div>
-      <section className="chart-card"><div className="chart-head"><div><span>ENTRY TREND</span><strong>52,840</strong></div><small>Last 7 days</small></div><div className="login-chart admin-chart">{[62, 76, 59, 86, 78, 45, 51].map((height, index) => <div key={index}><i style={{ height: `${height}%` }} /><span>{["M", "T", "W", "T", "F", "S", "S"][index]}</span></div>)}</div></section>
-      <div className="section-heading compact"><div><h2>Super admin tools</h2></div></div>
-      <div className="admin-list">
+  return (
+    <div className="page-content web-dashboard">
+      <div className="web-dashboard-top">
+        <section className="admin-hero">
+          <div>
+            <span>TODAY&apos;S CAMPUS ENTRIES</span>
+            <strong>8,426</strong>
+            <p>Super Admin · Cross-institution monitoring, user governance &amp; audit control</p>
+          </div>
+          <BarChart3 size={54} />
+        </section>
+        <div className="dashboard-stats three">
+          <div><strong>42</strong><small>Portal users</small></div>
+          <div><strong>8,426</strong><small>Authorized</small></div>
+          <div><strong>27</strong><small>Unauthorized</small></div>
+        </div>
+      </div>
+
+      <section className="chart-card web-chart-card">
+        <div className="chart-head">
+          <div><span>ENTRY TREND</span><strong>52,840</strong></div>
+          <small>Last 7 days</small>
+        </div>
+        <div className="login-chart admin-chart">
+          {[62, 76, 59, 86, 78, 45, 51].map((height, index) => (
+            <div key={index}>
+              <i style={{ height: `${height}%` }} />
+              <span>{["M", "T", "W", "T", "F", "S", "S"][index]}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <div className="section-heading compact">
+        <div>
+          <h2>Super admin tools</h2>
+          <p>User accounts, bulk student enrollment, campus-wide records, and access policies</p>
+        </div>
+      </div>
+      <div className="admin-list web-module-grid">
         <button onClick={() => go("admin-bulk-students")}>
           <span className="amber-icon"><UploadCloud size={21} /></span>
-          <div><strong>Bulk student creation</strong><small>Upload spreadsheet & train face recognition model</small></div>
+          <div><strong>Bulk student creation</strong><small>Upload spreadsheet &amp; train face recognition model</small></div>
           <ChevronRight size={18} />
         </button>
         <button onClick={() => go("campus-entries")}>
@@ -7903,17 +8810,17 @@ function AdminHome({ go }: { go: (screen: Screen) => void }) {
         </button>
         <button onClick={() => go("admin-access-settings")}>
           <span><SlidersHorizontal size={21} /></span>
-          <div><strong>Field visibility & manager access</strong><small>Customize log fields & manager edit permissions</small></div>
+          <div><strong>Field visibility &amp; manager access</strong><small>Customize log fields &amp; manager edit permissions</small></div>
           <ChevronRight size={18} />
         </button>
         <button onClick={() => go("login-logs")}>
           <span><FileClock size={21} /></span>
-          <div><strong>User worklog</strong></div>
+          <div><strong>User worklog</strong><small>Monitor login sessions &amp; active durations</small></div>
           <ChevronRight size={18} />
         </button>
       </div>
     </div>
-  </>;
+  );
 }
 
 function UserAdministration({
@@ -10798,10 +11705,9 @@ export default function App() {
     else if (screen === "assignments") content = <Assignments go={go} onAddAuditLog={addAuditLog} editorName={roleMeta.cso.name} editorRole="CSO" />;
     else if (screen === "create-guard") content = <CreateGuard accountType="security" backScreen="home" go={go} onAddAuditLog={addAuditLog} editorName={roleMeta.cso.name} editorRole="CSO" />;
     else if (screen === "create-supervisor") content = <CreateGuard accountType="supervisor" backScreen="home" go={go} onAddAuditLog={addAuditLog} editorName={roleMeta.cso.name} editorRole="CSO" />;
-    else if (screen === "audit" || screen === "logs" || screen === "manager-students" || screen === "add-student") content = <AccessDenied role={role} go={go} />;
-    else if (screen === "campus-entries") content = <CampusEntries go={go} reviews={reviews} scope="cso" logs={logs} />;
+    else if (screen === "audit" || screen === "logs" || screen === "campus-entries" || screen === "manager-students" || screen === "add-student") content = <AccessDenied role={role} go={go} />;
     else if (screen === "login-logs") content = <Worklog go={go} scope="cso" session={session} />;
-    else content = <OversightHome role="cso" go={go} />;
+    else content = <OversightHome role="cso" go={go} logs={logs} />;
   } else if (role === "welfare") {
     if (screen === "welfare-logs") content = <WelfareBlockLogs reviews={reviews} />;
     else if (screen === "accommodation-details") content = (
@@ -10841,7 +11747,7 @@ export default function App() {
     else if (screen === "campus-entries") content = <CampusEntries go={go} reviews={reviews} scope="institution" fieldVisibility={adminLogFieldVisibility} logs={logs} />;
     else if (screen === "institution-users") content = <InstitutionUserDirectory go={go} />;
     else if (screen === "admin-audit-logs") content = <AuditLogsTable go={go} auditLogs={auditLogs} scope="institution" />;
-    else content = <OversightHome role={role} go={go} />;
+    else content = <OversightHome role={role} go={go} logs={logs} />;
   } else if (role === "admin") {
     if (screen === "users") content = <UserAdministration go={go} onAddAuditLog={addAuditLog} />;
     else if (screen === "campus-entries") content = <CampusEntries go={go} reviews={reviews} fieldVisibility={adminLogFieldVisibility} logs={logs} />;
@@ -10856,12 +11762,33 @@ export default function App() {
     else content = <StudentAffairsHome go={go} />;
   }
 
+  const isWebPortal = screen !== "login" && screen !== "forgot" && isWebPortalRole(role);
+  const webAlertCount = useMemo(
+    () =>
+      logs.filter(
+        row =>
+          row.accessCategory === "Unauthorized" &&
+          reviewFor(reviews, row).status === "Pending Verification",
+      ).length,
+    [logs, reviews],
+  );
   const navScreens: Screen[] = ["home", "scan", "logs", "workload", "assignments", "audit", "users", "institution-users", "campus-entries", "login-logs", "visitor-pass", "pass-records", "welfare-logs", "manager-students", "admin-audit-logs", "admin-access-settings", "admin-bulk-students", "admin-securities", "accommodation-details"];
-  const showNav = screen !== "login" && (navScreens.includes(screen) || (role === "manager" && screen === "profile"));
+  const showNav = !isWebPortal && screen !== "login" && (navScreens.includes(screen) || (role === "manager" && screen === "profile"));
   return (
     <LanguageProvider activeRole={screen === "login" || screen === "forgot" ? "" : role}>
-      <div className="app-shell">
-        <Page role={role} active={screen} go={go} nav={showNav}>{content}</Page>
+      <div className={isWebPortal ? "app-shell web-portal-shell" : "app-shell"}>
+        <Page
+          role={role}
+          active={screen}
+          go={go}
+          nav={showNav}
+          webLayout={isWebPortal}
+          session={session}
+          onLogout={() => { void handleLogout(); }}
+          alertCount={webAlertCount}
+        >
+          {content}
+        </Page>
       </div>
     </LanguageProvider>
   );
