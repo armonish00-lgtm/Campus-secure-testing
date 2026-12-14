@@ -397,3 +397,40 @@ def test_misbehave_notify_cso_forwards_to_supervisor_and_cso(client_and_tokens):
     )
     assert action_res.status_code == 200
     assert action_res.json()["status"] == "ACTION TAKEN"
+
+
+def test_misbehave_voice_note_shared_with_supervisor_and_cso(client_and_tokens):
+    client, tokens = client_and_tokens
+    sample_audio = "data:audio/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZwH/////////FUmpZpkq17GDD0JATYCGQ2hyb21l"
+
+    create_res = client.post(
+        "/api/v1/reports/",
+        headers=_auth(tokens["security"]),
+        json={
+            "classification": "AUTHORISED",
+            "register_number": "22MBBS041",
+            "location_block": "Main Gate",
+            "initial_comments": "Misbehaved at gate checkpoint",
+            "voice_note": sample_audio,
+            "notify_cso": True,
+            "client_submission_id": "misbehave-voice-001",
+        },
+    )
+    assert create_res.status_code == 201
+    created = create_res.json()
+    assert created["voice_note"] == sample_audio
+    assert created["status"] == "ESCALATED TO CSO"
+
+    for role in ("supervisor", "cso"):
+        feed = client.get("/api/v1/reports/", headers=_auth(tokens[role])).json()
+        matching = [r for r in feed if r["report_id"] == created["report_id"]]
+        assert len(matching) == 1
+        assert matching[0]["voice_note"] == sample_audio
+
+        detail = client.get(
+            f"/api/v1/reports/{created['report_id']}",
+            headers=_auth(tokens[role]),
+        )
+        assert detail.status_code == 200
+        assert detail.json()["voice_note"] == sample_audio
+

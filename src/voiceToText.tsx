@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
-import { Loader2, Mic, Square } from "lucide-react";
+import { Loader2, Mic, RotateCcw, Square, Trash2 } from "lucide-react";
 import { API_BASE_URL } from "./apiConfig";
 import { getStoredSession } from "./authSession";
 import { useLanguage } from "./i18n";
@@ -892,6 +892,211 @@ export function VoiceCommentField({
           <Loader2 size={12} className="voice-spin" />
           <span>{tr("Converting speech to text...", "குரல் உரையாக மாற்றப்படுகிறது...")}</span>
         </div>
+      )}
+
+      {errorText && (
+        <small className="voice-error-text" role="alert">
+          {errorText}
+        </small>
+      )}
+    </div>
+  );
+}
+
+export function VoiceNoteRecorder({
+  value,
+  onChangeValue,
+  disabled = false,
+}: {
+  value: string | null;
+  onChangeValue: (next: string | null) => void;
+  disabled?: boolean;
+}) {
+  const { tr } = useLanguage();
+  const [recording, setRecording] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [errorText, setErrorText] = useState("");
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const timerRef = useRef<number | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const mountedRef = useRef(true);
+
+  const stopResources = () => {
+    if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // ignore cleanup stop errors
+        }
+      }
+      stopResources();
+    };
+  }, []);
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        stopResources();
+        setRecording(false);
+      }
+    } else {
+      stopResources();
+      setRecording(false);
+    }
+  };
+
+  const startRecording = async () => {
+    if (disabled || recording) return;
+    setErrorText("");
+    if (typeof window !== "undefined" && !window.isSecureContext) {
+      setErrorText(tr("Microphone recording requires HTTPS or localhost.", "மைக்ரோஃபோன் பதிவுக்கு HTTPS அல்லது localhost தேவை."));
+      return;
+    }
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setErrorText(tr("Audio recording is not supported in this browser.", "இந்த உலாவியில் குரல் பதிவு ஆதரிக்கப்படவில்லை."));
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      chunksRef.current = [];
+      const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+      const mimeType = candidates.find(type => {
+        try {
+          return MediaRecorder.isTypeSupported(type);
+        } catch {
+          return false;
+        }
+      });
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (ev: BlobEvent) => {
+        if (ev.data && ev.data.size > 0) {
+          chunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        const outType = recorder.mimeType || mimeType || "audio/webm";
+        const blob = new Blob(chunksRef.current, { type: outType });
+        chunksRef.current = [];
+        stopResources();
+        if (!mountedRef.current) return;
+        setRecording(false);
+        if (blob.size === 0) {
+          setErrorText(tr("No audio was captured. Please try again.", "ஒலி எதுவும் பதிவாகவில்லை. மீண்டும் முயற்சிக்கவும்."));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          if (mountedRef.current && typeof reader.result === "string") {
+            onChangeValue(reader.result);
+          }
+        };
+        reader.readAsDataURL(blob);
+      };
+
+      recorder.start(250);
+      setRecording(true);
+      setElapsedSec(0);
+      timerRef.current = window.setInterval(() => {
+        setElapsedSec(prev => {
+          if (prev + 1 >= 60) {
+            stopRecording();
+            return 60;
+          }
+          return prev + 1;
+        });
+      }, 1000);
+    } catch (err: any) {
+      stopResources();
+      setRecording(false);
+      const name = String(err?.name || "").toLowerCase();
+      if (name.includes("notallowed") || name.includes("permission")) {
+        setErrorText(tr("Microphone permission denied. Allow mic access to record a voice note.", "மைக்ரோஃபோன் அனுமதி மறுக்கப்பட்டது. குரல் குறிப்பைப் பதிவு செய்ய அனுமதி அளிக்கவும்."));
+      } else {
+        setErrorText(tr("Unable to access microphone. Check your audio device.", "மைக்ரோஃபோனை அணுக முடியவில்லை. ஒலி சாதனத்தைச் சரிபார்க்கவும்."));
+      }
+    }
+  };
+
+  const formattedTime = `${String(Math.floor(elapsedSec / 60)).padStart(2, "0")}:${String(elapsedSec % 60).padStart(2, "0")}`;
+
+  return (
+    <div className="voice-note-recorder">
+      <div className="voice-note-label-row">
+        <span>{tr("Voice Note (Shared with Supervisor & CSO)", "குரல் குறிப்பு (மேற்பார்வையாளர் & CSO உடன் பகிரப்படும்)")}</span>
+      </div>
+
+      {recording ? (
+        <div className="voice-note-recording-bar">
+          <div className="voice-note-status">
+            <span className="voice-pulse-dot" />
+            <strong>{tr("Recording", "பதிவு செய்யப்படுகிறது")} {formattedTime}</strong>
+          </div>
+          <button
+            type="button"
+            className="voice-note-stop-btn"
+            onClick={stopRecording}
+            disabled={disabled}
+          >
+            <Square size={12} fill="currentColor" />
+            <span>{tr("Stop", "நிறுத்து")}</span>
+          </button>
+        </div>
+      ) : value ? (
+        <div className="voice-note-preview-card">
+          <audio controls preload="metadata" src={value} className="voice-note-audio-player" />
+          <div className="voice-note-preview-actions">
+            <button
+              type="button"
+              className="voice-note-mini-btn"
+              onClick={() => void startRecording()}
+              disabled={disabled}
+            >
+              <RotateCcw size={13} />
+              <span>{tr("Re-record", "மீண்டும் பதிவு செய்")}</span>
+            </button>
+            <button
+              type="button"
+              className="voice-note-mini-btn danger"
+              onClick={() => onChangeValue(null)}
+              disabled={disabled}
+            >
+              <Trash2 size={13} />
+              <span>{tr("Remove", "நீக்கு")}</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="voice-note-start-btn"
+          onClick={() => void startRecording()}
+          disabled={disabled}
+        >
+          <Mic size={15} />
+          <span>{tr("Record Voice Note", "குரல் குறிப்பைப் பதிவு செய்")}</span>
+        </button>
       )}
 
       {errorText && (

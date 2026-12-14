@@ -5,6 +5,7 @@ import {
   Clock3,
   FileText,
   MapPin,
+  Mic,
   Phone,
   Search,
   Send,
@@ -50,6 +51,7 @@ export interface SecurityReport {
   location_block: string;
   security_comments: string;
   proof_photo?: string | null;
+  voice_note?: string | null;
   reported_by_user_id?: number | null;
   reported_by_name: string;
   reported_by_username: string;
@@ -149,6 +151,7 @@ export function submitSecurityReport(payload: {
   location_block?: string;
   comments?: string;
   proof_photo?: string;
+  voice_note?: string;
   notify_cso?: boolean;
   client_submission_id?: string;
 }): Promise<SecurityReport> {
@@ -167,6 +170,7 @@ export function submitDirectActionReport(payload: {
   action_taken: string;
   notes?: string;
   proof_photo?: string;
+  voice_note?: string;
   client_submission_id?: string;
 }): Promise<SecurityReport> {
   return apiRequest<SecurityReport>("/api/v1/reports/action-report", {
@@ -804,6 +808,18 @@ export function ReportDetailModal({
             </div>
           )}
 
+          {report.voice_note && (
+            <div className="report-section-box report-voice-note-box">
+              <h4>{tr("Security Voice Note", "பாதுகாப்பு குரல் குறிப்பு")}</h4>
+              <audio
+                controls
+                preload="metadata"
+                src={report.voice_note}
+                className="report-voice-audio"
+              />
+            </div>
+          )}
+
           {report.proof_photo && (
             <div className="report-section-box">
               <h4>{tr("Proof Photograph", "ஆதாரப் புகைப்படம்")}</h4>
@@ -1059,6 +1075,12 @@ export function ReportAlertCard({
         <p className="report-card-comment">"{previewText}"</p>
         <div className="notification-location">
           <MapPin size={12} />{report.location_block}
+          {report.voice_note && (
+            <span className="report-voice-note-pill">
+              <Mic size={11} />
+              {tr("Voice note", "குரல் குறிப்பு")}
+            </span>
+          )}
         </div>
         <div className="alert-meta">
           <b><Clock3 size={11} style={{ verticalAlign: "middle", marginRight: 3 }} />{formatReportTimestamp(report.created_at)}</b>

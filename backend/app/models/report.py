@@ -19,6 +19,7 @@ class Report(Base):
     location_block = Column(String(150), nullable=False, default="Main Gate")
     security_comments = Column(Text, nullable=False, default="")
     proof_photo = Column(Text, nullable=True)
+    voice_note = Column(Text, nullable=True)
 
     reported_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     reported_by_name = Column(String(150), nullable=False)

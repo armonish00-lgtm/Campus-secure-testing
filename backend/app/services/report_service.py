@@ -59,6 +59,25 @@ def _persist_proof_photo(proof_photo: Optional[str]) -> Optional[str]:
     return raw
 
 
+def _persist_voice_note(voice_note: Optional[str]) -> Optional[str]:
+    if not voice_note or not voice_note.strip():
+        return None
+    raw = voice_note.strip()
+    if raw.startswith("data:audio/"):
+        if "," not in raw:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid audio voice note format.",
+            )
+        if len(raw) > 8_000_000:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Voice note recording is too large.",
+            )
+        return raw
+    return raw
+
+
 def _generate_unique_report_id(db: Session) -> str:
     today = _utcnow().strftime("%Y%m%d")
     for _ in range(25):
@@ -199,6 +218,7 @@ def create_report(db: Session, payload: ReportCreate, current_user: User) -> Rep
     report_id = _generate_unique_report_id(db)
     comments_text = (payload.comments or "").strip()
     saved_proof = _persist_proof_photo(getattr(payload, "proof_photo", None))
+    saved_voice_note = _persist_voice_note(getattr(payload, "voice_note", None))
     forward_to_cso = bool(getattr(payload, "notify_cso", False))
     initial_status = STATUS_ESCALATED_TO_CSO if forward_to_cso else STATUS_PENDING_REVIEW
 
@@ -213,6 +233,7 @@ def create_report(db: Session, payload: ReportCreate, current_user: User) -> Rep
         location_block=payload.location_block or "Main Gate",
         security_comments=comments_text,
         proof_photo=saved_proof,
+        voice_note=saved_voice_note,
         reported_by_user_id=current_user.id,
         reported_by_name=current_user.full_name,
         reported_by_username=current_user.username,
@@ -511,6 +532,7 @@ def create_direct_action_report(
             pass
 
     saved_proof = _persist_proof_photo(getattr(payload, "proof_photo", None))
+    saved_voice_note = _persist_voice_note(getattr(payload, "voice_note", None))
     is_cso = current_user.role == "cso"
     report = Report(
         report_id=report_id,
@@ -523,6 +545,7 @@ def create_direct_action_report(
         location_block=payload.location_block or "Institution B Campus",
         security_comments=payload.notes or "",
         proof_photo=saved_proof,
+        voice_note=saved_voice_note,
         reported_by_user_id=current_user.id,
         reported_by_name=current_user.full_name,
         reported_by_username=current_user.username,

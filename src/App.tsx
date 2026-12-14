@@ -21,7 +21,7 @@ import {
   translateRoleLabel,
   translateStatusText,
 } from "./i18n";
-import { VoiceCommentField } from "./voiceToText";
+import { VoiceCommentField, VoiceNoteRecorder } from "./voiceToText";
 import {
   ActionReportModal,
   ReportAlertCard,
@@ -1935,6 +1935,9 @@ function SecurityActionConfirmDialog({
   commentValue = "",
   onChangeComment,
   commentPlaceholder,
+  showVoiceNote = false,
+  voiceNote = null,
+  onChangeVoiceNote,
   showProofPhoto = false,
   proofPhoto = null,
   onChangeProofPhoto,
@@ -1952,6 +1955,9 @@ function SecurityActionConfirmDialog({
   commentValue?: string;
   onChangeComment?: (next: string) => void;
   commentPlaceholder?: string;
+  showVoiceNote?: boolean;
+  voiceNote?: string | null;
+  onChangeVoiceNote?: (next: string | null) => void;
   showProofPhoto?: boolean;
   proofPhoto?: string | null;
   onChangeProofPhoto?: (next: string | null) => void;
@@ -1988,6 +1994,13 @@ function SecurityActionConfirmDialog({
               placeholder={commentPlaceholder || tr("Speak or type security observation (English or தமிழ்)...", "பாதுகாப்புக் கருத்தைப் பேசவும் அல்லது தட்டச்சு செய்யவும்...")}
             />
           </label>
+        )}
+        {showVoiceNote && onChangeVoiceNote && (
+          <VoiceNoteRecorder
+            value={voiceNote}
+            onChangeValue={onChangeVoiceNote}
+            disabled={busy}
+          />
         )}
         {showProofPhoto && onChangeProofPhoto && (
           <ProofPhotoPicker photo={proofPhoto} onChangePhoto={onChangeProofPhoto} />
@@ -2031,6 +2044,12 @@ function MisbehaveForwardedView({
         ) : null}
         <div><span>{tr("Forwarded to", "அனுப்பப்பட்டவர்கள்")}</span><strong>{tr("CSO, Manager & Supervisor", "CSO, மேலாளர் & மேற்பார்வையாளர்")}</strong></div>
       </section>
+      {report.voice_note && (
+        <div className="misbehave-receipt-audio">
+          <span>{tr("Shared Voice Note", "பகிரப்பட்ட குரல் குறிப்பு")}</span>
+          <audio controls preload="metadata" src={report.voice_note} className="voice-note-audio-player" />
+        </div>
+      )}
       <Button onClick={() => go("scan")} icon={<ScanFace size={17} />}>{tr("Scan next person", "அடுத்த நபரை ஸ்கேன் செய்")}</Button>
       <Button variant="secondary" onClick={() => go("home")}>{tr("Return to dashboard", "முகப்புக்குத் திரும்பு")}</Button>
     </div>
@@ -2049,6 +2068,7 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
   const [restrictSubmissionId] = useState(generateClientSubmissionId);
   const [confirmMisbehaveOpen, setConfirmMisbehaveOpen] = useState(false);
   const [misbehaveComment, setMisbehaveComment] = useState("");
+  const [misbehaveVoiceNote, setMisbehaveVoiceNote] = useState<string | null>(null);
   const [misbehaveProofPhoto, setMisbehaveProofPhoto] = useState<string | null>(null);
   const [actionReportOpen, setActionReportOpen] = useState(false);
   const [savedActionReport, setSavedActionReport] = useState<SecurityReport | null>(null);
@@ -2130,7 +2150,11 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
   }
 
   return <>
-    <TopBar title={tr("Identity verified", "அடையாளம் சரிபார்க்கப்பட்டது")} subtitle={tr("Review before confirming", "உறுதிப்படுத்தும் முன் சரிபார்க்கவும்")} back={() => go(registerVerified ? "unrecognized" : "scan")} />
+    <TopBar
+      title={tr("Identity verified", "அடையாளம் சரிபார்க்கப்பட்டது")}
+      subtitle={role === "security" ? tr("Entry permitted", "நுழைவு அனுமதிக்கப்பட்டது") : tr("Review before confirming", "உறுதிப்படுத்தும் முன் சரிபார்க்கவும்")}
+      back={() => go(registerVerified ? "unrecognized" : "scan")}
+    />
     <div className="page-content">
       <div className="progress-line"><span className="done"><Check size={12} /></span><i className="done" /><span className="active">2</span><i /><span>3</span></div>
       <section className="identity-hero">
@@ -2239,8 +2263,7 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
       )}
       {role === "security" ? (
         <>
-          <div className="security-decision-actions">
-            <Button onClick={() => go("success")} icon={<Check size={17} />}>{tr("Authorise", "அங்கீகரி")}</Button>
+          <div className="security-authorised-actions">
             <button
               type="button"
               className="btn btn-report-red"
@@ -2257,6 +2280,13 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
                 ? tr("Reported", "பதியப்பட்டது")
                 : tr("Misbehave", "தவறான நடத்தை")}
             </button>
+            <Button
+              variant="secondary"
+              onClick={() => go("scan")}
+              icon={<ScanFace size={17} />}
+            >
+              {tr("Back to Scan", "மீண்டும் ஸ்கேன் செய்ய")}
+            </Button>
           </div>
           <SecurityActionConfirmDialog
             open={confirmMisbehaveOpen}
@@ -2272,10 +2302,15 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
             showVoiceComment
             commentValue={misbehaveComment}
             onChangeComment={setMisbehaveComment}
+            showVoiceNote
+            voiceNote={misbehaveVoiceNote}
+            onChangeVoiceNote={setMisbehaveVoiceNote}
             showProofPhoto
             proofPhoto={misbehaveProofPhoto}
             onChangeProofPhoto={setMisbehaveProofPhoto}
-            onCancel={() => setConfirmMisbehaveOpen(false)}
+            onCancel={() => {
+              setConfirmMisbehaveOpen(false);
+            }}
             onConfirm={async () => {
               if (isRestricting || restrictResult) return;
               setIsRestricting(true);
@@ -2287,6 +2322,7 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
                   location_block: location,
                   comments: misbehaveComment.trim(),
                   proof_photo: misbehaveProofPhoto || undefined,
+                  voice_note: misbehaveVoiceNote || undefined,
                   notify_cso: true,
                   client_submission_id: restrictSubmissionId,
                 });

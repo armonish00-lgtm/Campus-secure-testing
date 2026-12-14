@@ -56,6 +56,7 @@ def ensure_accommodation_columns():
                     ("maintenance_by_id", "VARCHAR(100)"),
                     ("maintenance_at", "DATETIME"),
                     ("proof_photo", "TEXT"),
+                    ("voice_note", "TEXT"),
                 ]:
                     if rpt_cols and col_name not in rpt_cols:
                         conn.exec_driver_sql(f"ALTER TABLE reports ADD COLUMN {col_name} {col_type}")
