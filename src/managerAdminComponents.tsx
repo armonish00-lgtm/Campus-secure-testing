@@ -153,8 +153,8 @@ export const DEFAULT_MANAGER_EDIT_PERMISSIONS: ManagerEditPermissions = {
 export const DEFAULT_AUDIT_LOGS: AuditLogItem[] = [
   {
     id: "AUD-INIT-001",
-    timestamp: "2026-11-04 09:15:22",
-    dateTime: "2026-11-04T09:15:22",
+    timestamp: "2026-12-14 09:15:22",
+    dateTime: "2026-12-14T09:15:22",
     editedBy: "Priya Raman",
     editorRole: "Institute Manager",
     action: "Student Added",
@@ -173,8 +173,8 @@ export const DEFAULT_AUDIT_LOGS: AuditLogItem[] = [
   },
   {
     id: "AUD-INIT-002",
-    timestamp: "2026-11-04 10:30:10",
-    dateTime: "2026-11-04T10:30:10",
+    timestamp: "2026-12-13 10:30:10",
+    dateTime: "2026-12-13T10:30:10",
     editedBy: "Priya Raman",
     editorRole: "Institute Manager",
     action: "Student Details Updated",
@@ -184,12 +184,165 @@ export const DEFAULT_AUDIT_LOGS: AuditLogItem[] = [
     comments: "Student approved for Bharathi Hostel room transfer request.",
     changes: [
       { field: "Room Number", oldVal: "B-202", newVal: "B-204" },
+      { field: "Local Address", oldVal: "(empty)", newVal: "Bharathi Hostel, SRM Nagar, Irungalur, Trichy" },
     ],
   },
   {
+    id: "AUD-INIT-005",
+    timestamp: "2026-12-13 15:40:00",
+    dateTime: "2026-12-13T15:40:00",
+    editedBy: "Dr. R. Karthik",
+    editorRole: "Student Welfare",
+    action: "Accommodation Updated",
+    institution: "SRM GROUP OF INSTITUTIONS TRICHY",
+    block: "Transport Office",
+    actionDetails: "Updated bus route (Route M-10 → Route M-14) for Mon (23AHS0185)",
+    comments: "Updated boarding point to Trichy Central Junction.",
+    changes: [
+      { field: "Route Number", oldVal: "Route M-10", newVal: "Route M-14" },
+      { field: "Boarding Point", oldVal: "Junction", newVal: "Trichy Central Junction" },
+    ],
+  },
+  {
+    id: "AUD-INIT-006",
+    timestamp: "2026-12-12 11:25:00",
+    dateTime: "2026-12-12T11:25:00",
+    editedBy: "Dr. M. Senthil",
+    editorRole: "Institute Manager",
+    action: "Request Sent to Admin",
+    institution: "SRM GROUP OF INSTITUTIONS TRICHY",
+    block: "Admin Portal",
+    requestId: "REQ-2026-0001",
+    actionDetails: "Submitted Access / Permission Request for permanent address edits",
+    comments: "Requested permanent address edit access for hostel verification drive.",
+  },
+  {
+    id: "AUD-INIT-007",
+    timestamp: "2026-12-12 12:15:40",
+    dateTime: "2026-12-12T12:15:40",
+    editedBy: "Avery Williams",
+    editorRole: "Super admin",
+    action: "Request Viewed by Admin",
+    institution: "SRM GROUP OF INSTITUTIONS TRICHY",
+    block: "Admin Portal",
+    requestId: "REQ-2026-0001",
+    actionDetails: "Reviewed Manager request REQ-2026-0001 from Dr. M. Senthil",
+    comments: "Verified scope against Institution B manager permissions.",
+  },
+  {
+    id: "AUD-INIT-008",
+    timestamp: "2026-12-12 13:05:12",
+    dateTime: "2026-12-12T13:05:12",
+    editedBy: "Avery Williams",
+    editorRole: "Super admin",
+    action: "Admin Reply Sent",
+    institution: "SRM GROUP OF INSTITUTIONS TRICHY",
+    block: "Admin Portal",
+    requestId: "REQ-2026-0001",
+    actionDetails: "Replied & approved permanent address edit access for REQ-2026-0001",
+    comments: "Approved. Permanent address field edit access enabled for Institute Manager.",
+  },
+  {
+    id: "AUD-INIT-009",
+    timestamp: "2026-12-11 16:10:00",
+    dateTime: "2026-12-11T16:10:00",
+    editedBy: "Col. R. Sundaram",
+    editorRole: "CSO",
+    action: "Action Report Submitted",
+    institution: "SRM GROUP OF INSTITUTIONS TRICHY",
+    block: "Block A",
+    actionDetails: "Action taken on Misbehaviour report RPT-2026-1003 (Ananya Krishnan)",
+    comments: "Conducted counseling session and informed Department HOD.",
+    changes: [
+      { field: "Report Status", oldVal: "ESCALATED TO CSO", newVal: "ACTION TAKEN" },
+    ],
+  },
+  {
+    id: "AUD-INIT-010",
+    timestamp: "2026-12-11 09:45:00",
+    dateTime: "2026-12-11T09:45:00",
+    editedBy: "Col. R. Sundaram",
+    editorRole: "CSO",
+    action: "Security Assignment Updated",
+    institution: "SRM GROUP OF INSTITUTIONS TRICHY",
+    block: "Gate 2 Hospital Entrance",
+    actionDetails: "Assigned P. Murugan (SG-102) to Morning Shift at Gate 2",
+    comments: "Updated shift roster for outpatient rush hours.",
+    changes: [
+      { field: "Assigned Gate", oldVal: "Main Gate", newVal: "Gate 2 Hospital Entrance" },
+      { field: "Shift", oldVal: "General Shift", newVal: "Morning Shift (08:00 AM - 04:00 PM)" },
+    ],
+  },
+  {
+    id: "AUD-INIT-011",
+    timestamp: "2026-12-10 14:20:00",
+    dateTime: "2026-12-10T14:20:00",
+    editedBy: "Avery Williams",
+    editorRole: "Super admin",
+    action: "User Created",
+    institution: "SRM GROUP OF INSTITUTIONS TRICHY",
+    block: "Visitor Desk",
+    actionDetails: "Provisioned Access Supervisor account for P. Anitha (ACS-B-0024)",
+    comments: "Created portal credentials for visitor pass management.",
+  },
+  {
+    id: "AUD-INIT-012",
+    timestamp: "2026-12-10 15:05:00",
+    dateTime: "2026-12-10T15:05:00",
+    editedBy: "Avery Williams",
+    editorRole: "Super admin",
+    action: "User Details Updated",
+    institution: "SRM GROUP OF INSTITUTIONS TRICHY",
+    block: "Kaveri Hostel",
+    actionDetails: "Updated contact phone for Dr. K. Raman (WRD-B-0019)",
+    comments: "Synced hostel warden emergency contact number.",
+    changes: [
+      { field: "Phone", oldVal: "+91 98765 40500", newVal: "+91 98765 40544" },
+    ],
+  },
+  {
+    id: "AUD-INIT-013",
+    timestamp: "2026-12-09 17:30:00",
+    dateTime: "2026-12-09T17:30:00",
+    editedBy: "Avery Williams",
+    editorRole: "Super admin",
+    action: "User Status Changed",
+    institution: "SRM GROUP OF INSTITUTIONS TRICHY",
+    block: "Student Welfare",
+    actionDetails: "Changed status for Dr. Kavitha Rao (WEL-B-0003) to Inactive",
+    comments: "Temporary leave handover to Dr. R. Karthik.",
+    changes: [
+      { field: "Status", oldVal: "Active", newVal: "Inactive" },
+    ],
+  },
+  {
+    id: "AUD-INIT-014",
+    timestamp: "2026-12-09 11:00:00",
+    dateTime: "2026-12-09T11:00:00",
+    editedBy: "Avery Williams",
+    editorRole: "Super admin",
+    action: "Settings Modified",
+    institution: "SRM GROUP OF INSTITUTIONS TRICHY",
+    block: "Main Gate",
+    actionDetails: "Updated entry log field visibility for campus portals",
+    comments: "Enabled Department and Accommodation columns for oversight reports.",
+  },
+  {
+    id: "AUD-INIT-015",
+    timestamp: "2026-12-08 10:15:00",
+    dateTime: "2026-12-08T10:15:00",
+    editedBy: "M. Rajesh",
+    editorRole: "Campus Supervisor",
+    action: "Notification Delivered",
+    institution: "SRM GROUP OF INSTITUTIONS TRICHY",
+    block: "Main Gate",
+    actionDetails: "Dispatched Misbehaviour alert notification for RPT-2026-1002",
+    comments: "Notified CSO and Institute Manager portals.",
+  },
+  {
     id: "AUD-INIT-003",
-    timestamp: "2026-11-03 14:20:00",
-    dateTime: "2026-11-03T14:20:00",
+    timestamp: "2026-12-07 14:20:00",
+    dateTime: "2026-12-07T14:20:00",
     editedBy: "Avery Williams",
     editorRole: "Super admin",
     action: "Bulk Students Imported",
@@ -200,8 +353,8 @@ export const DEFAULT_AUDIT_LOGS: AuditLogItem[] = [
   },
   {
     id: "AUD-INIT-004",
-    timestamp: "2026-11-02 16:45:18",
-    dateTime: "2026-11-02T16:45:18",
+    timestamp: "2026-12-06 16:45:18",
+    dateTime: "2026-12-06T16:45:18",
     editedBy: "Avery Williams",
     editorRole: "Super admin",
     action: "Access Permissions Updated",
@@ -568,18 +721,25 @@ export function ManualAddStudent({
   }
 
   return (
-    <>
-      <div className="top-bar">
-        <button className="top-bar-back" onClick={() => go("manager-students")}>
-          <ChevronRight style={{ transform: "rotate(180deg)" }} size={20} />
-        </button>
-        <div>
-          <h1>Add Student</h1>
-          <p>SRM GROUP OF INSTITUTIONS TRICHY · Manual Entry</p>
+    <div className="page-content cso-web-page">
+      <section className="cso-web-toolbar-card">
+        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <button
+            type="button"
+            className="cso-bulk-toggle-btn"
+            onClick={() => go("manager-students")}
+          >
+            <ChevronRight style={{ transform: "rotate(180deg)" }} size={15} />
+            Back to Student Directory
+          </button>
+          <div className="cso-toolbar-title-group">
+            <h2>Add Student</h2>
+            <p>SRM GROUP OF INSTITUTIONS TRICHY · Manual Entry &amp; Face Enrollment</p>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <form className="page-content form-page" onSubmit={handleSubmit}>
+      <form className="form-page manager-add-student-form" onSubmit={handleSubmit}>
         <div className="form-stack guard-form">
           <label className="field">
             <span>Full Name <b>*</b></span>
@@ -753,11 +913,24 @@ export function ManualAddStudent({
           </label>
 
           <div className="field">
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
               <span>Permanent Address</span>
-              <label style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontSize: "11px", fontWeight: "600", color: "#2563eb", cursor: "pointer", textTransform: "none" }}>
+              <label
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  fontSize: "11.5px",
+                  fontWeight: "600",
+                  color: "#2563eb",
+                  cursor: "pointer",
+                  textTransform: "none",
+                  whiteSpace: "nowrap",
+                }}
+              >
                 <input
                   type="checkbox"
+                  className="same-address-checkbox"
                   checked={sameAsLocalAddress}
                   onChange={e => {
                     const checked = e.target.checked;
@@ -782,7 +955,7 @@ export function ManualAddStudent({
           </div>
 
           {/* Student Photo Upload & Live Camera Options */}
-          <div style={{ marginTop: "12px" }}>
+          <div className="form-span-full" style={{ marginTop: "6px" }}>
             <span style={{ fontSize: "12px", fontWeight: "700", color: "#334155", display: "block", marginBottom: "6px" }}>
               Student Photo (for Face Recognition Training) <b>*</b>
             </span>
@@ -928,11 +1101,11 @@ export function ManualAddStudent({
           </div>
         )}
 
-        <button type="submit" className="btn primary" disabled={training} style={{ marginTop: "12px" }}>
+        <button type="submit" className="btn primary" disabled={training} style={{ marginTop: "14px" }}>
           <ShieldCheck size={18} /> {training ? "Training Model..." : "Enroll Student"}
         </button>
       </form>
-    </>
+    </div>
   );
 }
 
@@ -995,6 +1168,7 @@ export function ManagerStudentDirectory({
 
   // Form draft
   const [draft, setDraft] = useState<StudentMatch | null>(null);
+  const [editSameAsLocal, setEditSameAsLocal] = useState(false);
   const [editComment, setEditComment] = useState("");
   const [commentError, setCommentError] = useState("");
 
@@ -1140,6 +1314,7 @@ export function ManagerStudentDirectory({
   const startEdit = (s: StudentMatch) => {
     setEditingStudent(s);
     setDraft({ ...s });
+    setEditSameAsLocal(Boolean(s.localAddress && s.permanentAddress === s.localAddress));
     setEditComment("");
     setCommentError("");
   };
@@ -1274,96 +1449,67 @@ export function ManagerStudentDirectory({
   };
 
   return (
-    <>
-      <div className="top-bar">
-        <button className="top-bar-back" onClick={() => go("home")}>
-          <ChevronRight style={{ transform: "rotate(180deg)" }} size={20} />
+    <div className="page-content cso-web-page">
+      <div className="manager-page-actions-bar">
+        <button
+          type="button"
+          className="cso-bulk-toggle-btn"
+          onClick={() => {
+            setShowSendRequest(true);
+            setRequestError(null);
+            setRequestSuccess(null);
+          }}
+          title="Send Request to Admin"
+          aria-label="Send Request to Admin"
+        >
+          <Send size={14} />
+          <span>Send Request to Admin</span>
         </button>
-        <div>
-          <h1>{isCsoAllInstitutions ? "Campus Students" : "Institution Students"}</h1>
-          <p>{isCsoAllInstitutions ? "All Institutions" : "SRM GROUP OF INSTITUTIONS TRICHY"}</p>
-        </div>
-        <div className="header-actions" style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+        {canAddStudent && (
           <button
             type="button"
-            className="icon-btn"
-            onClick={() => {
-              setShowSendRequest(true);
-              setRequestError(null);
-              setRequestSuccess(null);
-            }}
-            title="Send Request to Admin"
-            aria-label="Send Request to Admin"
+            className="cso-primary-toolbar-btn"
+            onClick={() => go("add-student")}
+            title="Add Student"
           >
-            <Send size={18} />
+            <Plus size={15} />
+            <span>Add Student</span>
           </button>
-          {canAddStudent && (
-            <button className="icon-btn primary" onClick={() => go("add-student")} title="Add Student">
-              <Plus size={18} />
-            </button>
-          )}
-        </div>
+        )}
       </div>
 
-      <div className="page-content">
-        <div className="search-input">
-          <Search size={17} />
-          <input
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder="Search student, register number, class..."
-          />
-          {query && <button onClick={() => setQuery("")}>Clear</button>}
-        </div>
+      <section className="filter-panel cso-web-filter-card">
+        <div className={`manager-students-filter-row ${isCsoAllInstitutions ? "with-inst" : ""}`}>
+          <div className="field">
+            <span>Search</span>
+            <div className="cso-inline-search">
+              <Search size={15} />
+              <input
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                placeholder="Search student, register number, class..."
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="cso-inline-clear-btn"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear student search"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+          </div>
 
-        {/* FILTERS BAR: Department dropdown, Year dropdown, and Reset button */}
-        <div
-          className="student-filters-bar"
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "12px",
-            alignItems: "flex-end",
-            margin: "12px 0 14px 0",
-            padding: "12px 14px",
-            backgroundColor: "#ffffff",
-            borderRadius: "10px",
-            border: "1px solid #e2e8f0",
-            boxShadow: "0 1px 3px rgba(0, 0, 0, 0.04)",
-          }}
-        >
           {isCsoAllInstitutions && (
-            <div style={{ flex: "1 1 200px", minWidth: "170px", display: "flex", flexDirection: "column", gap: "5px" }}>
-              <label
-                htmlFor="student-institution-filter"
-                style={{
-                  fontSize: "11px",
-                  fontWeight: "700",
-                  color: "#475569",
-                  letterSpacing: "0.5px",
-                  textTransform: "uppercase",
-                }}
-              >
-                Institution
-              </label>
+            <div className="field">
+              <span>Institution</span>
               <select
                 id="student-institution-filter"
                 aria-label="Institution"
                 value={institutionFilter}
                 onChange={e => setInstitutionFilter(e.target.value)}
-                style={{
-                  height: "36px",
-                  padding: "0 10px",
-                  borderRadius: "6px",
-                  border: "1px solid #cbd5e1",
-                  backgroundColor: "#fff",
-                  fontSize: "13px",
-                  color: "#1e293b",
-                  fontWeight: institutionFilter !== "All" ? "600" : "400",
-                  outline: "none",
-                  cursor: "pointer",
-                  width: "100%",
-                }}
               >
                 <option value="All">All Institutions ({availableInstitutions.length})</option>
                 {availableInstitutions.map(inst => (
@@ -1375,38 +1521,13 @@ export function ManagerStudentDirectory({
             </div>
           )}
 
-          {/* Department Filter */}
-          <div style={{ flex: "1 1 220px", minWidth: "190px", display: "flex", flexDirection: "column", gap: "5px" }}>
-            <label
-              htmlFor="student-dept-filter"
-              style={{
-                fontSize: "11px",
-                fontWeight: "700",
-                color: "#475569",
-                letterSpacing: "0.5px",
-                textTransform: "uppercase",
-              }}
-            >
-              Department
-            </label>
+          <div className="field">
+            <span>Department</span>
             <select
               id="student-dept-filter"
               aria-label="Department"
               value={deptFilter}
               onChange={e => setDeptFilter(e.target.value)}
-              style={{
-                height: "36px",
-                padding: "0 10px",
-                borderRadius: "6px",
-                border: "1px solid #cbd5e1",
-                backgroundColor: "#fff",
-                fontSize: "13px",
-                color: "#1e293b",
-                fontWeight: deptFilter !== "All" ? "600" : "400",
-                outline: "none",
-                cursor: "pointer",
-                width: "100%",
-              }}
             >
               <option value="All">All Departments ({availableDepartments.length})</option>
               {availableDepartments.map(dept => (
@@ -1417,38 +1538,13 @@ export function ManagerStudentDirectory({
             </select>
           </div>
 
-          {/* Year Filter */}
-          <div style={{ flex: "1 1 150px", minWidth: "130px", display: "flex", flexDirection: "column", gap: "5px" }}>
-            <label
-              htmlFor="student-year-filter"
-              style={{
-                fontSize: "11px",
-                fontWeight: "700",
-                color: "#475569",
-                letterSpacing: "0.5px",
-                textTransform: "uppercase",
-              }}
-            >
-              Year
-            </label>
+          <div className="field">
+            <span>Year</span>
             <select
               id="student-year-filter"
               aria-label="Year"
               value={yearFilter}
               onChange={e => setYearFilter(e.target.value)}
-              style={{
-                height: "36px",
-                padding: "0 10px",
-                borderRadius: "6px",
-                border: "1px solid #cbd5e1",
-                backgroundColor: "#fff",
-                fontSize: "13px",
-                color: "#1e293b",
-                fontWeight: yearFilter !== "All" ? "600" : "400",
-                outline: "none",
-                cursor: "pointer",
-                width: "100%",
-              }}
             >
               <option value="All">All Years</option>
               {availableYears.map(yr => (
@@ -1459,45 +1555,36 @@ export function ManagerStudentDirectory({
             </select>
           </div>
 
-          {/* Reset Option */}
-          <div style={{ display: "flex", alignItems: "center" }}>
+          <div className="cso-filter-reset-cell">
             <button
               type="button"
-              className="btn secondary"
+              className="cso-bulk-toggle-btn manager-filter-btn"
               onClick={handleResetFilters}
               disabled={institutionFilter === "All" && deptFilter === "All" && yearFilter === "All" && !query}
               title="Reset filters"
-              style={{
-                width: "auto",
-                minHeight: "36px",
-                height: "36px",
-                padding: "0 14px",
-                fontSize: "12px",
-                fontWeight: "600",
-                borderRadius: "8px",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                cursor: (institutionFilter === "All" && deptFilter === "All" && yearFilter === "All" && !query) ? "default" : "pointer",
-                opacity: (institutionFilter === "All" && deptFilter === "All" && yearFilter === "All" && !query) ? 0.5 : 1,
-              }}
             >
               <RotateCcw size={14} />
               Reset
             </button>
           </div>
         </div>
+      </section>
 
+      <div className="cso-entries-table-stack">
         {/* Dynamic Enrolled Student Count & Action */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "10px 0 12px 0" }}>
-          <span style={{ fontSize: "13px", color: "#334155", fontWeight: "600" }}>
-            {filtered.length} {filtered.length === 1 ? "student enrolled" : "students enrolled"}
-            {(deptFilter !== "All" || yearFilter !== "All" || query) && (
-              <span style={{ color: "#64748b", fontWeight: "400", fontSize: "12px", marginLeft: "4px" }}>
-                (filtered from {institutionStudents.length} total)
-              </span>
-            )}
-          </span>
+        <div className="cso-entries-result-bar">
+          <div>
+            <strong>{filtered.length}</strong>{" "}
+            <span>
+              {filtered.length === 1 ? "student enrolled" : "students enrolled"}
+              {(deptFilter !== "All" || yearFilter !== "All" || query) && (
+                <em style={{ fontStyle: "normal", color: "#64748b", marginLeft: "4px" }}>
+                  (filtered from {institutionStudents.length} total)
+                </em>
+              )}
+            </span>
+          </div>
+          <span>Click Edit on any row to update student profile</span>
         </div>
 
         {/* STRUCTURED RESPONSIVE STUDENTS TABLE */}
@@ -1726,11 +1813,12 @@ export function ManagerStudentDirectory({
             </tbody>
           </table>
         </div>
+      </div>
 
         {/* EDIT STUDENT MODAL WITH ADMIN PERMISSION ENFORCEMENT */}
         {editingStudent && draft && (
           <div className="audit-modal-overlay" onClick={() => setEditingStudent(null)}>
-            <div className="audit-modal-content" onClick={e => e.stopPropagation()}>
+            <div className="audit-modal-content manager-edit-student-modal" onClick={e => e.stopPropagation()}>
               <div className="audit-modal-head">
                 <div>
                   <span style={{ fontSize: "11px", color: "#64748b", fontWeight: "700" }}>EDIT STUDENT</span>
@@ -1741,7 +1829,7 @@ export function ManagerStudentDirectory({
                 </button>
               </div>
 
-              <form onSubmit={handleSaveEdit} className="form-stack guard-form">
+              <form onSubmit={handleSaveEdit} className="form-stack guard-form manager-edit-form-grid">
                 <label className="field">
                   <span>
                     Full Name
@@ -1898,25 +1986,47 @@ export function ManagerStudentDirectory({
                   </>
                 )}
 
-                <label className="field" style={{ marginTop: "8px" }}>
+                <label className="field form-span-full" style={{ marginTop: "4px" }}>
                   <span>Local Address</span>
                   <textarea
                     rows={2}
                     value={draft.localAddress || ""}
-                    onChange={e => setDraft({ ...draft, localAddress: e.target.value })}
+                    onChange={e => {
+                      const nextLocal = e.target.value;
+                      setDraft({
+                        ...draft,
+                        localAddress: nextLocal,
+                        ...(editSameAsLocal ? { permanentAddress: nextLocal } : {}),
+                      });
+                    }}
                     placeholder="Enter local address"
                   />
                 </label>
 
-                <div className="field" style={{ marginTop: "8px" }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+                <div className="field form-span-full" style={{ marginTop: "4px" }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
                     <span>Permanent Address</span>
-                    <label style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontSize: "11px", fontWeight: "600", color: "#2563eb", cursor: "pointer", textTransform: "none" }}>
+                    <label
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        fontSize: "11.5px",
+                        fontWeight: "600",
+                        color: "#2563eb",
+                        cursor: "pointer",
+                        textTransform: "none",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
                       <input
                         type="checkbox"
-                        checked={Boolean(draft.localAddress && draft.permanentAddress === draft.localAddress)}
+                        className="same-address-checkbox"
+                        checked={editSameAsLocal}
                         onChange={e => {
-                          if (e.target.checked) {
+                          const checked = e.target.checked;
+                          setEditSameAsLocal(checked);
+                          if (checked) {
                             setDraft({ ...draft, permanentAddress: draft.localAddress || "" });
                           }
                         }}
@@ -1926,13 +2036,16 @@ export function ManagerStudentDirectory({
                   </div>
                   <textarea
                     rows={2}
-                    value={draft.permanentAddress || ""}
-                    onChange={e => setDraft({ ...draft, permanentAddress: e.target.value })}
+                    value={editSameAsLocal ? draft.localAddress || "" : draft.permanentAddress || ""}
+                    onChange={e => {
+                      setEditSameAsLocal(false);
+                      setDraft({ ...draft, permanentAddress: e.target.value });
+                    }}
                     placeholder="Enter permanent address"
                   />
                 </div>
 
-                <label className="field" style={{ marginTop: "8px" }}>
+                <label className="field form-span-full" style={{ marginTop: "4px" }}>
                   <span>Comment / Reason for Edit <b>*</b></span>
                   <textarea
                     rows={2}
@@ -1946,11 +2059,11 @@ export function ManagerStudentDirectory({
                   {commentError && <small className="field-error">{commentError}</small>}
                 </label>
 
-                <div style={{ display: "flex", gap: "10px", marginTop: "14px" }}>
-                  <button type="button" className="btn secondary" onClick={() => setEditingStudent(null)}>
+                <div className="form-span-full" style={{ display: "flex", gap: "10px", marginTop: "8px", justifyContent: "flex-end" }}>
+                  <button type="button" className="btn secondary" style={{ width: "auto", padding: "0 18px" }} onClick={() => setEditingStudent(null)}>
                     Cancel
                   </button>
-                  <button type="submit" className="btn primary">
+                  <button type="submit" className="btn primary" style={{ width: "auto", padding: "0 20px" }}>
                     Save Student Changes
                   </button>
                 </div>
@@ -2111,8 +2224,7 @@ export function ManagerStudentDirectory({
             </div>
           </div>
         )}
-      </div>
-    </>
+    </div>
   );
 }
 
@@ -2952,77 +3064,100 @@ export function AuditLogsTable({
     return matchQuery && matchAction && matchInst;
   });
 
+  const resetAuditFilters = () => {
+    setQuery("");
+    setActionFilter("All Actions");
+    if (scope !== "institution") {
+      setInstitutionFilter("All institutions");
+    }
+  };
+
   return (
-    <>
-      <div className="top-bar">
-        <button className="top-bar-back" onClick={() => go("home")}>
-          <ChevronRight style={{ transform: "rotate(180deg)" }} size={20} />
-        </button>
-        <div>
-          <h1>Audit Logs</h1>
-          <p>{scope === "institution" ? "SRM GROUP OF INSTITUTIONS TRICHY · Campus Operations & Changes" : "Campus Operations & Changes"}</p>
-        </div>
-      </div>
-
-      <div className="page-content">
-        <div className="search-input">
-          <Search size={17} />
-          <input
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder="Search action, edited by, details or comments..."
-          />
-          {query && <button onClick={() => setQuery("")}>Clear</button>}
-        </div>
-
-        <section className="filter-panel admin-filters">
-          <div className="filter-fields">
-            <div className="field">
-              <span>Institution</span>
-              <select
-                disabled={scope === "institution"}
-                value={institutionFilter}
-                onChange={e => setInstitutionFilter(e.target.value)}
-              >
-                <option>All institutions</option>
-                <option>SRM GROUP OF INSTITUTIONS TRICHY</option>
-                <option>Institution A</option>
-                <option>Institution B</option>
-                <option>Institution C</option>
-                <option>Institution D</option>
-                <option>Easwari Engineering College</option>
-              </select>
-            </div>
-            <div className="field">
-              <span>Action Type</span>
-              <select value={actionFilter} onChange={e => setActionFilter(e.target.value)}>
-                <option>All Actions</option>
-                <option>Student Added</option>
-                <option>Student Details Updated</option>
-                <option>Accommodation Updated</option>
-                <option>Bulk Students Imported</option>
-                <option>User Created</option>
-                <option>User Details Updated</option>
-                <option>User Status Changed</option>
-                <option>Security Assignment Updated</option>
-                <option>Settings Modified</option>
-                <option>Access Permissions Updated</option>
-                <option>Request Sent to Admin</option>
-                <option>Request Viewed by Admin</option>
-                <option>Admin Reply Sent</option>
-                <option>Notification Delivered</option>
-                <option>Action Report Submitted</option>
-              </select>
+    <div className="page-content cso-web-page">
+      <section className="filter-panel cso-web-filter-card">
+        <div className="manager-audit-filter-row">
+          <div className="field">
+            <span>Search</span>
+            <div className="cso-inline-search">
+              <Search size={15} />
+              <input
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                placeholder="Search action, edited by, details or comments..."
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="cso-inline-clear-btn"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear audit search"
+                >
+                  <X size={13} />
+                </button>
+              )}
             </div>
           </div>
-        </section>
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", margin: "8px 0", flexWrap: "wrap" }}>
-          <span style={{ fontSize: "12px", color: "#64748b", fontWeight: "600" }}>
-            {filteredLogs.length} audit records
-          </span>
-          <span style={{ fontSize: "11px", color: "#94a3b8" }}>
-            {visibleOptionalCount > 0 ? "Swipe horizontally · Tap row for details" : "Tap row for details"}
+          <div className="field">
+            <span>Institution</span>
+            <select
+              disabled={scope === "institution"}
+              value={institutionFilter}
+              onChange={e => setInstitutionFilter(e.target.value)}
+            >
+              <option>All institutions</option>
+              <option>SRM GROUP OF INSTITUTIONS TRICHY</option>
+              <option>Institution A</option>
+              <option>Institution B</option>
+              <option>Institution C</option>
+              <option>Institution D</option>
+              <option>Easwari Engineering College</option>
+            </select>
+          </div>
+
+          <div className="field">
+            <span>Action Type</span>
+            <select value={actionFilter} onChange={e => setActionFilter(e.target.value)}>
+              <option>All Actions</option>
+              <option>Student Added</option>
+              <option>Student Details Updated</option>
+              <option>Accommodation Updated</option>
+              <option>Bulk Students Imported</option>
+              <option>User Created</option>
+              <option>User Details Updated</option>
+              <option>User Status Changed</option>
+              <option>Security Assignment Updated</option>
+              <option>Settings Modified</option>
+              <option>Access Permissions Updated</option>
+              <option>Request Sent to Admin</option>
+              <option>Request Viewed by Admin</option>
+              <option>Admin Reply Sent</option>
+              <option>Notification Delivered</option>
+              <option>Action Report Submitted</option>
+            </select>
+          </div>
+
+          <div className="cso-filter-reset-cell">
+            <button
+              type="button"
+              className="cso-bulk-toggle-btn manager-filter-btn"
+              onClick={resetAuditFilters}
+              disabled={!query && actionFilter === "All Actions" && (scope === "institution" || institutionFilter === "All institutions")}
+            >
+              <RotateCcw size={14} />
+              Reset
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div className="cso-entries-table-stack">
+        <div className="cso-entries-result-bar">
+          <div>
+            <strong>{filteredLogs.length}</strong> <span>audit records</span>
+          </div>
+          <span>
+            {visibleOptionalCount > 0 ? "Click any row to view field differences" : "Click any row for details"}
           </span>
         </div>
 
@@ -3115,6 +3250,7 @@ export function AuditLogsTable({
             </tbody>
           </table>
         </div>
+      </div>
 
         {/* LOG DETAIL INSPECTION MODAL */}
         {selectedLog && (
@@ -3183,8 +3319,7 @@ export function AuditLogsTable({
             </div>
           </div>
         )}
-      </div>
-    </>
+    </div>
   );
 }
 

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BarChart3,
   Bell,
-  Building2,
   Camera,
   CheckCircle2,
   ChevronLeft,
@@ -84,12 +83,11 @@ function getWebNavItems(role: WebPortalRole, alertCount: number): WebNavItem[] {
   }
   if (role === "manager") {
     return [
-      { screen: "home", label: "Overview", icon: <Building2 size={18} /> },
-      { screen: "manager-students", label: "Students Directory", icon: <Users size={18} /> },
+      { screen: "home", label: "Overview", icon: <BarChart3 size={18} /> },
+      { screen: "manager-students", label: "Student Directory", icon: <Users size={18} /> },
       { screen: "institution-users", label: "Institution Users", icon: <UserCog size={18} /> },
       { screen: "campus-entries", label: "Entry Logs", icon: <DoorOpen size={18} /> },
       { screen: "admin-audit-logs", label: "Audit Logs", icon: <History size={18} /> },
-      { screen: "alerts", label: "Alerts & Misbehaviour", icon: <Bell size={18} />, badge: alertCount > 0 ? alertCount : undefined },
     ];
   }
   return [
@@ -107,22 +105,22 @@ function getWebNavItems(role: WebPortalRole, alertCount: number): WebNavItem[] {
 function getWebScreenHeading(role: WebPortalRole, active: Screen): { title: string; scope: string } {
   const scope = role === "manager" ? "Institution B · SRM Trichy" : "All Institutions";
   const titles: Partial<Record<Screen, string>> = {
-    home: role === "cso" ? "CSO Dashboard" : role === "manager" ? "Manager Dashboard" : "Super Admin Dashboard",
+    home: role === "cso" ? "CSO Dashboard" : role === "manager" ? "Overview" : "Super Admin Dashboard",
     scan: "Scan & Verify Access",
     identity: "Identity Verification",
     unrecognized: "Unrecognized Face",
     unauthorised: "Unauthorized Event",
     success: "Entry Confirmed",
     alerts: role === "admin" ? "Admin Notifications" : role === "manager" ? "Manager Notifications & Misbehaviour" : "Security Alerts",
-    "campus-entries": role === "manager" ? "Institution Entry Logs" : role === "cso" ? "Entries & Incident Records" : "All Campus Entries",
+    "campus-entries": role === "manager" ? "Entry Logs" : role === "cso" ? "Entries & Incident Records" : "All Campus Entries",
     "login-logs": role === "cso" ? "Worklog" : "User Worklog",
     "create-guard": "Securities & Supervisors",
     "create-supervisor": "Create Supervisor",
     assignments: "Assignments",
-    "manager-students": "Manage Institution Students",
+    "manager-students": "Student Directory",
     "add-student": "Add Student",
     "institution-users": "Institution Users",
-    "admin-audit-logs": "Audit Logs History",
+    "admin-audit-logs": role === "manager" ? "Audit Logs" : "Audit Logs History",
     users: "Manage Portal Users",
     "admin-bulk-students": "Bulk Student Creation",
     "admin-access-settings": "Field Visibility & Manager Access",
@@ -188,6 +186,7 @@ export default function WebPortalLayout({
     if (active === itemScreen) return true;
     if (itemScreen === "scan" && ["identity", "unrecognized", "unauthorised", "success"].includes(active)) return true;
     if (itemScreen === "create-guard" && active === "create-supervisor") return true;
+    if (itemScreen === "manager-students" && active === "add-student") return true;
     return false;
   };
 
@@ -233,6 +232,7 @@ export default function WebPortalLayout({
         </div>
 
         <nav className="web-sidebar-nav">
+          <div className="web-nav-section-label">Workspace</div>
           {navItems.map(item => (
             <button
               key={item.screen}
@@ -248,6 +248,22 @@ export default function WebPortalLayout({
             </button>
           ))}
         </nav>
+
+        <div className="web-sidebar-footer">
+          <button
+            type="button"
+            className="web-user-card"
+            onClick={() => navigateFromSidebar("profile")}
+            title="Open account profile"
+          >
+            <span className="web-user-avatar">{initials}</span>
+            <span className="web-user-info">
+              <strong>{displayName}</strong>
+              <small>{heading.scope}</small>
+            </span>
+            <ChevronRight size={14} style={{ opacity: 0.7, flexShrink: 0 }} />
+          </button>
+        </div>
       </aside>
 
       <div className="web-main">
@@ -273,12 +289,6 @@ export default function WebPortalLayout({
             </div>
           </div>
           <div className="web-topbar-actions">
-            {role === "manager" && (
-              <span className="web-scope-chip">
-                <Building2 size={14} />
-                Institution B
-              </span>
-            )}
             <div className="web-notif-wrap" ref={notifRef}>
               <button
                 type="button"
@@ -356,20 +366,6 @@ export default function WebPortalLayout({
                 </section>
               )}
             </div>
-            <button
-              type="button"
-              className={`web-profile-chip ${active === "profile" ? "active" : ""}`}
-              onClick={() => {
-                setNotifOpen(false);
-                go("profile");
-              }}
-            >
-              <span className="web-chip-avatar">{initials}</span>
-              <span className="web-chip-meta">
-                <strong>{displayName}</strong>
-                <small>{meta.label}</small>
-              </span>
-            </button>
           </div>
         </header>
 

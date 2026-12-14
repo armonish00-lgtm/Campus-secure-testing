@@ -292,12 +292,16 @@ const studentMatches: StudentMatch[] = [
     dateOfBirth: "18 May 2005",
     department: "General Medicine & Surgery",
     year: "II",
+    section: "C",
+    classCode: "MED-II-C",
     batch: "2023–2028",
     institute: "SRM GROUP OF INSTITUTIONS TRICHY",
     similarity: 98,
     accommodationType: "Hosteller",
     hostelName: "Bharathi Hostel",
     roomNumber: "B-204",
+    localAddress: "Bharathi Hostel, SRM Nagar, Irungalur, Trichy",
+    permanentAddress: "14 Anna Nagar East, Madurai, Tamil Nadu 625020",
     phoneNumber: "+91 98765 12041",
     photo: "/faces/sur_crop.jpg",
   },
@@ -308,6 +312,8 @@ const studentMatches: StudentMatch[] = [
     dateOfBirth: "12 September 2005",
     department: "Medical Laboratory Technology",
     year: "II",
+    section: "C",
+    classCode: "MLT-II-C",
     batch: "2023–2027",
     institute: "SRM GROUP OF INSTITUTIONS TRICHY",
     similarity: 96,
@@ -315,6 +321,9 @@ const studentMatches: StudentMatch[] = [
     transportationType: "College Bus",
     boardingPoint: "Trichy Central Junction",
     routeNumber: "M-14",
+    residentialLocation: "Cantonment, Trichy",
+    localAddress: "42 Rockfort Colony, Cantonment, Trichy 620001",
+    permanentAddress: "42 Rockfort Colony, Cantonment, Trichy 620001",
     phoneNumber: "+91 98765 12185",
     photo: "/faces/mon_crop.jpg",
   },
@@ -325,12 +334,16 @@ const studentMatches: StudentMatch[] = [
     dateOfBirth: "04 July 2004",
     department: "Electronics & Communication",
     year: "III",
+    section: "C",
+    classCode: "ECE-III-C",
     batch: "2022–2026",
     institute: "Easwari Engineering College",
     similarity: 97,
     accommodationType: "Hosteller",
     hostelName: "Cauvery Hostel",
     roomNumber: "C-312",
+    localAddress: "Cauvery Hostel, SRM Campus, Trichy",
+    permanentAddress: "88 Gandhi Puram 3rd Street, Coimbatore 641012",
     phoneNumber: "+91 98765 12531",
     photo: "/faces/mith_crop.jpg",
   },
@@ -342,6 +355,7 @@ const studentMatches: StudentMatch[] = [
     department: "Computer Science & Engineering",
     year: "III",
     section: "C",
+    classCode: "CSE-III-C",
     batch: "2022–2026",
     institute: "Easwari Engineering College",
     similarity: 98,
@@ -349,6 +363,8 @@ const studentMatches: StudentMatch[] = [
     transportationType: "Own Vehicle",
     vehicleNumber: "TN-09-BK-4421",
     residentialLocation: "Ramapuram, Chennai",
+    localAddress: "19 Mount Poonamallee Rd, Ramapuram, Chennai 600089",
+    permanentAddress: "19 Mount Poonamallee Rd, Ramapuram, Chennai 600089",
     phoneNumber: "+91 98765 12789",
     photo: "/faces/thiru_crop.jpg",
   },
@@ -368,6 +384,8 @@ const studentMatches: StudentMatch[] = [
     transportationType: "Own Vehicle",
     vehicleNumber: "TN-45-AZ-9988",
     residentialLocation: "Thillai Nagar, Trichy",
+    localAddress: "28 3rd Cross East, Thillai Nagar, Trichy 620018",
+    permanentAddress: "28 3rd Cross East, Thillai Nagar, Trichy 620018",
     phoneNumber: "+91 98765 12044",
     photo: "/faces/student_details/22ECE1001_crop.jpg",
   },
@@ -386,6 +404,8 @@ const studentMatches: StudentMatch[] = [
     accommodationType: "Hosteller",
     hostelName: "Bharathi Hostel",
     roomNumber: "B-305",
+    localAddress: "Bharathi Hostel, SRM Nagar, Irungalur, Trichy",
+    permanentAddress: "63 VOC Nagar, Tuticorin, Tamil Nadu 628002",
     phoneNumber: "+91 98765 12045",
     photo: "/faces/student_details/22ECE1002_crop.jpg",
   },
@@ -403,6 +423,8 @@ const studentMatches: StudentMatch[] = [
     similarity: 95,
     accommodationType: "PG",
     pgName: "Sri Lakshmi PG, Trichy",
+    localAddress: "Sri Lakshmi PG, Samayapuram Main Rd, Trichy 621112",
+    permanentAddress: "92 Raja Street, Kumbakonam, Tamil Nadu 612001",
     phoneNumber: "+91 98765 12046",
     photo: "/faces/student_details/22ECE1003_crop.jpg",
   },
@@ -422,6 +444,9 @@ const studentMatches: StudentMatch[] = [
     transportationType: "College Bus",
     routeNumber: "Route M-08",
     boardingPoint: "Central Bus Stand",
+    residentialLocation: "Cantonment, Trichy",
+    localAddress: "77 Williams Road, Cantonment, Trichy 620001",
+    permanentAddress: "77 Williams Road, Cantonment, Trichy 620001",
     phoneNumber: "+91 98765 12047",
     photo: "/faces/student_details/22ECE1004_crop.jpg",
   },
@@ -440,6 +465,8 @@ const studentMatches: StudentMatch[] = [
     accommodationType: "Hosteller",
     hostelName: "Kaveri Hostel",
     roomNumber: "304",
+    localAddress: "Kaveri Hostel, SRM Campus, Irungalur, Trichy",
+    permanentAddress: "75 Race Course Road, Salem, Tamil Nadu 636001",
     phoneNumber: "+91 98765 12042",
   },
   {
@@ -458,6 +485,9 @@ const studentMatches: StudentMatch[] = [
     transportationType: "College Bus",
     routeNumber: "Route 12",
     boardingPoint: "Central Bus Stand",
+    residentialLocation: "Thillai Nagar, Trichy",
+    localAddress: "118 Thillai Nagar 5th Cross, Trichy 620018",
+    permanentAddress: "118 Thillai Nagar 5th Cross, Trichy 620018",
     phoneNumber: "+91 98765 12721",
   },
   {
@@ -475,6 +505,9 @@ const studentMatches: StudentMatch[] = [
     accommodationType: "Day Scholar",
     transportationType: "Own Vehicle",
     vehicleNumber: "TN-45-AZ-9988",
+    residentialLocation: "K.K. Nagar, Trichy",
+    localAddress: "24 K.K. Nagar Main Road, Trichy 620021",
+    permanentAddress: "52 MG Road, Ernakulam, Kochi, Kerala 682016",
     phoneNumber: "+91 98765 12048",
   },
   {
@@ -492,6 +525,8 @@ const studentMatches: StudentMatch[] = [
     accommodationType: "Hosteller",
     hostelName: "Ponni Hostel",
     roomNumber: "112",
+    localAddress: "Ponni Hostel, SRM Campus, Irungalur, Trichy",
+    permanentAddress: "11 Heritage Enclave, Tirunelveli 627002",
     phoneNumber: "+91 98765 12019",
   },
   {
@@ -509,6 +544,8 @@ const studentMatches: StudentMatch[] = [
     accommodationType: "Hosteller",
     hostelName: "Kaveri Hostel",
     roomNumber: "208",
+    localAddress: "Kaveri Hostel, SRM Campus, Irungalur, Trichy",
+    permanentAddress: "209 East Car Street, Thanjavur 613001",
     phoneNumber: "+91 98765 12005",
   },
   {
@@ -3668,40 +3705,55 @@ const latestRevocation = (reviews: Record<string, ReviewRecord>, row: LogRecord)
 function mapBackendAccessLogToRecord(item: any): LogRecord {
   const { dateTime: dt, time: timePart } = backendTimestampToLocal(item.timestamp);
   const isDenied = item.verification_status === "Unauthorized" || item.review_status === "Unauthorised";
+  const isRevoked = item.review_status === "Revoked";
+  const isExit = String(item.event_type || "").toUpperCase() === "EXIT";
   const lastAction =
     Array.isArray(item.review_actions) && item.review_actions.length > 0
       ? item.review_actions[item.review_actions.length - 1]
       : undefined;
-  const actionTaken = lastAction?.action_taken;
+  const actionTaken = lastAction?.action_taken || lastAction?.reason;
   const address = lastAction?.address;
   const contactNumber = lastAction?.contact_number || item.phone_number;
   const loc = lastAction?.location || item.location_block;
+  const matchedStudent = item.identifier_value
+    ? studentMatches.find(
+        s => s.registerNumber.toUpperCase() === String(item.identifier_value).trim().toUpperCase(),
+      )
+    : undefined;
   return {
     initials: item.name ? item.name.split(" ").map((w: string) => w[0]).join("").slice(0, 2).toUpperCase() || "UP" : "UP",
     name: item.name || "Unrecognized person",
     id: item.identifier_value || "Not available",
-    institution: "SRM GROUP OF INSTITUTIONS TRICHY",
-    department: item.department || "Not available",
+    institution: matchedStudent?.institute || "SRM GROUP OF INSTITUTIONS TRICHY",
+    department: item.department || matchedStudent?.department || "Not available",
+    year: matchedStudent?.year ? `Year ${matchedStudent.year}` : undefined,
+    batch: matchedStudent?.batch,
+    residence: matchedStudent?.accommodationType === "Hosteller" ? "Hosteller" : matchedStudent?.accommodationType ? "Day scholar" : undefined,
+    hostel: matchedStudent?.hostelName,
+    room: matchedStudent?.roomNumber,
+    transport: matchedStudent?.transportationType === "College Bus" || matchedStudent?.transportationType === "Own Vehicle" ? matchedStudent.transportationType : undefined,
+    pickup: matchedStudent?.boardingPoint,
+    vehicleNumber: matchedStudent?.vehicleNumber,
     block: loc || "Main Gate",
     time: timePart,
     dateTime: dt,
-    event: isDenied ? "Denied" : "Entry",
-    tone: isDenied ? "red" : "green",
+    event: isDenied ? "Denied" : isExit ? "Exit" : "Entry",
+    tone: isDenied ? "red" : isRevoked ? "amber" : isExit ? "gray" : "green",
     personType: item.person_type === "Unauthorized" ? "Unauthorised" : (item.person_type as any) || "Student",
-    category: isDenied ? "Unauthorised visitor" : "Internal · Institution B",
+    category: isDenied ? "Unauthorised visitor" : isRevoked ? "Revoked" : item.person_type === "Visitor" ? "External · Visitor Pass" : "Internal · Institution B",
     accessCategory: isDenied ? "Unauthorized" : "Authorized",
     logId: item.record_identifier || (item.id ? `LOG-${item.id}` : undefined),
-    phoneNumber: contactNumber,
+    phoneNumber: contactNumber || matchedStudent?.phoneNumber,
     guard: item.guard_name || "G. Selvam",
     guardNumber: item.guard_code || "SG-101",
     guardNotes: item.flag_reason || (isDenied ? "Identity could not be verified at the gate." : undefined),
     entries: 1,
-    decision: item.review_status === "Authorised" || item.verification_status === "Authorized" ? "Authorised" : "Denied",
-    photo: item.snapshot_url || undefined,
+    decision: isDenied ? "Denied" : "Authorised",
+    photo: item.snapshot_url || matchedStudent?.photo || undefined,
     reviewActions: item.review_actions,
     reviewStatus: item.review_status,
     actionTaken,
-    address,
+    address: address || matchedStudent?.localAddress,
     location: loc,
   };
 }
@@ -8691,262 +8743,455 @@ function AccessDenied({ role, go }: { role: Role; go: (screen: Screen) => void }
   </>;
 }
 
-function PersonAnalyticsPieCard({
-  cardClassName,
-  overline,
-  title,
-  actionLabel,
-  onAction,
+function OverviewAnalyticsBoard({
+  pieTitle,
+  pieAriaLabel,
+  trendTitle,
+  trendAriaLabel,
   primary,
   secondary,
-  totalLabel,
-  emptyLabel,
-  loading = false,
-  loadingLabel = "Loading live person analytics...",
-  controls,
+  loading,
+  topBar,
+  renderDrilldown,
 }: {
-  cardClassName: string;
-  overline: string;
-  title: string;
-  actionLabel: string;
-  onAction: () => void;
-  primary: { label: string; sub: string; count: number; color: string };
-  secondary: { label: string; sub: string; count: number; color: string };
-  totalLabel: string;
-  emptyLabel: string;
-  loading?: boolean;
-  loadingLabel?: string;
-  controls?: ReactNode;
+  pieTitle: string;
+  pieAriaLabel: string;
+  trendTitle: string;
+  trendAriaLabel: string;
+  primary: { label: string; count: number; dateIsos: string[]; color: string };
+  secondary: { label: string; count: number; dateIsos: string[]; color: string };
+  loading: boolean;
+  topBar?: ReactNode;
+  renderDrilldown: (selected: "primary" | "secondary", close: () => void) => ReactNode;
 }) {
-  const [hoveredSegment, setHoveredSegment] = useState<"primary" | "secondary" | null>(null);
+  const [selectedSector, setSelectedSector] = useState<"primary" | "secondary" | null>(null);
+  const [hoveredSector, setHoveredSector] = useState<"primary" | "secondary" | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
+  const [trendRangeDays, setTrendRangeDays] = useState<7 | 14 | 30>(7);
+  const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
 
-  const pieTotal = primary.count + secondary.count;
-  const primaryPct = pieTotal > 0 ? (primary.count / pieTotal) * 100 : 0;
-  const secondaryPct = pieTotal > 0 ? 100 - primaryPct : 0;
-  const formatPct = (val: number) => (pieTotal === 0 ? "0%" : `${val.toFixed(1)}%`);
-  const primaryAngle = pieTotal > 0 ? (primary.count / pieTotal) * 360 : 0;
+  const primaryCount = primary.count;
+  const secondaryCount = secondary.count;
+  const totalRecords = primaryCount + secondaryCount;
+  const primaryPct = totalRecords > 0 ? (primaryCount / totalRecords) * 100 : 0;
+  const secondaryPct = totalRecords > 0 ? 100 - primaryPct : 0;
 
-  const buildPieWedgePath = (cx: number, cy: number, r: number, startDeg: number, endDeg: number) => {
+  // Pie chart wedge helper (cx=110, cy=110, R=92)
+  const buildPieWedge = (startDeg: number, endDeg: number, r = 92) => {
     const rad = (deg: number) => ((deg - 90) * Math.PI) / 180;
-    const x1 = cx + r * Math.cos(rad(startDeg));
-    const y1 = cy + r * Math.sin(rad(startDeg));
-    const x2 = cx + r * Math.cos(rad(endDeg));
-    const y2 = cy + r * Math.sin(rad(endDeg));
+    const x1 = 110 + r * Math.cos(rad(startDeg));
+    const y1 = 110 + r * Math.sin(rad(startDeg));
+    const x2 = 110 + r * Math.cos(rad(endDeg));
+    const y2 = 110 + r * Math.sin(rad(endDeg));
     const largeArc = endDeg - startDeg > 180 ? 1 : 0;
-    return `M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
+    return `M 110 110 L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
   };
 
-  const updatePointerTooltip = (e: { currentTarget: Element; clientX: number; clientY: number }) => {
-    const svgRect = e.currentTarget.closest(".cso-pie-chart-wrap")?.getBoundingClientRect();
-    if (!svgRect) return;
-    setTooltipPos({
-      x: Math.round(e.clientX - svgRect.left),
-      y: Math.round(e.clientY - svgRect.top),
-    });
+  const primaryAngle = totalRecords > 0 ? (primaryCount / totalRecords) * 360 : 0;
+
+  const toggleSector = (sector: "primary" | "secondary") => {
+    setSelectedSector(prev => (prev === sector ? null : sector));
   };
 
-  const activateSegment = (
-    segment: "primary" | "secondary",
-    e: { currentTarget: Element; clientX: number; clientY: number },
-  ) => {
-    setHoveredSegment(prev => (prev === segment ? prev : segment));
-    updatePointerTooltip(e);
-  };
-
-  const hoveredInfo = hoveredSegment === "primary"
-    ? { label: primary.label, count: primary.count, pct: formatPct(primaryPct), color: primary.color }
-    : hoveredSegment === "secondary"
-    ? { label: secondary.label, count: secondary.count, pct: formatPct(secondaryPct), color: secondary.color }
+  const activeDonutInfo = hoveredSector === "primary"
+    ? { label: primary.label, count: primaryCount, pct: `${primaryPct.toFixed(1)}%`, color: primary.color }
+    : hoveredSector === "secondary"
+    ? { label: secondary.label, count: secondaryCount, pct: `${secondaryPct.toFixed(1)}%`, color: secondary.color }
     : null;
 
+  // Trend chart data anchored on latest real activity date when today's window has no activity
+  const trendData = useMemo(() => {
+    const todayIso = getLocalIsoDate();
+    const dates = [...primary.dateIsos, ...secondary.dateIsos].filter(Boolean).sort();
+    const latestActivity = dates.length > 0 ? dates[dates.length - 1] : "";
+    const [ty, tm, td] = todayIso.split("-").map(Number);
+    const windowStartDt = new Date(ty, (tm || 1) - 1, (td || 1) - (trendRangeDays - 1));
+    const windowStartIso = `${windowStartDt.getFullYear()}-${String(windowStartDt.getMonth() + 1).padStart(2, "0")}-${String(windowStartDt.getDate()).padStart(2, "0")}`;
+    const latestIso =
+      latestActivity && (latestActivity > todayIso || latestActivity < windowStartIso)
+        ? latestActivity
+        : todayIso;
+    const [yy, mm, dd] = latestIso.split("-").map(Number);
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    const countsByDate = new Map<string, { primary: number; secondary: number }>();
+    primary.dateIsos.forEach(dateIso => {
+      if (!dateIso) return;
+      const cur = countsByDate.get(dateIso) || { primary: 0, secondary: 0 };
+      cur.primary += 1;
+      countsByDate.set(dateIso, cur);
+    });
+    secondary.dateIsos.forEach(dateIso => {
+      if (!dateIso) return;
+      const cur = countsByDate.get(dateIso) || { primary: 0, secondary: 0 };
+      cur.secondary += 1;
+      countsByDate.set(dateIso, cur);
+    });
+
+    const series: { iso: string; label: string; primary: number; secondary: number }[] = [];
+    for (let i = trendRangeDays - 1; i >= 0; i -= 1) {
+      const dt = new Date(yy, (mm || 1) - 1, (dd || 1) - i);
+      const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+      const bucket = countsByDate.get(iso) || { primary: 0, secondary: 0 };
+      series.push({
+        iso,
+        label: `${months[dt.getMonth()]} ${dt.getDate()}`,
+        primary: bucket.primary,
+        secondary: bucket.secondary,
+      });
+    }
+    return series;
+  }, [primary.dateIsos, secondary.dateIsos, trendRangeDays]);
+
+  const rawMax = Math.max(4, ...trendData.map(d => Math.max(d.primary, d.secondary)));
+  const yStep = Math.max(1, Math.ceil(rawMax / 4));
+  const yCeiling = yStep * 4;
+  const yTicks = [0, yStep, yStep * 2, yStep * 3, yStep * 4];
+
+  const plotLeft = 40;
+  const plotRight = 522;
+  const plotTop = 18;
+  const plotBottom = 182;
+  const plotW = plotRight - plotLeft;
+  const plotH = plotBottom - plotTop;
+
+  const toChartPoints = (vals: number[]) =>
+    vals.map((v, i) => ({
+      x: vals.length > 1 ? plotLeft + (i / (vals.length - 1)) * plotW : plotLeft + plotW / 2,
+      y: plotBottom - (yCeiling > 0 ? (v / yCeiling) * plotH : 0),
+    }));
+
+  const buildSmoothLine = (pts: { x: number; y: number }[]) => {
+    if (pts.length === 0) return "";
+    if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y}`;
+    let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const midX = (p1.x + p2.x) / 2;
+      d += ` C ${midX.toFixed(1)} ${p1.y.toFixed(1)}, ${midX.toFixed(1)} ${p2.y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+    }
+    return d;
+  };
+
+  const primaryPts = toChartPoints(trendData.map(d => d.primary));
+  const secondaryPts = toChartPoints(trendData.map(d => d.secondary));
+  const primaryPath = buildSmoothLine(primaryPts);
+  const secondaryPath = buildSmoothLine(secondaryPts);
+  const primaryArea = primaryPts.length > 1
+    ? `${primaryPath} L ${primaryPts[primaryPts.length - 1].x.toFixed(1)} ${plotBottom} L ${primaryPts[0].x.toFixed(1)} ${plotBottom} Z`
+    : "";
+  const secondaryArea = secondaryPts.length > 1
+    ? `${secondaryPath} L ${secondaryPts[secondaryPts.length - 1].x.toFixed(1)} ${plotBottom} L ${secondaryPts[0].x.toFixed(1)} ${plotBottom} Z`
+    : "";
+
+  const labelStep = trendRangeDays === 7 ? 1 : trendRangeDays === 14 ? 2 : 5;
+
+  const updateTooltip = (e: { currentTarget: Element; clientX: number; clientY: number }) => {
+    const r = e.currentTarget.closest(".cso-donut-svg-wrap")?.getBoundingClientRect();
+    if (r) setTooltipPos({ x: e.clientX - r.left, y: e.clientY - r.top });
+  };
+
   return (
-    <section className={`cso-pie-card ${cardClassName}`} aria-label={title}>
-      <div className="cso-pie-header">
-        <div>
-          <span className="overline">{overline}</span>
-          <h3>{title}</h3>
-        </div>
-        <button type="button" className="cso-pie-link" onClick={onAction}>
-          {actionLabel}
-          <ChevronRight size={14} />
-        </button>
-      </div>
-
-      {controls}
-
-      <div className="cso-pie-body">
-        <div
-          className="cso-pie-chart-wrap"
-          onMouseLeave={() => {
-            setHoveredSegment(null);
-            setTooltipPos(null);
-          }}
-        >
-          <svg
-            className="cso-pie-svg"
-            viewBox="0 0 180 180"
-            role="img"
-            aria-label={`${title}: ${primary.label} ${primary.count} (${formatPct(primaryPct)}), ${secondary.label} ${secondary.count} (${formatPct(secondaryPct)})`}
-          >
-            <circle cx="90" cy="90" r="84" fill="#e2e8f0" />
-            {pieTotal > 0 && primary.count > 0 && secondary.count === 0 && (
-              <circle
-                cx="90"
-                cy="90"
-                r="84"
-                fill={primary.color}
-                className={`cso-pie-segment ${hoveredSegment === "primary" ? "active" : ""}`}
-                tabIndex={0}
-                aria-label={`${primary.label}: ${primary.count} (${formatPct(primaryPct)})`}
-                onMouseEnter={e => activateSegment("primary", e)}
-                onMouseMove={e => activateSegment("primary", e)}
-                onFocus={() => {
-                  setHoveredSegment("primary");
-                  setTooltipPos({ x: 90, y: 24 });
-                }}
-                onBlur={() => {
-                  setHoveredSegment(null);
-                  setTooltipPos(null);
-                }}
-              />
+    <div className="page-content web-dashboard cso-overview-shell">
+      {topBar}
+      <div className="cso-overview-charts-grid">
+        {/* Left Card: Interactive Pie Chart */}
+        <section className="cso-overview-card cso-donut-card" aria-label={pieAriaLabel}>
+          <div className="cso-overview-card-head">
+            <div className="cso-trend-title-row">
+              <span className="cso-trend-icon">
+                <PieChart size={17} />
+              </span>
+              <h3>{pieTitle}</h3>
+            </div>
+            {selectedSector ? (
+              <button
+                type="button"
+                className="cso-clear-pill-btn"
+                onClick={() => setSelectedSector(null)}
+              >
+                Clear filter
+              </button>
+            ) : (
+              <span className="cso-hint-tag">Click slice to filter</span>
             )}
-            {pieTotal > 0 && secondary.count > 0 && primary.count === 0 && (
-              <circle
-                cx="90"
-                cy="90"
-                r="84"
-                fill={secondary.color}
-                className={`cso-pie-segment ${hoveredSegment === "secondary" ? "active" : ""}`}
-                tabIndex={0}
-                aria-label={`${secondary.label}: ${secondary.count} (${formatPct(secondaryPct)})`}
-                onMouseEnter={e => activateSegment("secondary", e)}
-                onMouseMove={e => activateSegment("secondary", e)}
-                onFocus={() => {
-                  setHoveredSegment("secondary");
-                  setTooltipPos({ x: 90, y: 24 });
-                }}
-                onBlur={() => {
-                  setHoveredSegment(null);
-                  setTooltipPos(null);
-                }}
-              />
-            )}
-            {pieTotal > 0 && primary.count > 0 && secondary.count > 0 && (
-              <>
-                <path
-                  d={buildPieWedgePath(90, 90, 84, 0, primaryAngle)}
-                  fill={primary.color}
-                  stroke="#ffffff"
-                  strokeWidth="2"
-                  className={`cso-pie-segment ${hoveredSegment === "primary" ? "active" : hoveredSegment === "secondary" ? "dimmed" : ""}`}
-                  tabIndex={0}
-                  aria-label={`${primary.label}: ${primary.count} (${formatPct(primaryPct)})`}
-                  onMouseEnter={e => activateSegment("primary", e)}
-                  onMouseMove={e => activateSegment("primary", e)}
-                  onFocus={() => {
-                    setHoveredSegment("primary");
-                    setTooltipPos({ x: 90, y: 24 });
-                  }}
-                  onBlur={() => {
-                    setHoveredSegment(null);
-                    setTooltipPos(null);
-                  }}
-                />
-                <path
-                  d={buildPieWedgePath(90, 90, 84, primaryAngle, 360)}
-                  fill={secondary.color}
-                  stroke="#ffffff"
-                  strokeWidth="2"
-                  className={`cso-pie-segment ${hoveredSegment === "secondary" ? "active" : hoveredSegment === "primary" ? "dimmed" : ""}`}
-                  tabIndex={0}
-                  aria-label={`${secondary.label}: ${secondary.count} (${formatPct(secondaryPct)})`}
-                  onMouseEnter={e => activateSegment("secondary", e)}
-                  onMouseMove={e => activateSegment("secondary", e)}
-                  onFocus={() => {
-                    setHoveredSegment("secondary");
-                    setTooltipPos({ x: 90, y: 24 });
-                  }}
-                  onBlur={() => {
-                    setHoveredSegment(null);
-                    setTooltipPos(null);
-                  }}
-                />
-              </>
-            )}
-          </svg>
+          </div>
 
-          {hoveredInfo && (
+          <div className="cso-donut-body">
             <div
-              className="cso-pie-tooltip"
-              role="tooltip"
-              style={
-                tooltipPos
-                  ? { left: `${Math.min(Math.max(tooltipPos.x, 45), 145)}px`, top: `${Math.max(tooltipPos.y - 12, 8)}px` }
-                  : undefined
-              }
+              className="cso-donut-svg-wrap"
+              onMouseLeave={() => {
+                setHoveredSector(null);
+                setTooltipPos(null);
+              }}
             >
-              <span className="cso-pie-dot" style={{ background: hoveredInfo.color }} />
-              <div>
-                <strong>{hoveredInfo.label}</strong>
-                <span>{hoveredInfo.count} {hoveredInfo.count === 1 ? "person" : "persons"} · {hoveredInfo.pct}</span>
+              <svg className="cso-donut-svg" viewBox="0 0 220 220" role="img" aria-label={pieAriaLabel}>
+                {totalRecords === 0 && <circle cx="110" cy="110" r="92" fill="#e2e8f0" />}
+
+                {totalRecords > 0 && primaryCount > 0 && secondaryCount === 0 && (
+                  <circle
+                    cx="110"
+                    cy="110"
+                    r="92"
+                    fill={primary.color}
+                    className={`cso-donut-slice ${selectedSector === "primary" ? "selected" : ""}`}
+                    onClick={() => toggleSector("primary")}
+                    onMouseEnter={() => setHoveredSector("primary")}
+                    onMouseMove={updateTooltip}
+                  />
+                )}
+
+                {totalRecords > 0 && secondaryCount > 0 && primaryCount === 0 && (
+                  <circle
+                    cx="110"
+                    cy="110"
+                    r="92"
+                    fill={secondary.color}
+                    className={`cso-donut-slice ${selectedSector === "secondary" ? "selected" : ""}`}
+                    onClick={() => toggleSector("secondary")}
+                    onMouseEnter={() => setHoveredSector("secondary")}
+                    onMouseMove={updateTooltip}
+                  />
+                )}
+
+                {totalRecords > 0 && primaryCount > 0 && secondaryCount > 0 && (
+                  <>
+                    <path
+                      d={buildPieWedge(0, primaryAngle)}
+                      fill={primary.color}
+                      stroke="#ffffff"
+                      strokeWidth="2.5"
+                      strokeLinejoin="round"
+                      className={`cso-donut-slice ${
+                        selectedSector === "primary"
+                          ? "selected"
+                          : selectedSector === "secondary" || hoveredSector === "secondary"
+                          ? "dimmed"
+                          : ""
+                      }`}
+                      onClick={() => toggleSector("primary")}
+                      onMouseEnter={() => setHoveredSector("primary")}
+                      onMouseMove={updateTooltip}
+                    />
+                    <path
+                      d={buildPieWedge(primaryAngle, 360)}
+                      fill={secondary.color}
+                      stroke="#ffffff"
+                      strokeWidth="2.5"
+                      strokeLinejoin="round"
+                      className={`cso-donut-slice ${
+                        selectedSector === "secondary"
+                          ? "selected"
+                          : selectedSector === "primary" || hoveredSector === "primary"
+                          ? "dimmed"
+                          : ""
+                      }`}
+                      onClick={() => toggleSector("secondary")}
+                      onMouseEnter={() => setHoveredSector("secondary")}
+                      onMouseMove={updateTooltip}
+                    />
+                  </>
+                )}
+              </svg>
+
+              {activeDonutInfo && tooltipPos && (
+                <div
+                  className="cso-pie-tooltip"
+                  role="tooltip"
+                  style={{
+                    left: `${Math.min(Math.max(tooltipPos.x, 48), 165)}px`,
+                    top: `${Math.max(tooltipPos.y - 12, 6)}px`,
+                  }}
+                >
+                  <span className="cso-pie-dot" style={{ background: activeDonutInfo.color }} />
+                  <div>
+                    <strong>{activeDonutInfo.label}</strong>
+                    <span>{activeDonutInfo.count} ({activeDonutInfo.pct})</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="cso-donut-legend">
+              <button
+                type="button"
+                className={`cso-donut-legend-row ${selectedSector === "primary" ? "active blue" : ""}`}
+                onClick={() => toggleSector("primary")}
+                onMouseEnter={() => setHoveredSector("primary")}
+                onMouseLeave={() => setHoveredSector(null)}
+              >
+                <span className="cso-legend-swatch blue" />
+                <span className="cso-legend-name">{primary.label}</span>
+                <strong className="cso-legend-metric">
+                  {primaryCount} <em>({primaryPct.toFixed(1)}%)</em>
+                </strong>
+              </button>
+
+              <button
+                type="button"
+                className={`cso-donut-legend-row ${selectedSector === "secondary" ? "active amber" : ""}`}
+                onClick={() => toggleSector("secondary")}
+                onMouseEnter={() => setHoveredSector("secondary")}
+                onMouseLeave={() => setHoveredSector(null)}
+              >
+                <span className="cso-legend-swatch amber" />
+                <span className="cso-legend-name">{secondary.label}</span>
+                <strong className="cso-legend-metric">
+                  {secondaryCount} <em>({secondaryPct.toFixed(1)}%)</em>
+                </strong>
+              </button>
+
+              <div className="cso-pie-total-row">
+                <span>Total Records</span>
+                <strong>{loading && totalRecords === 0 ? "…" : totalRecords}</strong>
               </div>
             </div>
-          )}
-        </div>
+          </div>
+        </section>
 
-        <div className="cso-pie-legend">
-          <div
-            className={`cso-pie-legend-item ${hoveredSegment === "primary" ? "highlighted" : ""}`}
-            onMouseEnter={() => {
-              setHoveredSegment("primary");
-              setTooltipPos({ x: 90, y: 24 });
-            }}
-            onMouseLeave={() => {
-              setHoveredSegment(null);
-              setTooltipPos(null);
-            }}
-          >
-            <span className="cso-pie-dot" style={{ background: primary.color }} />
-            <div className="cso-pie-legend-copy">
-              <strong>{primary.label}</strong>
-              <small>{primary.sub}</small>
+        {/* Right Card: Trend Graph */}
+        <section className="cso-overview-card cso-trend-card" aria-label={trendAriaLabel}>
+          <div className="cso-overview-card-head">
+            <div className="cso-trend-title-row">
+              <span className="cso-trend-icon">
+                <TrendingUp size={18} />
+              </span>
+              <h3>{trendTitle}</h3>
             </div>
-            <div className="cso-pie-legend-val">
-              <strong>{primary.count}</strong>
-              <span>{formatPct(primaryPct)}</span>
-            </div>
+            <select
+              className="cso-trend-select"
+              value={trendRangeDays}
+              onChange={e => setTrendRangeDays(Number(e.target.value) as 7 | 14 | 30)}
+              aria-label="Select trend window"
+            >
+              <option value={7}>Last 7 Days</option>
+              <option value={14}>Last 14 Days</option>
+              <option value={30}>Last 30 Days</option>
+            </select>
           </div>
 
-          <div
-            className={`cso-pie-legend-item ${hoveredSegment === "secondary" ? "highlighted" : ""}`}
-            onMouseEnter={() => {
-              setHoveredSegment("secondary");
-              setTooltipPos({ x: 90, y: 24 });
-            }}
-            onMouseLeave={() => {
-              setHoveredSegment(null);
-              setTooltipPos(null);
-            }}
-          >
-            <span className="cso-pie-dot" style={{ background: secondary.color }} />
-            <div className="cso-pie-legend-copy">
-              <strong>{secondary.label}</strong>
-              <small>{secondary.sub}</small>
-            </div>
-            <div className="cso-pie-legend-val">
-              <strong>{secondary.count}</strong>
-              <span>{formatPct(secondaryPct)}</span>
-            </div>
+          <div className="cso-trend-svg-wrap" onMouseLeave={() => setHoveredDayIdx(null)}>
+            <svg viewBox="0 0 540 220" className="cso-trend-svg" role="img" aria-label={trendAriaLabel}>
+              <defs>
+                <linearGradient id="overviewTrendBlueGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={primary.color} stopOpacity="0.20" />
+                  <stop offset="100%" stopColor={primary.color} stopOpacity="0.01" />
+                </linearGradient>
+                <linearGradient id="overviewTrendAmberGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={secondary.color} stopOpacity="0.16" />
+                  <stop offset="100%" stopColor={secondary.color} stopOpacity="0.01" />
+                </linearGradient>
+              </defs>
+
+              {yTicks.map(tick => {
+                const y = plotBottom - (yCeiling > 0 ? (tick / yCeiling) * plotH : 0);
+                return (
+                  <g key={tick}>
+                    <line
+                      x1={plotLeft}
+                      y1={y}
+                      x2={plotRight}
+                      y2={y}
+                      stroke={tick === 0 ? "#cbd5e1" : "#eef2f7"}
+                      strokeWidth="1"
+                    />
+                    <text
+                      x={plotLeft - 10}
+                      y={y}
+                      textAnchor="end"
+                      dominantBaseline="central"
+                      className="cso-trend-axis-label"
+                    >
+                      {tick}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {primaryArea && <path d={primaryArea} fill="url(#overviewTrendBlueGrad)" />}
+              {secondaryArea && <path d={secondaryArea} fill="url(#overviewTrendAmberGrad)" />}
+              {primaryPath && <path d={primaryPath} fill="none" stroke={primary.color} strokeWidth="2.5" strokeLinecap="round" />}
+              {secondaryPath && <path d={secondaryPath} fill="none" stroke={secondary.color} strokeWidth="2.3" strokeLinecap="round" />}
+
+              {trendData.map((d, i) => {
+                const showTick = i % labelStep === 0 || i === trendData.length - 1;
+                const ux = primaryPts[i]?.x ?? plotLeft;
+                const uy = primaryPts[i]?.y ?? plotBottom;
+                const my = secondaryPts[i]?.y ?? plotBottom;
+                const active = hoveredDayIdx === i;
+                return (
+                  <g key={d.iso}>
+                    {active && (
+                      <line
+                        x1={ux}
+                        y1={plotTop}
+                        x2={ux}
+                        y2={plotBottom}
+                        stroke="#cbd5e1"
+                        strokeDasharray="3 3"
+                        strokeWidth="1"
+                      />
+                    )}
+                    <circle
+                      cx={ux}
+                      cy={uy}
+                      r={active ? 5 : 3.5}
+                      fill={primary.color}
+                      stroke="#ffffff"
+                      strokeWidth="1.5"
+                    />
+                    <circle
+                      cx={ux}
+                      cy={my}
+                      r={active ? 5 : 3.5}
+                      fill={secondary.color}
+                      stroke="#ffffff"
+                      strokeWidth="1.5"
+                    />
+                    {showTick && (
+                      <text
+                        x={ux}
+                        y={plotBottom + 18}
+                        textAnchor="middle"
+                        className="cso-trend-axis-label"
+                      >
+                        {d.label}
+                      </text>
+                    )}
+                    <rect
+                      x={ux - Math.max(10, plotW / (trendData.length * 2))}
+                      y={plotTop}
+                      width={Math.max(20, plotW / trendData.length)}
+                      height={plotH}
+                      fill="transparent"
+                      style={{ cursor: "pointer" }}
+                      onMouseEnter={() => setHoveredDayIdx(i)}
+                    />
+                  </g>
+                );
+              })}
+            </svg>
+
+            {hoveredDayIdx !== null && trendData[hoveredDayIdx] && (
+              <div className="cso-trend-tooltip">
+                <strong>{trendData[hoveredDayIdx].label}</strong>
+                <span>{primary.label}: <b>{trendData[hoveredDayIdx].primary}</b></span>
+                <span>{secondary.label}: <b>{trendData[hoveredDayIdx].secondary}</b></span>
+              </div>
+            )}
           </div>
 
-          <div className="cso-pie-total-row">
-            <span>{pieTotal === 0 ? (loading ? loadingLabel : emptyLabel) : totalLabel}</span>
-            <strong>{pieTotal}</strong>
+          <div className="cso-trend-legend">
+            <span><i className="blue" />{primary.label}</span>
+            <span><i className="amber" />{secondary.label}</span>
           </div>
-        </div>
+        </section>
       </div>
-    </section>
+
+      {/* Conditional Table Shown ONLY when a Pie Sector is Clicked */}
+      {selectedSector && renderDrilldown(selectedSector, () => setSelectedSector(null))}
+    </div>
   );
 }
 
@@ -8965,11 +9210,6 @@ function CsoOverviewDashboard({
   loading: boolean;
   onOpenScan: () => void;
 }) {
-  const [selectedSector, setSelectedSector] = useState<"unauthorised" | "misbehave" | null>(null);
-  const [hoveredSector, setHoveredSector] = useState<"unauthorised" | "misbehave" | null>(null);
-  const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
-  const [trendRangeDays, setTrendRangeDays] = useState<7 | 14 | 30>(7);
-  const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
   const [localReports, setLocalReports] = useState<SecurityReport[] | null>(null);
   const [selectedReport, setSelectedReport] = useState<SecurityReport | null>(null);
   const [selectedAccessRow, setSelectedAccessRow] = useState<LogRecord | null>(null);
@@ -9018,474 +9258,77 @@ function CsoOverviewDashboard({
     [allIncidentRows],
   );
 
-  const unauthCount = unauthRows.length;
-  const misbehaveCount = misbehaveRows.length;
-  const totalRecords = unauthCount + misbehaveCount;
-  const unauthPct = totalRecords > 0 ? (unauthCount / totalRecords) * 100 : 0;
-  const misbehavePct = totalRecords > 0 ? 100 - unauthPct : 0;
-
-  // Pie chart wedge helper (cx=110, cy=110, R=92)
-  const buildPieWedge = (startDeg: number, endDeg: number, r = 92) => {
-    const rad = (deg: number) => ((deg - 90) * Math.PI) / 180;
-    const x1 = 110 + r * Math.cos(rad(startDeg));
-    const y1 = 110 + r * Math.sin(rad(startDeg));
-    const x2 = 110 + r * Math.cos(rad(endDeg));
-    const y2 = 110 + r * Math.sin(rad(endDeg));
-    const largeArc = endDeg - startDeg > 180 ? 1 : 0;
-    return `M 110 110 L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
-  };
-
-  const unauthAngle = totalRecords > 0 ? (unauthCount / totalRecords) * 360 : 0;
-
-  const toggleSector = (sector: "unauthorised" | "misbehave") => {
-    setSelectedSector(prev => (prev === sector ? null : sector));
-  };
-
-  const activeDonutInfo = hoveredSector === "unauthorised"
-    ? { label: "Unauthorised", count: unauthCount, pct: `${unauthPct.toFixed(1)}%`, color: "#0b5ed7" }
-    : hoveredSector === "misbehave"
-    ? { label: "Misbehave", count: misbehaveCount, pct: `${misbehavePct.toFixed(1)}%`, color: "#f59e0b" }
-    : null;
-
-  // Trend chart data anchored on latest real activity date (or today) so recent records always plot cleanly
-  const trendData = useMemo(() => {
-    const todayIso = getLocalIsoDate();
-    const dates = allIncidentRows.map(r => r.dateIso).filter(Boolean).sort();
-    const latestIso = dates.length > 0 && dates[dates.length - 1] > todayIso ? dates[dates.length - 1] : todayIso;
-    const [yy, mm, dd] = latestIso.split("-").map(Number);
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-    const countsByDate = new Map<string, { unauth: number; mis: number }>();
-    allIncidentRows.forEach(row => {
-      if (!row.dateIso) return;
-      const cur = countsByDate.get(row.dateIso) || { unauth: 0, mis: 0 };
-      if (row.recordType === "unauthorised") cur.unauth += 1;
-      else cur.mis += 1;
-      countsByDate.set(row.dateIso, cur);
-    });
-
-    const series: { iso: string; label: string; unauth: number; mis: number }[] = [];
-    for (let i = trendRangeDays - 1; i >= 0; i -= 1) {
-      const dt = new Date(yy, (mm || 1) - 1, (dd || 1) - i);
-      const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
-      const bucket = countsByDate.get(iso) || { unauth: 0, mis: 0 };
-      series.push({
-        iso,
-        label: `${months[dt.getMonth()]} ${dt.getDate()}`,
-        unauth: bucket.unauth,
-        mis: bucket.mis,
-      });
-    }
-    return series;
-  }, [allIncidentRows, trendRangeDays]);
-
-  const rawMax = Math.max(4, ...trendData.map(d => Math.max(d.unauth, d.mis)));
-  const yStep = Math.max(1, Math.ceil(rawMax / 4));
-  const yCeiling = yStep * 4;
-  const yTicks = [0, yStep, yStep * 2, yStep * 3, yStep * 4];
-
-  const plotLeft = 40;
-  const plotRight = 522;
-  const plotTop = 18;
-  const plotBottom = 182;
-  const plotW = plotRight - plotLeft;
-  const plotH = plotBottom - plotTop;
-
-  const toChartPoints = (vals: number[]) =>
-    vals.map((v, i) => ({
-      x: vals.length > 1 ? plotLeft + (i / (vals.length - 1)) * plotW : plotLeft + plotW / 2,
-      y: plotBottom - (yCeiling > 0 ? (v / yCeiling) * plotH : 0),
-    }));
-
-  const buildSmoothLine = (pts: { x: number; y: number }[]) => {
-    if (pts.length === 0) return "";
-    if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y}`;
-    let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-    for (let i = 0; i < pts.length - 1; i += 1) {
-      const p1 = pts[i];
-      const p2 = pts[i + 1];
-      const midX = (p1.x + p2.x) / 2;
-      d += ` C ${midX.toFixed(1)} ${p1.y.toFixed(1)}, ${midX.toFixed(1)} ${p2.y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
-    }
-    return d;
-  };
-
-  const unauthPts = toChartPoints(trendData.map(d => d.unauth));
-  const misPts = toChartPoints(trendData.map(d => d.mis));
-  const unauthPath = buildSmoothLine(unauthPts);
-  const misPath = buildSmoothLine(misPts);
-  const unauthArea = unauthPts.length > 1
-    ? `${unauthPath} L ${unauthPts[unauthPts.length - 1].x.toFixed(1)} ${plotBottom} L ${unauthPts[0].x.toFixed(1)} ${plotBottom} Z`
-    : "";
-  const misArea = misPts.length > 1
-    ? `${misPath} L ${misPts[misPts.length - 1].x.toFixed(1)} ${plotBottom} L ${misPts[0].x.toFixed(1)} ${plotBottom} Z`
-    : "";
-
-  const labelStep = trendRangeDays === 7 ? 1 : trendRangeDays === 14 ? 2 : 5;
-  const selectedRows = selectedSector === "unauthorised"
-    ? unauthRows
-    : selectedSector === "misbehave"
-    ? misbehaveRows
-    : [];
-
   return (
-    <div className="page-content web-dashboard cso-overview-shell">
-      <div className="cso-overview-scan-bar">
-        <button
-          type="button"
-          className="cso-primary-toolbar-btn cso-overview-scan-btn"
-          onClick={onOpenScan}
-          aria-label="Open camera face scan"
-        >
-          <Camera size={16} />
-          <span>Scan Face</span>
-        </button>
-      </div>
-      <div className="cso-overview-charts-grid">
-        {/* Left Card: Interactive Pie Chart */}
-        <section className="cso-overview-card cso-donut-card" aria-label="Incident Distribution Pie Chart">
-          <div className="cso-overview-card-head">
-            <div className="cso-trend-title-row">
-              <span className="cso-trend-icon">
-                <PieChart size={17} />
-              </span>
-              <h3>Incident Distribution</h3>
-            </div>
-            {selectedSector ? (
-              <button
-                type="button"
-                className="cso-clear-pill-btn"
-                onClick={() => setSelectedSector(null)}
-              >
-                Clear filter
-              </button>
-            ) : (
-              <span className="cso-hint-tag">Click slice to filter</span>
-            )}
-          </div>
-
-          <div className="cso-donut-body">
-            <div
-              className="cso-donut-svg-wrap"
-              onMouseLeave={() => {
-                setHoveredSector(null);
-                setTooltipPos(null);
-              }}
-            >
-              <svg className="cso-donut-svg" viewBox="0 0 220 220" role="img" aria-label="Unauthorised vs Misbehave pie chart">
-                {totalRecords === 0 && <circle cx="110" cy="110" r="92" fill="#e2e8f0" />}
-
-                {totalRecords > 0 && unauthCount > 0 && misbehaveCount === 0 && (
-                  <circle
-                    cx="110"
-                    cy="110"
-                    r="92"
-                    fill="#0b5ed7"
-                    className={`cso-donut-slice ${selectedSector === "unauthorised" ? "selected" : ""}`}
-                    onClick={() => toggleSector("unauthorised")}
-                    onMouseEnter={() => setHoveredSector("unauthorised")}
-                    onMouseMove={e => {
-                      const r = e.currentTarget.closest(".cso-donut-svg-wrap")?.getBoundingClientRect();
-                      if (r) setTooltipPos({ x: e.clientX - r.left, y: e.clientY - r.top });
-                    }}
-                  />
-                )}
-
-                {totalRecords > 0 && misbehaveCount > 0 && unauthCount === 0 && (
-                  <circle
-                    cx="110"
-                    cy="110"
-                    r="92"
-                    fill="#f59e0b"
-                    className={`cso-donut-slice ${selectedSector === "misbehave" ? "selected" : ""}`}
-                    onClick={() => toggleSector("misbehave")}
-                    onMouseEnter={() => setHoveredSector("misbehave")}
-                    onMouseMove={e => {
-                      const r = e.currentTarget.closest(".cso-donut-svg-wrap")?.getBoundingClientRect();
-                      if (r) setTooltipPos({ x: e.clientX - r.left, y: e.clientY - r.top });
-                    }}
-                  />
-                )}
-
-                {totalRecords > 0 && unauthCount > 0 && misbehaveCount > 0 && (
-                  <>
-                    <path
-                      d={buildPieWedge(0, unauthAngle)}
-                      fill="#0b5ed7"
-                      stroke="#ffffff"
-                      strokeWidth="2.5"
-                      strokeLinejoin="round"
-                      className={`cso-donut-slice ${
-                        selectedSector === "unauthorised"
-                          ? "selected"
-                          : selectedSector === "misbehave" || hoveredSector === "misbehave"
-                          ? "dimmed"
-                          : ""
-                      }`}
-                      onClick={() => toggleSector("unauthorised")}
-                      onMouseEnter={() => setHoveredSector("unauthorised")}
-                      onMouseMove={e => {
-                        const r = e.currentTarget.closest(".cso-donut-svg-wrap")?.getBoundingClientRect();
-                        if (r) setTooltipPos({ x: e.clientX - r.left, y: e.clientY - r.top });
-                      }}
-                    />
-                    <path
-                      d={buildPieWedge(unauthAngle, 360)}
-                      fill="#f59e0b"
-                      stroke="#ffffff"
-                      strokeWidth="2.5"
-                      strokeLinejoin="round"
-                      className={`cso-donut-slice ${
-                        selectedSector === "misbehave"
-                          ? "selected"
-                          : selectedSector === "unauthorised" || hoveredSector === "unauthorised"
-                          ? "dimmed"
-                          : ""
-                      }`}
-                      onClick={() => toggleSector("misbehave")}
-                      onMouseEnter={() => setHoveredSector("misbehave")}
-                      onMouseMove={e => {
-                        const r = e.currentTarget.closest(".cso-donut-svg-wrap")?.getBoundingClientRect();
-                        if (r) setTooltipPos({ x: e.clientX - r.left, y: e.clientY - r.top });
-                      }}
-                    />
-                  </>
-                )}
-              </svg>
-
-              {activeDonutInfo && tooltipPos && (
-                <div
-                  className="cso-pie-tooltip"
-                  role="tooltip"
-                  style={{
-                    left: `${Math.min(Math.max(tooltipPos.x, 48), 165)}px`,
-                    top: `${Math.max(tooltipPos.y - 12, 6)}px`,
-                  }}
-                >
-                  <span className="cso-pie-dot" style={{ background: activeDonutInfo.color }} />
-                  <div>
-                    <strong>{activeDonutInfo.label}</strong>
-                    <span>{activeDonutInfo.count} ({activeDonutInfo.pct})</span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="cso-donut-legend">
-              <button
-                type="button"
-                className={`cso-donut-legend-row ${selectedSector === "unauthorised" ? "active blue" : ""}`}
-                onClick={() => toggleSector("unauthorised")}
-                onMouseEnter={() => setHoveredSector("unauthorised")}
-                onMouseLeave={() => setHoveredSector(null)}
-              >
-                <span className="cso-legend-swatch blue" />
-                <span className="cso-legend-name">Unauthorised</span>
-                <strong className="cso-legend-metric">
-                  {unauthCount} <em>({unauthPct.toFixed(1)}%)</em>
-                </strong>
-              </button>
-
-              <button
-                type="button"
-                className={`cso-donut-legend-row ${selectedSector === "misbehave" ? "active amber" : ""}`}
-                onClick={() => toggleSector("misbehave")}
-                onMouseEnter={() => setHoveredSector("misbehave")}
-                onMouseLeave={() => setHoveredSector(null)}
-              >
-                <span className="cso-legend-swatch amber" />
-                <span className="cso-legend-name">Misbehave</span>
-                <strong className="cso-legend-metric">
-                  {misbehaveCount} <em>({misbehavePct.toFixed(1)}%)</em>
-                </strong>
-              </button>
-
-              <div className="cso-pie-total-row">
-                <span>Total Records</span>
-                <strong>{loading && totalRecords === 0 ? "…" : totalRecords}</strong>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Right Card: Incident Trend Graph */}
-        <section className="cso-overview-card cso-trend-card" aria-label="Incident Trend Graph">
-          <div className="cso-overview-card-head">
-            <div className="cso-trend-title-row">
-              <span className="cso-trend-icon">
-                <TrendingUp size={18} />
-              </span>
-              <h3>Incident Trend</h3>
-            </div>
-            <select
-              className="cso-trend-select"
-              value={trendRangeDays}
-              onChange={e => setTrendRangeDays(Number(e.target.value) as 7 | 14 | 30)}
-              aria-label="Select trend window"
-            >
-              <option value={7}>Last 7 Days</option>
-              <option value={14}>Last 14 Days</option>
-              <option value={30}>Last 30 Days</option>
-            </select>
-          </div>
-
-          <div className="cso-trend-svg-wrap" onMouseLeave={() => setHoveredDayIdx(null)}>
-            <svg viewBox="0 0 540 220" className="cso-trend-svg" role="img" aria-label="Daily Unauthorised and Misbehave trend">
-              <defs>
-                <linearGradient id="csoTrendBlueGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#0b5ed7" stopOpacity="0.20" />
-                  <stop offset="100%" stopColor="#0b5ed7" stopOpacity="0.01" />
-                </linearGradient>
-                <linearGradient id="csoTrendAmberGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.16" />
-                  <stop offset="100%" stopColor="#f59e0b" stopOpacity="0.01" />
-                </linearGradient>
-              </defs>
-
-              {yTicks.map(tick => {
-                const y = plotBottom - (yCeiling > 0 ? (tick / yCeiling) * plotH : 0);
-                return (
-                  <g key={tick}>
-                    <line
-                      x1={plotLeft}
-                      y1={y}
-                      x2={plotRight}
-                      y2={y}
-                      stroke={tick === 0 ? "#cbd5e1" : "#eef2f7"}
-                      strokeWidth="1"
-                    />
-                    <text
-                      x={plotLeft - 10}
-                      y={y}
-                      textAnchor="end"
-                      dominantBaseline="central"
-                      className="cso-trend-axis-label"
-                    >
-                      {tick}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {unauthArea && <path d={unauthArea} fill="url(#csoTrendBlueGrad)" />}
-              {misArea && <path d={misArea} fill="url(#csoTrendAmberGrad)" />}
-              {unauthPath && <path d={unauthPath} fill="none" stroke="#0b5ed7" strokeWidth="2.5" strokeLinecap="round" />}
-              {misPath && <path d={misPath} fill="none" stroke="#f59e0b" strokeWidth="2.3" strokeLinecap="round" />}
-
-              {trendData.map((d, i) => {
-                const showTick = i % labelStep === 0 || i === trendData.length - 1;
-                const ux = unauthPts[i]?.x ?? plotLeft;
-                const uy = unauthPts[i]?.y ?? plotBottom;
-                const my = misPts[i]?.y ?? plotBottom;
-                const active = hoveredDayIdx === i;
-                return (
-                  <g key={d.iso}>
-                    {active && (
-                      <line
-                        x1={ux}
-                        y1={plotTop}
-                        x2={ux}
-                        y2={plotBottom}
-                        stroke="#cbd5e1"
-                        strokeDasharray="3 3"
-                        strokeWidth="1"
-                      />
-                    )}
-                    <circle
-                      cx={ux}
-                      cy={uy}
-                      r={active ? 5 : 3.5}
-                      fill="#0b5ed7"
-                      stroke="#ffffff"
-                      strokeWidth="1.5"
-                    />
-                    <circle
-                      cx={ux}
-                      cy={my}
-                      r={active ? 5 : 3.5}
-                      fill="#f59e0b"
-                      stroke="#ffffff"
-                      strokeWidth="1.5"
-                    />
-                    {showTick && (
-                      <text
-                        x={ux}
-                        y={plotBottom + 18}
-                        textAnchor="middle"
-                        className="cso-trend-axis-label"
-                      >
-                        {d.label}
-                      </text>
-                    )}
-                    <rect
-                      x={ux - Math.max(10, plotW / (trendData.length * 2))}
-                      y={plotTop}
-                      width={Math.max(20, plotW / trendData.length)}
-                      height={plotH}
-                      fill="transparent"
-                      style={{ cursor: "pointer" }}
-                      onMouseEnter={() => setHoveredDayIdx(i)}
-                    />
-                  </g>
-                );
-              })}
-            </svg>
-
-            {hoveredDayIdx !== null && trendData[hoveredDayIdx] && (
-              <div className="cso-trend-tooltip">
-                <strong>{trendData[hoveredDayIdx].label}</strong>
-                <span>Unauthorised: <b>{trendData[hoveredDayIdx].unauth}</b></span>
-                <span>Misbehave: <b>{trendData[hoveredDayIdx].mis}</b></span>
-              </div>
-            )}
-          </div>
-
-          <div className="cso-trend-legend">
-            <span><i className="blue" />Unauthorised</span>
-            <span><i className="amber" />Misbehave</span>
-          </div>
-        </section>
-      </div>
-
-      {/* Conditional Table Shown ONLY when a Pie Sector is Clicked */}
-      {selectedSector && (
-        <section className="cso-overview-card cso-overview-drilldown-card" aria-label="Selected Sector Records">
-          <div className="cso-drilldown-head">
-            <div className="cso-drilldown-title">
-              <FileText size={17} />
-              <h3>
-                {selectedSector === "unauthorised" ? "Unauthorised Records" : "Misbehave Records"}
-              </h3>
-              <Status tone={selectedSector === "unauthorised" ? "red" : "amber"}>
-                {selectedRows.length} {selectedRows.length === 1 ? "record" : "records"}
-              </Status>
-            </div>
+    <>
+      <OverviewAnalyticsBoard
+        pieTitle="Incident Distribution"
+        pieAriaLabel="Unauthorised vs Misbehave pie chart"
+        trendTitle="Incident Trend"
+        trendAriaLabel="Daily Unauthorised and Misbehave trend"
+        primary={{
+          label: "Unauthorised",
+          count: unauthRows.length,
+          dateIsos: unauthRows.map(r => r.dateIso),
+          color: "#0b5ed7",
+        }}
+        secondary={{
+          label: "Misbehave",
+          count: misbehaveRows.length,
+          dateIsos: misbehaveRows.map(r => r.dateIso),
+          color: "#f59e0b",
+        }}
+        loading={loading}
+        topBar={
+          <div className="cso-overview-scan-bar">
             <button
               type="button"
-              className="cso-bulk-toggle-btn"
-              onClick={() => setSelectedSector(null)}
+              className="cso-primary-toolbar-btn cso-overview-scan-btn"
+              onClick={onOpenScan}
+              aria-label="Open camera face scan"
             >
-              <X size={14} />
-              Close table
+              <Camera size={16} />
+              <span>Scan Face</span>
             </button>
           </div>
+        }
+        renderDrilldown={(selectedSector, close) => {
+          const selectedRows = selectedSector === "primary" ? unauthRows : misbehaveRows;
+          return (
+            <section className="cso-overview-card cso-overview-drilldown-card" aria-label="Selected Sector Records">
+              <div className="cso-drilldown-head">
+                <div className="cso-drilldown-title">
+                  <FileText size={17} />
+                  <h3>
+                    {selectedSector === "primary" ? "Unauthorised Records" : "Misbehave Records"}
+                  </h3>
+                  <Status tone={selectedSector === "primary" ? "red" : "amber"}>
+                    {selectedRows.length} {selectedRows.length === 1 ? "record" : "records"}
+                  </Status>
+                </div>
+                <button type="button" className="cso-bulk-toggle-btn" onClick={close}>
+                  <X size={14} />
+                  Close table
+                </button>
+              </div>
 
-          {selectedRows.length > 0 ? (
-            <UnifiedIncidentTable
-              rows={selectedRows}
-              tableClassName="audit-table supervisor-records-table cso-entries-table"
-              onOpenReport={report => setSelectedReport(report)}
-              onOpenAccessRow={row => setSelectedAccessRow(row)}
-            />
-          ) : (
-            <div className="empty-state">
-              <FileClock size={24} />
-              <strong>No records in this sector</strong>
-              <span>Try clicking another sector on the chart.</span>
-            </div>
-          )}
-        </section>
-      )}
+              {selectedRows.length > 0 ? (
+                <UnifiedIncidentTable
+                  rows={selectedRows}
+                  tableClassName="audit-table supervisor-records-table cso-entries-table"
+                  onOpenReport={report => setSelectedReport(report)}
+                  onOpenAccessRow={row => setSelectedAccessRow(row)}
+                />
+              ) : (
+                <div className="empty-state">
+                  <FileClock size={24} />
+                  <strong>No records in this sector</strong>
+                  <span>Try clicking another sector on the chart.</span>
+                </div>
+              )}
+            </section>
+          );
+        }}
+      />
 
       {selectedReport && (
         <ReportDetailModal
@@ -9509,7 +9352,126 @@ function CsoOverviewDashboard({
           onClose={() => setSelectedAccessRow(null)}
         />
       )}
-    </div>
+    </>
+  );
+}
+
+function ManagerOverviewDashboard({
+  reportsList,
+  accessRows,
+  logs,
+  reviews,
+  loading,
+}: {
+  reportsList: SecurityReport[];
+  accessRows: any[] | null;
+  logs: LogRecord[];
+  reviews: Record<string, ReviewRecord>;
+  loading: boolean;
+}) {
+  const [selectedReport, setSelectedReport] = useState<SecurityReport | null>(null);
+
+  const authorizedEntries = useMemo(() => {
+    const dbMapped = Array.isArray(accessRows) && accessRows.length > 0
+      ? accessRows.map(mapBackendAccessLogToRecord)
+      : logs;
+    return dbMapped
+      .filter(
+        row =>
+          row.accessCategory !== "Visitors" &&
+          row.accessCategory !== "Unauthorized" &&
+          !isRowUnauthorized(row, reviewFor(reviews, row)) &&
+          (row.institution === "Institution B" || row.institution.includes("TRICHY") || assignedGuardNumbers.has(row.guardNumber)),
+      )
+      .sort((a, b) => b.dateTime.localeCompare(a.dateTime));
+  }, [accessRows, logs, reviews]);
+
+  const misbehaveRows = useMemo(
+    () =>
+      buildUnifiedIncidentRows(
+        reportsList.filter(r => r.classification === "AUTHORISED"),
+        [],
+        reviews,
+      ),
+    [reportsList, reviews],
+  );
+
+  return (
+    <>
+      <OverviewAnalyticsBoard
+        pieTitle="Access & Incident Distribution"
+        pieAriaLabel="Authorized vs Misbehave pie chart"
+        trendTitle="Access & Incident Trend"
+        trendAriaLabel="Daily Authorized and Misbehave trend"
+        primary={{
+          label: "Authorized",
+          count: authorizedEntries.length,
+          dateIsos: authorizedEntries.map(r => (r.dateTime || "").slice(0, 10)),
+          color: "#0b5ed7",
+        }}
+        secondary={{
+          label: "Misbehave",
+          count: misbehaveRows.length,
+          dateIsos: misbehaveRows.map(r => r.dateIso),
+          color: "#f59e0b",
+        }}
+        loading={loading}
+        renderDrilldown={(selectedSector, close) => (
+          <section className="cso-overview-card cso-overview-drilldown-card" aria-label="Selected Sector Records">
+            <div className="cso-drilldown-head">
+              <div className="cso-drilldown-title">
+                <FileText size={17} />
+                <h3>
+                  {selectedSector === "primary" ? "Authorized Entry Records" : "Misbehave Records"}
+                </h3>
+                <Status tone={selectedSector === "primary" ? "blue" : "amber"}>
+                  {selectedSector === "primary" ? authorizedEntries.length : misbehaveRows.length}{" "}
+                  {(selectedSector === "primary" ? authorizedEntries.length : misbehaveRows.length) === 1 ? "record" : "records"}
+                </Status>
+              </div>
+              <button type="button" className="cso-bulk-toggle-btn" onClick={close}>
+                <X size={14} />
+                Close table
+              </button>
+            </div>
+
+            {selectedSector === "primary" ? (
+              authorizedEntries.length > 0 ? (
+                <AuditTable rows={authorizedEntries} reviews={reviews} title="" plainNames />
+              ) : (
+                <div className="empty-state">
+                  <FileClock size={24} />
+                  <strong>No authorized records found</strong>
+                  <span>Authorized campus entries will appear here.</span>
+                </div>
+              )
+            ) : misbehaveRows.length > 0 ? (
+              <UnifiedIncidentTable
+                rows={misbehaveRows}
+                tableClassName="audit-table supervisor-records-table cso-entries-table"
+                onOpenReport={report => setSelectedReport(report)}
+                onOpenAccessRow={() => {}}
+              />
+            ) : (
+              <div className="empty-state">
+                <FileClock size={24} />
+                <strong>No misbehaviour reports</strong>
+                <span>Reported incidents for Institution B will appear here.</span>
+              </div>
+            )}
+          </section>
+        )}
+      />
+
+      {selectedReport && (
+        <ReportDetailModal
+          report={selectedReport}
+          role="manager"
+          onClose={() => setSelectedReport(null)}
+          onReportUpdated={() => setSelectedReport(null)}
+        />
+      )}
+    </>
   );
 }
 
@@ -9528,11 +9490,6 @@ function OversightHome({
   const [reportsList, setReportsList] = useState<SecurityReport[]>([]);
   const [accessRows, setAccessRows] = useState<any[] | null>(null);
   const [loadingStats, setLoadingStats] = useState(true);
-
-  // Manager dashboard date filters
-  const [managerDatePreset, setManagerDatePreset] = useState<"today" | "week" | "month" | "custom">("today");
-  const [customFromDate, setCustomFromDate] = useState(() => getLocalIsoDate());
-  const [customToDate, setCustomToDate] = useState(() => getLocalIsoDate());
 
   useEffect(() => {
     let active = true;
@@ -9567,104 +9524,6 @@ function OversightHome({
 
   const currentLogs = logs ?? logRows;
 
-  // CSO analytics counts (unchanged)
-  const authorizedAccessCount = accessRows !== null
-    ? accessRows.filter(item => item.verification_status !== "Unauthorized" && item.review_status !== "Unauthorised").length
-    : currentLogs.filter(row => row.accessCategory !== "Unauthorized").length;
-  const unauthorizedAccessCount = accessRows !== null
-    ? accessRows.length - authorizedAccessCount
-    : currentLogs.filter(row => row.accessCategory === "Unauthorized").length;
-
-  const csoAuthorizedCount = cso
-    ? authorizedAccessCount + reportsList.filter(r => r.classification === "AUTHORISED").length
-    : 0;
-  const csoUnauthorizedCount = cso
-    ? unauthorizedAccessCount + reportsList.filter(r => r.classification === "UNAUTHORISED").length
-    : 0;
-
-  // Manager analytics counts (unique Authorized Persons vs unique Reported Persons, date-filtered)
-  const todayIso = getLocalIsoDate();
-  const managerRange = (() => {
-    if (managerDatePreset === "today") return { from: todayIso, to: todayIso };
-    if (managerDatePreset === "week") {
-      const d = new Date();
-      const diff = (d.getDay() + 6) % 7;
-      d.setDate(d.getDate() - diff);
-      const startIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      return { from: startIso, to: todayIso };
-    }
-    if (managerDatePreset === "month") {
-      return { from: `${todayIso.slice(0, 7)}-01`, to: todayIso };
-    }
-    const f = customFromDate || "";
-    const t = customToDate || "";
-    if (f && t && f > t) return { from: t, to: f };
-    return { from: f, to: t };
-  })();
-
-  const inManagerRange = (isoDate: string) => {
-    if (!isoDate) return false;
-    if (managerRange.from && isoDate < managerRange.from) return false;
-    if (managerRange.to && isoDate > managerRange.to) return false;
-    return true;
-  };
-
-  const toLocalDateStr = (raw: string | undefined | null) => {
-    if (!raw) return "";
-    const parsed = parseBackendUtcDate(raw);
-    if (!parsed) return String(raw).slice(0, 10);
-    return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`;
-  };
-
-  const managerAuthorizedCount = (() => {
-    if (cso) return 0;
-    const uniqueAuth = new Set<string>();
-    if (accessRows !== null) {
-      accessRows.forEach(item => {
-        if (item.verification_status === "Unauthorized" || item.review_status === "Unauthorised") return;
-        const dt = backendTimestampToLocal(item.timestamp).dateTime.slice(0, 10);
-        if (!inManagerRange(dt)) return;
-        const key =
-          (item.identifier_value || "").trim().toLowerCase() ||
-          (item.phone_number || "").replace(/\D/g, "").slice(-10) ||
-          (item.name || "").trim().toLowerCase() ||
-          item.record_identifier ||
-          String(item.id);
-        if (key) uniqueAuth.add(key);
-      });
-    } else {
-      currentLogs.forEach(row => {
-        if (row.accessCategory === "Unauthorized") return;
-        const dt = (row.dateTime || "").slice(0, 10);
-        if (!inManagerRange(dt)) return;
-        const key =
-          (row.id && row.id !== "Not available" ? row.id.trim().toLowerCase() : "") ||
-          (row.phoneNumber || "").replace(/\D/g, "").slice(-10) ||
-          (row.name || "").trim().toLowerCase() ||
-          row.logId;
-        if (key) uniqueAuth.add(key);
-      });
-    }
-    return uniqueAuth.size;
-  })();
-
-  const managerReportedCount = (() => {
-    if (cso) return 0;
-    const uniqueReported = new Set<string>();
-    reportsList.forEach(r => {
-      if (r.classification !== "AUTHORISED") return;
-      const dt = toLocalDateStr(r.created_at);
-      if (!inManagerRange(dt)) return;
-      const key =
-        (r.register_number || "").trim().toLowerCase() ||
-        (r.mobile_number || "").replace(/\D/g, "").slice(-10) ||
-        (r.person_name || "").trim().toLowerCase() ||
-        r.report_id;
-      if (key) uniqueReported.add(key);
-    });
-    return uniqueReported.size;
-  })();
-
   if (cso) {
     return (
       <CsoOverviewDashboard
@@ -9678,158 +9537,14 @@ function OversightHome({
     );
   }
 
-  const stats = [["1,842", "Authorized"]];
   return (
-    <div className="page-content web-dashboard">
-      <div className="web-dashboard-top">
-        <section className="admin-hero">
-          <div>
-            <span>{cso ? "ALL CAMPUS ENTRIES TODAY" : "INSTITUTION B ENTRIES TODAY"}</span>
-            <strong>{cso ? "8,453" : "1,842"}</strong>
-            <p>{cso ? "Chief Security Officer · All institutions security & personnel oversight" : "Institute Manager · Student, staff & entry administration"}</p>
-          </div>
-          {cso ? <ShieldAlert size={54} /> : <Building2 size={54} />}
-        </section>
-        <div className="dashboard-stats">
-          {stats.map(([value, label]) => (
-            <div key={label}>
-              <strong>{value}</strong>
-              <small>{label}</small>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {cso ? (
-        <div className="cso-dashboard-insights">
-          <div className="guard-actions">
-            <button className="scan-action single-scan" onClick={() => go("scan")}>
-              <span><ScanFace size={28} /></span>
-              <div>
-                <strong>Scan person &amp; verify access</strong>
-                <small>Live facial scan &amp; identity check</small>
-              </div>
-              <ChevronRight size={18} />
-            </button>
-          </div>
-
-          <PersonAnalyticsPieCard
-            cardClassName="cso-pie-exclusive"
-            overline="PERSON ACCESS ANALYTICS"
-            title="Authorized vs Unauthorized Persons"
-            actionLabel="View Alerts"
-            onAction={() => go("alerts")}
-            primary={{
-              label: "Authorized Persons",
-              sub: "Verified & reported authorized records",
-              count: csoAuthorizedCount,
-              color: "#10b981",
-            }}
-            secondary={{
-              label: "Unauthorized Persons",
-              sub: "Unauthorized detections & alerts",
-              count: csoUnauthorizedCount,
-              color: "#ef4444",
-            }}
-            totalLabel="Total Tracked Persons"
-            emptyLabel="No person access records available"
-            loading={loadingStats}
-            loadingLabel="Loading live person access data..."
-          />
-        </div>
-      ) : (
-        <div className="manager-dashboard-analytics">
-          <PersonAnalyticsPieCard
-            cardClassName="manager-pie-card"
-            overline="INSTITUTION B ANALYTICS"
-            title="Authorized vs Reported Persons Analytics"
-            actionLabel="View Reports"
-            onAction={() => go("alerts")}
-            primary={{
-              label: "Authorized Persons",
-              sub: "Unique authorized persons in Institution B",
-              count: managerAuthorizedCount,
-              color: "#16A779",
-            }}
-            secondary={{
-              label: "Reported Persons",
-              sub: "Unique persons in security & incident reports",
-              count: managerReportedCount,
-              color: "#E5484D",
-            }}
-            totalLabel="Total Tracked Records"
-            emptyLabel="No records found for this date range"
-            loading={loadingStats}
-            loadingLabel="Loading live analytics..."
-            controls={
-              <div className="manager-pie-filters">
-                <div className="manager-date-pills" role="group" aria-label="Reporting period">
-                  {(
-                    [
-                      ["today", "Today"],
-                      ["week", "This Week"],
-                      ["month", "This Month"],
-                      ["custom", "Custom Date"],
-                    ] as const
-                  ).map(([preset, label]) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      className={`manager-date-pill ${managerDatePreset === preset ? "active" : ""}`}
-                      onClick={() => setManagerDatePreset(preset)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                {managerDatePreset === "custom" && (
-                  <div className="manager-custom-dates">
-                    <label>
-                      <span>From</span>
-                      <input
-                        type="date"
-                        value={customFromDate}
-                        max={customToDate || undefined}
-                        onChange={e => setCustomFromDate(e.target.value)}
-                      />
-                    </label>
-                    <label>
-                      <span>To</span>
-                      <input
-                        type="date"
-                        value={customToDate}
-                        min={customFromDate || undefined}
-                        onChange={e => setCustomToDate(e.target.value)}
-                      />
-                    </label>
-                  </div>
-                )}
-              </div>
-            }
-          />
-        </div>
-      )}
-
-      <div className="section-heading compact">
-        <div>
-          <h2>{cso ? "Security & Oversight Modules" : "Institution Management Modules"}</h2>
-          <p>{cso ? "All institutions · Personnel worklogs, guard directories, assignments, and alerts" : "Manage students, portal users, logs, audit trails, and alerts"}</p>
-        </div>
-      </div>
-
-      <div className="admin-list web-module-grid">
-        {cso && <button onClick={() => go("login-logs")}><span><FileClock size={21} /></span><div><strong>Worklog</strong><small>All institutions · Security &amp; supervisors</small></div><ChevronRight size={18} /></button>}
-        {cso && <button onClick={() => go("create-guard")}><span><UserPlus size={21} /></span><div><strong>Securities &amp; Supervisors</strong><small>All institutions · View, edit &amp; create</small></div><ChevronRight size={18} /></button>}
-        {cso && <button onClick={() => go("assignments")}><span><UserCog size={21} /></span><div><strong>Block assignments</strong><small>Reassign gates, blocks &amp; shift timings</small></div><ChevronRight size={18} /></button>}
-        {cso && <button onClick={() => go("alerts")}><span><Bell size={21} /></span><div><strong>Alerts &amp; Misbehaviour</strong><small>Review escalated alerts &amp; security reports</small></div><ChevronRight size={18} /></button>}
-        {!cso && <button onClick={() => go("manager-students")}><span><Users size={21} /></span><div><strong>Manage institution students</strong><small>View &amp; edit student details</small></div><ChevronRight size={18} /></button>}
-        {!cso && <button onClick={() => go("add-student")}><span><UserPlus size={21} /></span><div><strong>Add student</strong><small>Enroll a new student &amp; face profile</small></div><ChevronRight size={18} /></button>}
-        {!cso && <button onClick={() => go("institution-users")}><span><UserCog size={21} /></span><div><strong>Institution users</strong><small>Manage officers &amp; staff</small></div><ChevronRight size={18} /></button>}
-        {!cso && <button onClick={() => go("campus-entries")}><span><DoorOpen size={21} /></span><div><strong>Institution entry logs</strong><small>Search &amp; export campus entries</small></div><ChevronRight size={18} /></button>}
-        {!cso && <button onClick={() => go("admin-audit-logs")}><span><FileClock size={21} /></span><div><strong>Institution audit logs</strong><small>Track all changes &amp; edits made</small></div><ChevronRight size={18} /></button>}
-        {!cso && <button onClick={() => go("alerts")}><span><Bell size={21} /></span><div><strong>Alerts &amp; Misbehaviour</strong><small>View notifications &amp; admin replies</small></div><ChevronRight size={18} /></button>}
-      </div>
-    </div>
+    <ManagerOverviewDashboard
+      reportsList={reportsList}
+      accessRows={accessRows}
+      logs={currentLogs}
+      reviews={reviews}
+      loading={loadingStats}
+    />
   );
 }
 
@@ -9851,19 +9566,45 @@ const portalDesignationFilters: PortalDesignation[] = ["Security", "Campus Super
 const institutionUsers: InstitutionUser[] = [
   { initials: "AK", name: "Arun Kumar", id: "GRD-B-0017", designation: "Security", addedOn: "2025-01-12", email: "arun.kumar@campus.edu", phone: "+91 98765 43210", scope: "Main Gate · Institution B", status: "Active" },
   { initials: "KR", name: "Kavya Rao", id: "GRD-B-0031", designation: "Security", addedOn: "2025-03-04", email: "kavya.rao@campus.edu", phone: "+91 98765 43318", scope: "Block A · Institution B", status: "Active" },
+  { initials: "GS", name: "G. Selvam", id: "SG-101", designation: "Security", addedOn: "2026-02-18", email: "selvam.g@campus.edu", phone: "+91 98765 43211", scope: "Gate 1 Main Entrance", status: "Active" },
   { initials: "MN", name: "Meera Nair", id: "SUP-B-0004", designation: "Campus Supervisor", addedOn: "2024-11-20", email: "meera.nair@campus.edu", phone: "+91 98765 40128", scope: "Institution B Campus", status: "Active" },
+  { initials: "MR", name: "M. Rajesh", id: "SUP-01", designation: "Campus Supervisor", addedOn: "2026-04-09", email: "rajesh.m@campus.edu", phone: "+91 98765 40199", scope: "Zone A · North Campus", status: "Active" },
   { initials: "LI", name: "Lakshmi Iyer", id: "WRD-B-0011", designation: "Warden", addedOn: "2025-02-08", email: "lakshmi.iyer@campus.edu", phone: "+91 98765 40518", scope: "Bharathi Hostel", status: "Active" },
+  { initials: "DK", name: "Dr. K. Raman", id: "WRD-B-0019", designation: "Warden", addedOn: "2026-06-14", email: "raman.k@campus.edu", phone: "+91 98765 40544", scope: "Kaveri Hostel", status: "Active" },
   { initials: "AS", name: "Arun Sharma", id: "ACS-B-0012", designation: "Access Supervisor", addedOn: "2025-04-15", email: "arun.sharma@campus.edu", phone: "+91 98765 40812", scope: "Main Gate · College Campus", status: "Active" },
+  { initials: "PA", name: "P. Anitha", id: "ACS-B-0024", designation: "Access Supervisor", addedOn: "2026-08-21", email: "anitha.p@campus.edu", phone: "+91 98765 40890", scope: "Visitor Desk · Institution B", status: "Active" },
   { initials: "RM", name: "Rohan Mehta", id: "CSO-0001", designation: "CSO", addedOn: "2024-08-01", email: "rohan.mehta@campus.edu", phone: "+91 98765 40377", scope: "All institutions", status: "Active" },
   { initials: "KR", name: "Dr. Kavitha Rao", id: "WEL-B-0003", designation: "Welfare", addedOn: "2025-05-22", email: "kavitha.rao@campus.edu", phone: "+91 98765 40733", scope: "Institution B · Student welfare", status: "Inactive" },
+  { initials: "RK", name: "Dr. R. Karthik", id: "WEL-B-0009", designation: "Welfare", addedOn: "2026-09-10", email: "karthik.r@campus.edu", phone: "+91 98765 40788", scope: "Hostel & Day Scholar Welfare", status: "Active" },
 ];
 
-function InstitutionUserDirectory({ go }: { go: (screen: Screen) => void }) {
+function InstitutionUserDirectory({ go: _go }: { go: (screen: Screen) => void }) {
   const [query, setQuery] = useState("");
+  const [draftDesignation, setDraftDesignation] = useState("All designations");
+  const [draftStartDate, setDraftStartDate] = useState("");
+  const [draftEndDate, setDraftEndDate] = useState("");
   const [designationFilter, setDesignationFilter] = useState("All designations");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const handleApplyFilters = (event: FormEvent) => {
+    event.preventDefault();
+    setDesignationFilter(draftDesignation);
+    setStartDate(draftStartDate);
+    setEndDate(draftEndDate);
+  };
+
+  const handleResetFilters = () => {
+    setQuery("");
+    setDraftDesignation("All designations");
+    setDraftStartDate("");
+    setDraftEndDate("");
+    setDesignationFilter("All designations");
+    setStartDate("");
+    setEndDate("");
+  };
+
   const rows = institutionUsers.filter(user =>
     `${user.name} ${user.id} ${user.email} ${user.designation}`.toLowerCase().includes(query.toLowerCase())
     && (designationFilter === "All designations" || user.designation === designationFilter)
@@ -9871,52 +9612,127 @@ function InstitutionUserDirectory({ go }: { go: (screen: Screen) => void }) {
     && (!endDate || user.addedOn <= endDate)
   );
   const selected = institutionUsers.find(user => user.id === selectedId);
-  if (selected) return <>
-    <TopBar title="User details" subtitle="Institution B · Read-only" back={() => setSelectedId(null)} />
-    <div className="page-content">
-      <section className="officer-detail-head"><div className="person-avatar violet">{selected.initials}</div><div><span>{selected.designation.toUpperCase()}</span><h1>{selected.name}</h1><p>{selected.id}</p></div><Status tone={selected.status === "Active" ? "green" : "gray"}>{selected.status}</Status></section>
-      <section className="info-card manager-user-info"><div className="card-kicker"><IdCard size={15} />USER DETAILS</div><dl><div><dt>Full name</dt><dd>{selected.name}</dd></div><div><dt>User ID</dt><dd>{selected.id}</dd></div><div><dt>Designation</dt><dd>{selected.designation}</dd></div><div><dt>Assigned scope</dt><dd>{selected.scope}</dd></div><div><dt>Added on</dt><dd>{selected.addedOn}</dd></div>{usesMailIdForDesignation(selected.designation) && <div><dt>Official email</dt><dd>{selected.email}</dd></div>}<div><dt>Phone number</dt><dd>{selected.phone}</dd></div><div><dt>Status</dt><dd>{selected.status}</dd></div></dl></section>
-    </div>
-  </>;
-  return <>
-    <TopBar title="Users" subtitle="Institution B" back={() => go("home")} />
-    <div className="page-content">
-      <div className="search-input"><Search size={17} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search name, ID or email" />{query && <button onClick={() => setQuery("")}>Clear</button>}</div>
-      <section className="filter-panel login-filter worklog-filter"><div className="filter-fields single-field"><Field label="Designation"><select value={designationFilter} onChange={event => setDesignationFilter(event.target.value)}><option>All designations</option>{portalDesignationFilters.map(item => <option key={item}>{item}</option>)}</select></Field></div><div className="date-filter worklog-date-range"><label><CalendarDays size={15} /><span>Start Date</span><input type="date" value={startDate} onChange={event => setStartDate(event.target.value)} /></label><span>to</span><label><CalendarDays size={15} /><span>End Date</span><input type="date" value={endDate} onChange={event => setEndDate(event.target.value)} /></label></div></section>
-      <div className="manager-directory-summary"><strong>{rows.length}</strong><span>users found</span></div>
-      {rows.length > 0 && (
-        <div className="cso-directory-table-wrap">
-          <table className="cso-directory-table">
-            <thead>
-              <tr>
-                <th>Full name</th>
-                <th>User ID</th>
-                <th>Designation</th>
-                <th>Assigned scope</th>
-                <th>Added on</th>
-                <th>Phone number</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(user => (
-                <tr key={user.id} onClick={() => setSelectedId(user.id)} style={{ cursor: "pointer" }}>
-                  <td><strong>{user.name}</strong></td>
-                  <td className="cso-emp-id">{user.id}</td>
-                  <td>{user.designation}</td>
-                  <td>{user.scope}</td>
-                  <td>{user.addedOn}</td>
-                  <td>{user.phone}</td>
-                  <td><Status tone={user.status === "Active" ? "green" : "gray"}>{user.status}</Status></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+  if (selected) {
+    return (
+      <div className="page-content cso-web-page">
+        <section className="cso-web-toolbar-card">
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <button type="button" className="cso-bulk-toggle-btn" onClick={() => setSelectedId(null)}>
+              <ArrowLeft size={15} />
+              Back to Institution Users
+            </button>
+            <div className="cso-toolbar-title-group">
+              <h2>User Details</h2>
+              <p>Institution B · Read-only profile</p>
+            </div>
+          </div>
+          <Status tone={selected.status === "Active" ? "green" : "gray"}>{selected.status}</Status>
+        </section>
+        <section className="officer-detail-head"><div className="person-avatar violet">{selected.initials}</div><div><span>{selected.designation.toUpperCase()}</span><h1>{selected.name}</h1><p>{selected.id}</p></div><Status tone={selected.status === "Active" ? "green" : "gray"}>{selected.status}</Status></section>
+        <section className="info-card manager-user-info"><div className="card-kicker"><IdCard size={15} />USER DETAILS</div><dl><div><dt>Full name</dt><dd>{selected.name}</dd></div><div><dt>User ID</dt><dd>{selected.id}</dd></div><div><dt>Designation</dt><dd>{selected.designation}</dd></div><div><dt>Assigned scope</dt><dd>{selected.scope}</dd></div><div><dt>Added on</dt><dd>{selected.addedOn}</dd></div>{usesMailIdForDesignation(selected.designation) && <div><dt>Official email</dt><dd>{selected.email}</dd></div>}<div><dt>Phone number</dt><dd>{selected.phone}</dd></div><div><dt>Status</dt><dd>{selected.status}</dd></div></dl></section>
+      </div>
+    );
+  }
+  return (
+    <div className="page-content cso-web-page">
+      <section className="filter-panel cso-web-filter-card manager-users-filter-card">
+        <div className="cso-inline-search manager-users-search">
+          <Search size={15} />
+          <input
+            value={query}
+            onChange={event => setQuery(event.target.value)}
+            placeholder="Search name, ID or email"
+          />
+          {query && (
+            <button
+              type="button"
+              className="cso-inline-clear-btn"
+              onClick={() => setQuery("")}
+              aria-label="Clear user search"
+            >
+              <X size={13} />
+            </button>
+          )}
         </div>
-      )}
-      {rows.length === 0 && <div className="empty-state"><Users size={25} /><strong>No matching users</strong><span>Change one or more filters.</span></div>}
+        <form className="manager-users-filter-row" onSubmit={handleApplyFilters}>
+          <Field label="Designation">
+            <select value={draftDesignation} onChange={event => setDraftDesignation(event.target.value)}>
+              <option>All designations</option>
+              {portalDesignationFilters.map(item => <option key={item}>{item}</option>)}
+            </select>
+          </Field>
+          <Field label="Start Date">
+            <input
+              type="date"
+              value={draftStartDate}
+              max={draftEndDate || undefined}
+              onChange={event => setDraftStartDate(event.target.value)}
+            />
+          </Field>
+          <Field label="End Date">
+            <input
+              type="date"
+              value={draftEndDate}
+              min={draftStartDate || undefined}
+              onChange={event => setDraftEndDate(event.target.value)}
+            />
+          </Field>
+          <div className="manager-users-filter-actions">
+            <button type="submit" className="cso-primary-toolbar-btn manager-filter-btn">
+              Apply
+            </button>
+            <button
+              type="button"
+              className="cso-bulk-toggle-btn manager-filter-btn"
+              onClick={handleResetFilters}
+            >
+              <RefreshCw size={14} />
+              Reset
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <div className="cso-entries-table-stack">
+        <div className="manager-directory-summary cso-entries-result-bar">
+          <div><strong>{rows.length}</strong> <span>users found</span></div>
+          <span>Click any user row to view details</span>
+        </div>
+        {rows.length > 0 ? (
+          <div className="cso-directory-table-wrap">
+            <table className="cso-directory-table">
+              <thead>
+                <tr>
+                  <th>Full name</th>
+                  <th>User ID</th>
+                  <th>Designation</th>
+                  <th>Assigned scope</th>
+                  <th>Added on</th>
+                  <th>Phone number</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(user => (
+                  <tr key={user.id} onClick={() => setSelectedId(user.id)} style={{ cursor: "pointer" }}>
+                    <td><strong>{user.name}</strong></td>
+                    <td className="cso-emp-id">{user.id}</td>
+                    <td>{user.designation}</td>
+                    <td>{user.scope}</td>
+                    <td>{user.addedOn}</td>
+                    <td>{user.phone}</td>
+                    <td><Status tone={user.status === "Active" ? "green" : "gray"}>{user.status}</Status></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="empty-state"><Users size={25} /><strong>No matching users</strong><span>Change one or more filters.</span></div>
+        )}
+      </div>
     </div>
-  </>;
+  );
 }
 
 function StudentAffairsHome({ go }: { go: (screen: Screen) => void }) {
@@ -10789,10 +10605,119 @@ function CampusEntries({
     (!query || `${row.name} ${row.id} ${row.institution} ${row.department} ${row.guard} ${row.address || ""} ${row.phoneNumber || ""}`.toLowerCase().includes(query.toLowerCase()))
   ).sort((a, b) => b.dateTime.localeCompare(a.dateTime));
 
+  const resetManagerFilters = () => {
+    setQuery("");
+    setBlock("All blocks");
+    setCategory("All Categories");
+    setFromDate("2025-06-16T08:00");
+    setToDate(`${getLocalIsoDate()}T23:59`);
+  };
+
+  if (isManagerScope) {
+    return (
+      <div className="page-content cso-web-page">
+        <section className="filter-panel cso-web-filter-card manager-entries-filter-card">
+          <div className="manager-entries-top-row">
+            <div className="cso-inline-search manager-entries-search">
+              <Search size={15} />
+              <input
+                value={query}
+                onChange={event => setQuery(event.target.value)}
+                placeholder="Search name, ID, department or security"
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="cso-inline-clear-btn"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear entry log search"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+            <div className="manager-entries-top-actions">
+              <button type="button" className="cso-bulk-toggle-btn manager-filter-btn" onClick={resetManagerFilters}>
+                <RefreshCw size={14} />
+                Reset
+              </button>
+              <button
+                type="button"
+                className="cso-primary-toolbar-btn manager-filter-btn"
+                onClick={() => exportRecordsToCsv(rows, reviews, false)}
+                disabled={rows.length === 0}
+              >
+                <Download size={15} />
+                Export CSV ({rows.length})
+              </button>
+            </div>
+          </div>
+
+          <div className="filter-fields manager-entries-filter-grid">
+            <Field label="Institution">
+              <select disabled value={institution}>
+                <option>Institution B</option>
+              </select>
+            </Field>
+            <Field label="Block">
+              <select value={block} onChange={event => setBlock(event.target.value)}>
+                {availableBlocks.map(item => <option key={item}>{item}</option>)}
+              </select>
+            </Field>
+            <Field label="Category">
+              <select value={category} onChange={event => setCategory(event.target.value)}>
+                <option value="All Categories">All Categories</option>
+                <option value="Authorized">Authorized</option>
+                <option value="Revoked">Revoked</option>
+              </select>
+            </Field>
+            <Field label="From Date & Time">
+              <input
+                type="datetime-local"
+                value={fromDate}
+                onChange={event => setFromDate(event.target.value)}
+              />
+            </Field>
+            <Field label="To Date & Time">
+              <input
+                type="datetime-local"
+                value={toDate}
+                onChange={event => setToDate(event.target.value)}
+              />
+            </Field>
+          </div>
+        </section>
+
+        <div className="cso-entries-table-stack">
+          <div className="manager-log-count cso-entries-result-bar">
+            <div><strong>{rows.length}</strong> <span>matching records</span></div>
+            <span>Click any record row to inspect details</span>
+          </div>
+          {rows.length > 0 ? (
+            <AuditTable
+              rows={rows}
+              reviews={reviews}
+              title=""
+              plainNames
+              fieldVisibility={fieldVisibility}
+              isUnauthorizedOnly={false}
+            />
+          ) : (
+            <div className="empty-state">
+              <DoorOpen size={25} />
+              <strong>No matching campus records</strong>
+              <span>Reset or change the filters.</span>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return <>
     <TopBar
-      title={isManagerScope ? "Institution records" : isCsoScope ? "Campus entries" : "Campus records"}
-      subtitle={isManagerScope ? "Institution B · Read-only records" : isCsoScope ? "All institutions · Misbehaviour & Unauthorised" : "All institutions · Read-only"}
+      title={isCsoScope ? "Campus entries" : "Campus records"}
+      subtitle={isCsoScope ? "All institutions · Misbehaviour & Unauthorised" : "All institutions · Read-only"}
       back={() => go("home")}
       action={
         <div className="header-actions">
@@ -10805,14 +10730,13 @@ function CampusEntries({
     <div className="page-content">
       <div className="search-input">
         <Search size={17} />
-        <input value={query} onChange={event => setQuery(event.target.value)} placeholder={isManagerScope ? "Search name, ID, department or security" : "Search person, institution or department"} />
+        <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search person, institution or department" />
         {query && <button onClick={() => setQuery("")}>Clear</button>}
       </div>
       <section className="filter-panel admin-filters">
         <div className="filter-fields">
           <Field label="Institution">
             <select
-              disabled={isManagerScope}
               value={institution}
               onChange={event => {
                 setInstitution(event.target.value);
@@ -10835,11 +10759,6 @@ function CampusEntries({
                 <>
                   <option value="Misbehaviour">Misbehaviour</option>
                   <option value="Unauthorized">Unauthorised</option>
-                  <option value="Revoked">Revoked</option>
-                </>
-              ) : isManagerScope ? (
-                <>
-                  <option value="Authorized">Authorized</option>
                   <option value="Revoked">Revoked</option>
                 </>
               ) : (
@@ -10877,18 +10796,6 @@ function CampusEntries({
           >
             <strong>{rows.filter(row => recordCategory(reviews, row) === "Unauthorized").length}</strong>
             <span>Unauthorised</span>
-          </div>
-        </div>
-      ) : isManagerScope ? (
-        <div className="entry-overview">
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={() => setCategory(category === "Authorized" ? "All Categories" : "Authorized")}
-            className={`overview-card-clickable ${category === "Authorized" ? "active-filter-green" : ""}`}
-          >
-            <strong>{rows.filter(row => recordCategory(reviews, row) === "Authorized").length}</strong>
-            <span>Authorized</span>
           </div>
         </div>
       ) : (
@@ -13263,7 +13170,7 @@ export default function App() {
     else if (screen === "campus-entries") content = <CampusEntries go={go} reviews={reviews} scope="institution" fieldVisibility={adminLogFieldVisibility} logs={logs} />;
     else if (screen === "institution-users") content = <InstitutionUserDirectory go={go} />;
     else if (screen === "admin-audit-logs") content = <AuditLogsTable go={go} auditLogs={auditLogs} scope="institution" />;
-    else content = <OversightHome role={role} go={go} logs={logs} />;
+    else content = <OversightHome role={role} go={go} logs={logs} reviews={reviews} />;
   } else if (role === "admin") {
     if (screen === "users") content = <UserAdministration go={go} onAddAuditLog={addAuditLog} />;
     else if (screen === "campus-entries") content = <CampusEntries go={go} reviews={reviews} fieldVisibility={adminLogFieldVisibility} logs={logs} />;
