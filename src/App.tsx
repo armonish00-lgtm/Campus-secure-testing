@@ -2691,11 +2691,7 @@ function UnauthorizedForm({
 
   const handleSubmit = () => {
     const trimmedPhone = phoneNumber.trim();
-    if (!trimmedPhone) {
-      setPhoneError(tr("Phone number is required.", "தொலைபேசி எண் கட்டாயம்."));
-      return;
-    }
-    if (!isValidPhoneNumber(trimmedPhone)) {
+    if (trimmedPhone && !isValidPhoneNumber(trimmedPhone)) {
       setPhoneError(
         tr(
           "Please enter a valid phone number (e.g. +91 9876543210 or 9876543210).",
@@ -2709,7 +2705,7 @@ function UnauthorizedForm({
       onRecordEvent(
         capturedPhoto,
         notes.trim() || undefined,
-        trimmedPhone,
+        trimmedPhone || undefined,
         fullName.trim() || undefined,
         purposeOfVisit.trim() || undefined,
         unauthVoiceNote || undefined,
@@ -2718,7 +2714,22 @@ function UnauthorizedForm({
     setSubmitted(true);
   };
 
-  if (submitted) return <div className="success-page"><div className="success-symbol warning-symbol"><ShieldAlert size={38} /></div><Status tone="amber">{(role === "supervisor" || role === "cso") ? tr("UNAUTHORIZED EVENT LOGGED", "அனுமதியற்ற நிகழ்வு பதிவு செய்யப்பட்டது") : tr("CSO NOTIFIED", "CSO-க்குத் தெரிவிக்கப்பட்டது")}</Status><h1>{tr("Unauthorized event recorded", "அனுமதியற்ற நிகழ்வு பதிவு செய்யப்பட்டது")}</h1><p>{(role === "supervisor" || role === "cso") ? tr("The captured image, location, time, contact number, and officer notes were saved directly to the campus audit log.", "பதிவு செய்யப்பட்ட படம், இடம், நேரம், தொடர்பு எண் மற்றும் அதிகாரி குறிப்புகள் வளாக தணிக்கைப் பதிவில் நேரடியாகச் சேமிக்கப்பட்டன.") : tr("The captured image, location, time, contact number, and officer notes were sent to the CSO.", "பதிவு செய்யப்பட்ட படம், இடம், நேரம், தொடர்பு எண் மற்றும் குறிப்புகள் CSO-க்கு அனுப்பப்பட்டன.")}</p><Button onClick={() => go("scan")}>{tr("Scan next person", "அடுத்த நபரை ஸ்கேன் செய்")}</Button><Button variant="secondary" onClick={() => go("home")}>{tr("Return home", "முகப்புக்குத் திரும்பு")}</Button></div>;
+  if (submitted) return (
+    <div className="success-page">
+      <div className="success-symbol warning-symbol"><ShieldAlert size={38} /></div>
+      <Status tone="amber">{(role === "supervisor" || role === "cso") ? tr("UNAUTHORIZED EVENT LOGGED", "அனுமதியற்ற நிகழ்வு பதிவு செய்யப்பட்டது") : tr("CSO NOTIFIED", "CSO-க்குத் தெரிவிக்கப்பட்டது")}</Status>
+      <h1>{tr("Unauthorized event recorded", "அனுமதியற்ற நிகழ்வு பதிவு செய்யப்பட்டது")}</h1>
+      <p>{(role === "supervisor" || role === "cso") ? tr("The captured image, location, time, contact number, and officer notes were saved directly to the campus audit log.", "பதிவு செய்யப்பட்ட படம், இடம், நேரம், தொடர்பு எண் மற்றும் அதிகாரி குறிப்புகள் வளாக தணிக்கைப் பதிவில் நேரடியாகச் சேமிக்கப்பட்டன.") : tr("The captured image, location, time, contact number, and officer notes were sent to the CSO.", "பதிவு செய்யப்பட்ட படம், இடம், நேரம், தொடர்பு எண் மற்றும் குறிப்புகள் CSO-க்கு அனுப்பப்பட்டன.")}</p>
+      {unauthVoiceNote && (
+        <div className="misbehave-receipt-audio">
+          <span>{tr("Shared Voice Note", "பகிரப்பட்ட குரல் குறிப்பு")}</span>
+          <audio controls preload="metadata" src={unauthVoiceNote} className="voice-note-audio-player" />
+        </div>
+      )}
+      <Button onClick={() => go("scan")}>{tr("Scan next person", "அடுத்த நபரை ஸ்கேன் செய்")}</Button>
+      <Button variant="secondary" onClick={() => go("home")}>{tr("Return home", "முகப்புக்குத் திரும்பு")}</Button>
+    </div>
+  );
   return <>
     <TopBar title={tr("Unauthorized person", "அனுமதியற்ற நபர்")} subtitle={tr("Record security event", "பாதுகாப்பு நிகழ்வைப் பதிவு செய்க")} back={() => go("unrecognized")} />
     <div className="page-content form-page">
