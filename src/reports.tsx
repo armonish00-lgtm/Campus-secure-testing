@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { API_BASE_URL } from "./apiConfig";
 import { getStoredSession } from "./authSession";
-import { useLanguage } from "./i18n";
+import { translateStatusText, useLanguage } from "./i18n";
 import { getPhotoDeviationClass } from "./photoTheme";
 import { parseBackendUtcDate } from "./timeUtils";
 import {
@@ -680,7 +680,7 @@ export function ReportDetailModal({
   onClose: () => void;
   onReportUpdated: (updated: SecurityReport) => void;
 }) {
-  const { tr } = useLanguage();
+  const { isTamil, tr } = useLanguage();
   const [actionMode, setActionMode] = useState<"escalate" | "action" | "revoke" | null>(null);
   const [actionText, setActionText] = useState("");
   const [actionError, setActionError] = useState("");
@@ -812,7 +812,7 @@ export function ReportDetailModal({
 
         <div className="report-detail-scroll">
           <div className="report-status-bar">
-            <span className={`status ${reportStatusTone(report.status)}`}>{report.status}</span>
+            <span className={`status ${reportStatusTone(report.status)}`}>{translateStatusText(isTamil, report.status)}</span>
             <span className={`report-class-tag ${isMisbehave ? "misbehave" : "unauth"}`}>
               {isMisbehave ? tr("MISBEHAVE", "தவறான நடத்தை") : tr("UNAUTHORISED", "அனுமதியற்றது")}
             </span>
@@ -1103,7 +1103,7 @@ export function ReportAlertCard({
   report: SecurityReport;
   onOpen: (report: SecurityReport) => void;
 }) {
-  const { tr } = useLanguage();
+  const { isTamil, tr } = useLanguage();
   const isClosed = report.status === "REVOKED" || report.status === "ACTION TAKEN";
   const tone = reportStatusTone(report.status);
   const previewText =
@@ -1132,13 +1132,14 @@ export function ReportAlertCard({
           </span>
         </div>
         <h3>{report.person_name}{report.register_number ? ` (${report.register_number})` : ""}</h3>
-        <p>
-          <Phone size={11} style={{ verticalAlign: "middle", marginRight: 4 }} />
-          {report.mobile_number} · {tr("Reported by", "அறிக்கை அளித்தவர்")}: {report.reported_by_name}
+        <p className="report-alert-phone-row">
+          <Phone size={11} />
+          <span>{report.mobile_number} · {tr("Reported by", "அறிக்கை அளித்தவர்")}: {report.reported_by_name}</span>
         </p>
         <p className="report-card-comment">"{previewText}"</p>
         <div className="notification-location">
-          <MapPin size={12} />{report.location_block}
+          <MapPin size={12} />
+          <span>{report.location_block}</span>
           {report.voice_note && (
             <span className="report-voice-note-pill">
               <Mic size={11} />
@@ -1147,8 +1148,8 @@ export function ReportAlertCard({
           )}
         </div>
         <div className="alert-meta">
-          <b><Clock3 size={11} style={{ verticalAlign: "middle", marginRight: 3 }} />{formatReportTimestamp(report.created_at)}</b>
-          <span className={`status ${tone}`}>{report.status}</span>
+          <b><Clock3 size={11} /><span>{formatReportTimestamp(report.created_at)}</span></b>
+          <span className={`status ${tone}`}>{translateStatusText(isTamil, report.status)}</span>
           <button
             type="button"
             onClick={(e) => {

@@ -1113,7 +1113,7 @@ function Logs({ role, reviews, logs }: { role: Role; reviews: Record<string, Rev
   const [institution, setInstitution] = useState("All visible institutions");
   const [department, setDepartment] = useState("All departments");
   const [academicYear, setAcademicYear] = useState("All years");
-  const [block, setBlock] = useState(role === "security" ? "Main Gate" : "All Institution B blocks");
+  const [locationFilter, setLocationFilter] = useState("All Locations");
   const [exported, setExported] = useState(false);
   const title = role === "security"
     ? tr("Entries Log", "நுழைவுப் பதிவுகள்")
@@ -1124,12 +1124,24 @@ function Logs({ role, reviews, logs }: { role: Role; reviews: Record<string, Rev
     : tr("Campus records", "வளாகப் பதிவுகள்");
   const types = role === "students" ? ["All", "Entry", "Exit", "Denied"] : ["All", "Entry", "Exit", "Visitor", "Denied"];
   const currentLogs = logs ?? logRows;
-  const scopedRows = currentLogs.filter(row => {
+  const matchesRoleScope = (row: LogRecord) => {
     if (role === "security" && row.block !== "Main Gate" && row.block !== "Main Entrance") return false;
     if (role === "security" && row.personType === "External") return false;
     if (role === "warden" && (row.institution !== "Institution B" || row.hostel !== "Bharathi Hostel" || row.guard !== roleMeta.warden.name)) return false;
     if (role === "staff" && (row.institution !== "Institution B" || row.block !== "Block A")) return false;
     if (role === "students" && row.accessCategory === "Visitors") return false;
+    return true;
+  };
+  const availableLocations = Array.from(
+    new Set(
+      currentLogs
+        .filter(matchesRoleScope)
+        .map(row => (isRowUnauthorized(row, reviewFor(reviews, row)) ? getUnauthorizedLocation(row, reviews) : row.block))
+        .filter(loc => Boolean(loc && loc !== "Not available"))
+    )
+  ).sort();
+  const scopedRows = currentLogs.filter(row => {
+    if (!matchesRoleScope(row)) return false;
     if (activeType !== "All" && row.event !== activeType && !(activeType === "Visitor" && ["Visitor", "Internal visit"].includes(row.event))) return false;
     const comparableDate = dateOnlyFilters ? row.dateTime.slice(0, 10) : row.dateTime;
     if (comparableDate < fromDate || comparableDate > toDate) return false;
@@ -1137,7 +1149,8 @@ function Logs({ role, reviews, logs }: { role: Role; reviews: Record<string, Rev
     if (role === "security" && institution !== "All visible institutions" && row.institution !== institution) return false;
     if (!levelOneRole && department !== "All departments" && row.department !== department) return false;
     if (role === "students" && academicYear !== "All years" && row.year !== academicYear) return false;
-    if (!levelOneRole && block !== "All Institution B blocks" && row.block !== block) return false;
+    const rowLocation = isRowUnauthorized(row, reviewFor(reviews, row)) ? getUnauthorizedLocation(row, reviews) : row.block;
+    if (locationFilter !== "All Locations" && rowLocation !== locationFilter) return false;
     return true;
   });
   const resetFilters = () => {
@@ -1148,7 +1161,7 @@ function Logs({ role, reviews, logs }: { role: Role; reviews: Record<string, Rev
     setInstitution("All visible institutions");
     setDepartment("All departments");
     setAcademicYear("All years");
-    setBlock(role === "security" ? "Main Gate" : "All Institution B blocks");
+    setLocationFilter("All Locations");
   };
   return <>
     <TopBar
@@ -1166,7 +1179,7 @@ function Logs({ role, reviews, logs }: { role: Role; reviews: Record<string, Rev
     />
     <div className="page-content">
       {exported && <div className="export-notice"><Check size={14} />{tr(`Export prepared with ${scopedRows.length} filtered records.`, `${scopedRows.length} வடிகட்டப்பட்ட பதிவுகளுடன் ஏற்றுமதி தயார்.`)}<button onClick={() => setExported(false)}>{tr("Close", "மூடு")}</button></div>}
-      {levelOneRole ? <section className="filter-panel guard-log-filters"><div className="filter-panel-head"><div></div><button onClick={resetFilters}>{tr("Reset", "மீட்டமை")}</button></div><Field label={tr("Category", "வகை")}><select value={category} onChange={event => setCategory(event.target.value)}><option value="All Categories">{tr("All Categories", "அனைத்து வகைகளும்")}</option><option value="Authorized">{tr("Authorized", "அங்கீகரிக்கப்பட்டது")}</option><option value="Unauthorized">{tr("Unauthorized", "அனுமதியற்றது")}</option><option value="Revoked">{tr("Revoked", "ரத்து செய்யப்பட்டது")}</option></select></Field><div className="date-filter"><label><CalendarDays size={15} /><span>{role === "warden" ? tr("Start Date", "தொடக்க தேதி") : tr("From Date", "முதல் தேதி")}</span><input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} /></label><span>{tr("to", "வரை")}</span><label><Clock3 size={15} /><span>{role === "warden" ? tr("End Date", "முடிவு தேதி") : tr("To Date", "இறுதி தேதி")}</span><input type="date" value={toDate} onChange={event => setToDate(event.target.value)} /></label></div></section> : role === "students" ? <section className="filter-panel student-record-filters"><div className="filter-panel-head"><div><strong>Filter records</strong><span>Choose a date range and record type.</span></div><button onClick={resetFilters}>Reset</button></div><div className="date-filter"><label><CalendarDays size={15} /><span>From Date</span><input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} /></label><span>to</span><label><Clock3 size={15} /><span>To Date</span><input type="date" value={toDate} onChange={event => setToDate(event.target.value)} /></label></div><div className="filter-row">{types.map(type => <button key={type} className={activeType === type ? "active" : ""} onClick={() => setActiveType(type)}>{type}</button>)}</div></section> : <>
+      {levelOneRole ? <section className="filter-panel guard-log-filters"><div className="filter-panel-head"><div></div><button onClick={resetFilters}>{tr("Reset", "மீட்டமை")}</button></div><div className="filter-fields"><Field label={tr("Category", "வகை")}><select value={category} onChange={event => setCategory(event.target.value)}><option value="All Categories">{tr("All Categories", "அனைத்து வகைகளும்")}</option><option value="Authorized">{tr("Authorized", "அங்கீகரிக்கப்பட்டது")}</option><option value="Unauthorized">{tr("Unauthorized", "அனுமதியற்றது")}</option><option value="Revoked">{tr("Revoked", "ரத்து செய்யப்பட்டது")}</option></select></Field><Field label={tr("Location", "இடம்")}><select value={locationFilter} onChange={event => setLocationFilter(event.target.value)}><option value="All Locations">{tr("All Locations", "அனைத்து இடங்களும்")}</option>{availableLocations.map(item => <option key={item} value={item}>{item}</option>)}</select></Field></div><div className="date-filter"><label><CalendarDays size={15} /><span>{role === "warden" ? tr("Start Date", "தொடக்க தேதி") : tr("From Date", "முதல் தேதி")}</span><input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} /></label><span>{tr("to", "வரை")}</span><label><Clock3 size={15} /><span>{role === "warden" ? tr("End Date", "முடிவு தேதி") : tr("To Date", "இறுதி தேதி")}</span><input type="date" value={toDate} onChange={event => setToDate(event.target.value)} /></label></div></section> : role === "students" ? <section className="filter-panel student-record-filters"><div className="filter-panel-head"><div><strong>{tr("Filter records", "பதிவுகளை வடிகட்டு")}</strong><span>{tr("Choose a date range and record type.", "தேதி வரம்பு மற்றும் பதிவு வகையைத் தேர்ந்தெடுக்கவும்.")}</span></div><button onClick={resetFilters}>{tr("Reset", "மீட்டமை")}</button></div><Field label={tr("Location", "இடம்")}><select value={locationFilter} onChange={event => setLocationFilter(event.target.value)}><option value="All Locations">{tr("All Locations", "அனைத்து இடங்களும்")}</option>{availableLocations.map(item => <option key={item} value={item}>{item}</option>)}</select></Field><div className="date-filter"><label><CalendarDays size={15} /><span>{tr("From Date", "முதல் தேதி")}</span><input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} /></label><span>{tr("to", "வரை")}</span><label><Clock3 size={15} /><span>{tr("To Date", "இறுதி தேதி")}</span><input type="date" value={toDate} onChange={event => setToDate(event.target.value)} /></label></div><div className="filter-row">{types.map(type => <button key={type} className={activeType === type ? "active" : ""} onClick={() => setActiveType(type)}>{type}</button>)}</div></section> : <>
       <div className="date-filter"><label><CalendarDays size={15} /><span>From</span><input type="datetime-local" value={fromDate} onChange={event => setFromDate(event.target.value)} /></label><span>to</span><label><Clock3 size={15} /><span>To</span><input type="datetime-local" value={toDate} onChange={event => setToDate(event.target.value)} /></label></div>
       <div className="filter-row">{types.map(type => <button key={type} className={activeType === type ? "active" : ""} onClick={() => setActiveType(type)}>{type}</button>)}</div></>}
       {!levelOneRole && filtersOpen && <section className="filter-panel"><div className="filter-panel-head"><div><strong>Filter logs</strong><span>Filters are limited to your authorised scope.</span></div><button onClick={resetFilters}>Reset</button></div>
@@ -1174,7 +1187,7 @@ function Logs({ role, reviews, logs }: { role: Role; reviews: Record<string, Rev
           <Field label="Record scope"><select disabled><option>All campus records</option></select></Field>
           <Field label="Department"><select value={department} onChange={event => setDepartment(event.target.value)}><option>All departments</option><option>Computer Science</option><option>Electronics</option><option>Mechanical</option></select></Field>
           <Field label="Academic year"><select value={academicYear} onChange={event => setAcademicYear(event.target.value)}><option>All years</option><option>Year I</option><option>Year II</option><option>Year III</option><option>Year IV</option></select></Field>
-          <Field label="Block"><select value={block} onChange={event => setBlock(event.target.value)}><option>All Institution B blocks</option><option>Main Gate</option><option>Block A</option><option>Block B</option><option>Library Block</option></select></Field>
+          <Field label="Location"><select value={locationFilter} onChange={event => setLocationFilter(event.target.value)}><option value="All Locations">All Locations</option>{(availableLocations.length > 0 ? availableLocations : ["Main Gate", "Block A", "Block B", "Library Block"]).map(item => <option key={item} value={item}>{item}</option>)}</select></Field>
         </div><Button onClick={() => setFiltersOpen(false)} icon={<Filter size={15} />}>Apply filters</Button>
       </section>}
       <div className={`log-summary ${role === "students" ? "two-column" : ""}`}>
@@ -4169,12 +4182,35 @@ function AuditTable({
   const isRevoked = review?.status === "Revoked";
 
   const isUnauthorizedView = isUnauthorizedOnly;
+  const hasAuthorizedRows = rows.some(row => {
+    const rowRev = reviewFor(reviews, row);
+    const cat = recordCategory(reviews, row);
+    return !isRowUnauthorized(row, rowRev) && cat !== "Misbehaviour" && cat !== "Revoked";
+  });
 
   const isSelectedUnauthorized =
     selected && isRowUnauthorized(selected, reviewFor(reviews, selected));
 
   return <>
     {title && <div className="list-label">{rows.length} {tr("RECORDS", "பதிவுகள்")} · {title}</div>}
+    {rows.length > 0 && (
+      <div className="incident-type-legend" role="note" aria-label={tr("Record type legend", "பதிவு வகை நிறக் குறிப்பு")}>
+        {!isUnauthorizedView && hasAuthorizedRows && (
+          <span className="incident-legend-item">
+            <span className="incident-legend-dot authorised" aria-hidden="true" />
+            <span>{tr("Authorised", "அனுமதிக்கப்பட்டது")}</span>
+          </span>
+        )}
+        <span className="incident-legend-item">
+          <span className="incident-legend-dot misbehave" aria-hidden="true" />
+          <span>{tr("Misbehave", "தவறான நடத்தை")}</span>
+        </span>
+        <span className="incident-legend-item">
+          <span className="incident-legend-dot unauthorised" aria-hidden="true" />
+          <span>{tr("Unauthorised", "அனுமதியற்றது")}</span>
+        </span>
+      </div>
+    )}
     <div className="audit-table-wrap">
       {isUnauthorizedView ? (
         <table className="audit-table unauthorized-table">
@@ -4206,12 +4242,7 @@ function AuditTable({
                 >
                   <td>{index + 1}</td>
                   <td>
-                    <strong>{name}</strong>
-                    {!plainNames && (
-                      <div className="record-badges">
-                        <Status tone="red">{tr("Unauthorized", "அனுமதியற்றது")}</Status>
-                      </div>
-                    )}
+                    <strong className="incident-name-text unauthorised">{name}</strong>
                   </td>
                   <td title={address}>{address}</td>
                   <td>{contact}</td>
@@ -4243,6 +4274,8 @@ function AuditTable({
               const rowReview = reviewFor(reviews, row);
               const category = recordCategory(reviews, row);
               const isUnauthRow = isRowUnauthorized(row, rowReview);
+              const isMisbehaveRow = !isUnauthRow && (category === "Misbehaviour" || category === "Revoked");
+              const nameVariant = isUnauthRow ? "unauthorised" : isMisbehaveRow ? "misbehave" : "authorised";
               const actionTakenText = isUnauthRow
                 ? getUnauthorizedAction(reviews, row)
                 : getActionTaken(reviews, row);
@@ -4256,7 +4289,7 @@ function AuditTable({
                 >
                   <td>{index + 1}</td>
                   <td>
-                    <strong>{isUnauthRow ? unauthName : logValue(row.name)}</strong>
+                    <strong className={`incident-name-text ${nameVariant}`}>{isUnauthRow ? unauthName : logValue(row.name)}</strong>
                     {!plainNames && (
                       <div className="record-badges">
                         {isUnauthRow ? (
@@ -8626,20 +8659,11 @@ function Alerts({
       )}
 
       {isReportPortal && role !== "manager" && (
-        <div style={{ display: "flex", gap: "8px", margin: "0 0 12px 0", overflowX: "auto" }}>
+        <div className="alerts-filter-pills">
           <button
             type="button"
             className={`filter-chip ${reportFilter === "all" ? "active" : ""}`}
             onClick={() => setReportFilter("all")}
-            style={{
-              padding: "6px 14px",
-              borderRadius: "20px",
-              border: "1px solid var(--line)",
-              background: reportFilter === "all" ? "var(--blue)" : "#fff",
-              color: reportFilter === "all" ? "#fff" : "#475569",
-              fontSize: "12px",
-              fontWeight: "600",
-            }}
           >
             {tr(`All (${reportsList.length + alertRows.length})`, `அனைத்தும் (${reportsList.length + alertRows.length})`)}
           </button>
@@ -8647,15 +8671,6 @@ function Alerts({
             type="button"
             className={`filter-chip ${reportFilter === "reports" ? "active" : ""}`}
             onClick={() => setReportFilter("reports")}
-            style={{
-              padding: "6px 14px",
-              borderRadius: "20px",
-              border: "1px solid var(--line)",
-              background: reportFilter === "reports" ? "var(--blue)" : "#fff",
-              color: reportFilter === "reports" ? "#fff" : "#475569",
-              fontSize: "12px",
-              fontWeight: "600",
-            }}
           >
             {tr(`Misbehaviour (${reportsList.length})`, `தவறான நடத்தை (${reportsList.length})`)}
           </button>
@@ -8664,15 +8679,6 @@ function Alerts({
               type="button"
               className={`filter-chip ${reportFilter === "alerts" ? "active" : ""}`}
               onClick={() => setReportFilter("alerts")}
-              style={{
-                padding: "6px 14px",
-                borderRadius: "20px",
-                border: "1px solid var(--line)",
-                background: reportFilter === "alerts" ? "var(--blue)" : "#fff",
-                color: reportFilter === "alerts" ? "#fff" : "#475569",
-                fontSize: "12px",
-                fontWeight: "600",
-              }}
             >
               {tr(`Unauthorised (${alertRows.length})`, `அனுமதியற்றவை (${alertRows.length})`)}
             </button>
@@ -11216,7 +11222,7 @@ function CampusEntries({
   const isCsoScope = scope === "cso";
   const isManagerScope = scope === "institution";
   const [institution, setInstitution] = useState(isManagerScope ? "Institution B" : "All institutions");
-  const [block, setBlock] = useState("All blocks");
+  const [block, setBlock] = useState("All Locations");
   const [category, setCategory] = useState("All Categories");
   const [query, setQuery] = useState("");
   const [fromDate, setFromDate] = useState("2025-06-16T08:00");
@@ -11294,10 +11300,6 @@ function CampusEntries({
     "Institution D": ["South Gate", "Commerce Block", "Research Block", "Sports Block"],
   };
 
-  const availableBlocks = institution === "All institutions"
-    ? ["All blocks", "Main Gate", "Block A", "Block B", "Library Block", "Bharathi Hostel", "North Gate", "East Gate", "South Gate"]
-    : ["All blocks", ...(blocksByInst[institution] || ["Main Gate", "Block A", "Block B"])];
-
   const baseSourceLogs = dbLogs && dbLogs.length > 0 ? dbLogs : (logs ?? logRows);
   const currentSourceLogs = isManagerScope
     ? baseSourceLogs.filter(row => !isRowUnauthorized(row, reviewFor(reviews, row)) && row.accessCategory !== "Unauthorized")
@@ -11312,12 +11314,25 @@ function CampusEntries({
         ...sampleMockUnauthorizedRecords.filter(m => !baseSourceLogs.some(b => b.logId === m.logId)),
       ];
 
+  const staticBlocks = institution === "All institutions"
+    ? ["Main Gate", "Block A", "Block B", "Library Block", "Bharathi Hostel", "North Gate", "East Gate", "South Gate"]
+    : (blocksByInst[institution] || ["Main Gate", "Block A", "Block B"]);
+  const dynamicBlocks = currentSourceLogs
+    .filter(row =>
+      isManagerScope
+        ? row.institution === "Institution B" || row.institution.includes("TRICHY") || assignedGuardNumbers.has(row.guardNumber)
+        : institution === "All institutions" || row.institution === institution || (institution === "Institution B" && row.institution.includes("TRICHY"))
+    )
+    .map(row => (isRowUnauthorized(row, reviewFor(reviews, row)) ? getUnauthorizedLocation(row, reviews) : row.block))
+    .filter(loc => Boolean(loc && loc !== "Not available"));
+  const availableBlocks = ["All Locations", ...Array.from(new Set([...staticBlocks, ...dynamicBlocks])).sort()];
+
   const rows = currentSourceLogs.filter(row =>
     row.accessCategory !== "Visitors" &&
     (isManagerScope
       ? row.institution === "Institution B" || row.institution.includes("TRICHY") || assignedGuardNumbers.has(row.guardNumber)
       : (institution === "All institutions" || row.institution === institution || (institution === "Institution B" && row.institution.includes("TRICHY")))) &&
-    (block === "All blocks" || row.block === block) &&
+    (block === "All Locations" || row.block === block || (isRowUnauthorized(row, reviewFor(reviews, row)) && getUnauthorizedLocation(row, reviews) === block)) &&
     (category === "All Categories" || recordCategory(reviews, row) === category) &&
     row.dateTime >= fromDate && row.dateTime <= toDate &&
     (!query || `${row.name} ${row.id} ${row.institution} ${row.department} ${row.guard} ${row.address || ""} ${row.phoneNumber || ""}`.toLowerCase().includes(query.toLowerCase()))
@@ -11325,7 +11340,7 @@ function CampusEntries({
 
   const resetManagerFilters = () => {
     setQuery("");
-    setBlock("All blocks");
+    setBlock("All Locations");
     setCategory("All Categories");
     setFromDate("2025-06-16T08:00");
     setToDate(`${getLocalIsoDate()}T23:59`);
@@ -11377,9 +11392,9 @@ function CampusEntries({
                 <option>Institution B</option>
               </select>
             </Field>
-            <Field label="Block">
+            <Field label="Location">
               <select value={block} onChange={event => setBlock(event.target.value)}>
-                {availableBlocks.map(item => <option key={item}>{item}</option>)}
+                {availableBlocks.map(item => <option key={item} value={item}>{item}</option>)}
               </select>
             </Field>
             <Field label="Category">
@@ -11458,16 +11473,16 @@ function CampusEntries({
               value={institution}
               onChange={event => {
                 setInstitution(event.target.value);
-                setBlock("All blocks");
+                setBlock("All Locations");
               }}
             >
               <option>All institutions</option>
               {institutions.map(item => <option key={item}>{item}</option>)}
             </select>
           </Field>
-          <Field label="Block">
+          <Field label="Location">
             <select value={block} onChange={event => setBlock(event.target.value)}>
-              {availableBlocks.map(item => <option key={item}>{item}</option>)}
+              {availableBlocks.map(item => <option key={item} value={item}>{item}</option>)}
             </select>
           </Field>
           <Field label="Category">
@@ -11680,16 +11695,25 @@ const welfareRecords: LogRecord[] = welfareLogs.map((row, index) => {
 });
 
 function WelfareBlockLogs({ reviews }: { reviews: Record<string, ReviewRecord> }) {
-  const [block, setBlock] = useState("All blocks");
+  const [block, setBlock] = useState("All Locations");
   const [category, setCategory] = useState("All Categories");
   const [query, setQuery] = useState("");
   const [fromDate, setFromDate] = useState("2025-06-16T08:00");
   const [toDate, setToDate] = useState("2025-06-16T18:00");
-  const rows = welfareRecords.filter(row => (block === "All blocks" || row.block === block) && (category === "All Categories" || row.accessCategory === category) && row.dateTime >= fromDate && row.dateTime <= toDate && (!query || `${row.name} ${row.id} ${row.department}`.toLowerCase().includes(query.toLowerCase())));
+  const rows = welfareRecords.filter(row => {
+    const rowLoc = isRowUnauthorized(row, reviewFor(reviews, row)) ? getUnauthorizedLocation(row, reviews) : row.block;
+    return (
+      (block === "All Locations" || rowLoc === block) &&
+      (category === "All Categories" || row.accessCategory === category) &&
+      row.dateTime >= fromDate &&
+      row.dateTime <= toDate &&
+      (!query || `${row.name} ${row.id} ${row.department}`.toLowerCase().includes(query.toLowerCase()))
+    );
+  });
   return <>
     <TopBar title="Student logs" subtitle="Institution B · Students only" />
     <div className="page-content"><div className="search-input"><Search size={17} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search student, register no. or department" />{query && <button onClick={() => setQuery("")}>Clear</button>}</div>
-      <section className="filter-panel admin-filters"><div className="filter-fields"><Field label="Block"><select value={block} onChange={event => setBlock(event.target.value)}><option>All blocks</option>{welfareBlocks.map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Category"><select value={category} onChange={event => setCategory(event.target.value)}><option>All Categories</option><option>Authorized</option><option>Unauthorized</option></select></Field></div></section>
+      <section className="filter-panel admin-filters"><div className="filter-fields"><Field label="Location"><select value={block} onChange={event => setBlock(event.target.value)}><option value="All Locations">All Locations</option>{welfareBlocks.map(item => <option key={item} value={item}>{item}</option>)}</select></Field><Field label="Category"><select value={category} onChange={event => setCategory(event.target.value)}><option>All Categories</option><option>Authorized</option><option>Unauthorized</option></select></Field></div></section>
       <div className="date-filter admin-date"><label><CalendarDays size={15} /><span>From</span><input type="datetime-local" value={fromDate} onChange={event => setFromDate(event.target.value)} /></label><span>to</span><label><Clock3 size={15} /><span>To</span><input type="datetime-local" value={toDate} onChange={event => setToDate(event.target.value)} /></label></div>
       <div className="entry-overview two-column">
         <div

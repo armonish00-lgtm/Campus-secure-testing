@@ -5617,6 +5617,10 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   flex-shrink: 0;
 }
 
+.incident-legend-dot.authorised {
+  background: #16a34a;
+}
+
 .incident-legend-dot.misbehave {
   background: #dc2626;
 }
@@ -5626,17 +5630,26 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 }
 
 .incident-name-text,
-.audit-table td:nth-child(n) strong.incident-name-text {
+.audit-table td:nth-child(n) strong.incident-name-text,
+.unauthorized-table td:nth-child(n) strong.incident-name-text {
   font-weight: 700;
 }
 
+.incident-name-text.authorised,
+.audit-table td:nth-child(n) strong.incident-name-text.authorised,
+.unauthorized-table td:nth-child(n) strong.incident-name-text.authorised {
+  color: #15803d;
+}
+
 .incident-name-text.misbehave,
-.audit-table td:nth-child(n) strong.incident-name-text.misbehave {
+.audit-table td:nth-child(n) strong.incident-name-text.misbehave,
+.unauthorized-table td:nth-child(n) strong.incident-name-text.misbehave {
   color: #dc2626;
 }
 
 .incident-name-text.unauthorised,
-.audit-table td:nth-child(n) strong.incident-name-text.unauthorised {
+.audit-table td:nth-child(n) strong.incident-name-text.unauthorised,
+.unauthorized-table td:nth-child(n) strong.incident-name-text.unauthorised {
   color: #ca8a04;
 }
 
@@ -7056,4 +7069,293 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   flex: 1 1 0;
   width: 100%;
 }
+
+/* Bilingual & Tamil UI Polish Across Mobile/Portal Pages */
+.red-bg {
+  color: #dc2626 !important;
+  background: #ffe9eb !important;
+}
+
+.overline {
+  text-decoration: none !important;
+}
+
+.card-kicker {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+}
+
+.top-bar.college-brand-bar {
+  min-height: 76px;
+  padding: 10px 12px;
+  gap: 10px;
+}
+
+.top-bar.college-brand-bar .college-logo {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  position: relative;
+  z-index: 2;
+}
+
+.top-bar.college-brand-bar .college-logo img {
+  width: 36px;
+  height: 36px;
+}
+
+.top-bar.college-brand-bar .top-copy {
+  flex: 1 1 0%;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.top-bar.college-brand-bar .inst-lockup {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 2px;
+}
+
+.top-bar.college-brand-bar .inst-lockup .inst-title,
+.top-bar.college-brand-bar .inst-lockup .inst-sub,
+.top-bar.college-brand-bar .inst-lockup .inst-portal-tag {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
+}
+
+.dashboard-stats.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dashboard-stats > div {
+  justify-content: flex-start;
+  padding: 12px 10px;
+  min-height: 106px;
+}
+
+.dashboard-stats small {
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.alerts-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px 0;
+}
+
+.alerts-filter-pills .filter-chip {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.alerts-filter-pills .filter-chip.active {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #ffffff;
+}
+
+.report-alert-phone-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  line-height: 1.4;
+}
+
+.report-alert-phone-row svg,
+.alert-meta b svg,
+.notification-location svg,
+.scan-history-location svg {
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.report-alert-phone-row svg {
+  margin-top: 2px;
+}
+
+.alert-meta b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.alert-record-head h1 {
+  white-space: normal;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.scan-history-card-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.scan-history-location {
+  min-width: 0;
+}
+
+.scan-history-location span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-fields .field select {
+  height: 40px;
+  padding: 0 10px;
+  line-height: 40px;
+}
+
+.supervisor-audit-filters .filter-panel-head {
+  align-items: center;
+  gap: 8px;
+}
+
+.supervisor-audit-filters .audit-filter-row {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+}
+
+.supervisor-audit-filters button.audit-filter-btn {
+  min-height: 34px;
+  padding: 5px 10px;
+  white-space: normal;
+  line-height: 1.2;
+  text-align: center;
+}
+
+html[lang="ta"] .top-bar.college-brand-bar .inst-lockup .inst-title {
+  font-size: 9.5px;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+
+html[lang="ta"] .top-bar.college-brand-bar .inst-lockup .inst-sub {
+  font-size: 8.5px;
+  letter-spacing: 0.2px;
+}
+
+html[lang="ta"] .top-bar.college-brand-bar .inst-lockup .inst-portal-tag {
+  font-size: 8.5px;
+  line-height: 1.25;
+}
+
+html[lang="ta"] .top-bar:not(.college-brand-bar) {
+  padding: 10px 12px;
+  gap: 8px;
+}
+
+html[lang="ta"] .top-bar:not(.college-brand-bar) .top-copy strong,
+html[lang="ta"] .top-bar:not(.college-brand-bar) h1 {
+  font-size: 13.5px;
+  line-height: 1.25;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+html[lang="ta"] .top-bar:not(.college-brand-bar) .top-copy span,
+html[lang="ta"] .top-bar:not(.college-brand-bar) p {
+  font-size: 9.5px;
+  line-height: 1.25;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+html[lang="ta"] .top-bar-right {
+  gap: 5px;
+}
+
+html[lang="ta"] .top-bar-right .text-action {
+  max-width: 72px;
+  white-space: normal;
+  line-height: 1.15;
+  text-align: right;
+  font-size: 9.5px;
+}
+
+html[lang="ta"] .overline {
+  font-size: 9px;
+  letter-spacing: 0.3px;
+  line-height: 1.35;
+}
+
+html[lang="ta"] .dashboard-stats small {
+  font-size: 9px;
+  line-height: 1.3;
+}
+
+html[lang="ta"] .scan-message {
+  max-width: calc(100% - 24px);
+  padding: 6px 10px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+html[lang="ta"] .scan-message strong {
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+html[lang="ta"] .captured-photo span {
+  font-size: 7.5px;
+  line-height: 1.25;
+  padding: 4px 6px;
+}
+
+html[lang="ta"] .btn {
+  padding: 10px 14px;
+  line-height: 1.28;
+  white-space: normal;
+  text-align: center;
+}
+
+html[lang="ta"] .bottom-nav button {
+  font-size: 9px;
+  line-height: 1.2;
+}
+
+html[lang="ta"] .top-bar.college-brand-bar .inst-lockup {
+  gap: 4px;
+}
+
+.supervisor-audit-table-wrap .audit-table th:last-child,
+.supervisor-audit-table-wrap .audit-table td:last-child,
+.audit-table-wrap .audit-table th:last-child,
+.audit-table-wrap .audit-table td:last-child {
+  padding-right: 16px;
+}
+
 
