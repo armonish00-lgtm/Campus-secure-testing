@@ -195,9 +195,7 @@ export function VoiceCommentField({
   const { activeRole, isTamil, tr } = useLanguage();
   const voiceEnabled = activeRole === "security" || activeRole === "supervisor";
 
-  const [speechLocale, setSpeechLocale] = useState<SpeechLocale>(() =>
-    isTamil ? "ta-IN" : "en-IN"
-  );
+  const speechLocale: SpeechLocale = isTamil ? "ta-IN" : "en-IN";
   const [isListening, setIsListening] = useState(false);
   const [heardVoice, setHeardVoice] = useState(false);
   const [pendingUploads, setPendingUploads] = useState(0);
@@ -222,14 +220,6 @@ export function VoiceCommentField({
   latestValueRef.current = value;
   onChangeRef.current = onChangeValue;
   const isTranscribing = pendingUploads > 0;
-
-  // Synchronize default voice locale with the portal language switcher only when idle
-  // so language never switches arbitrarily mid-dictation.
-  useEffect(() => {
-    if (!isListening && pendingUploads === 0) {
-      setSpeechLocale(isTamil ? "ta-IN" : "en-IN");
-    }
-  }, [isTamil, isListening, pendingUploads]);
 
   const teardownWebSpeech = () => {
     const rec = recognitionRef.current;
@@ -680,21 +670,6 @@ export function VoiceCommentField({
     }
   };
 
-  const handleToggleLocale = (e: MouseEvent<HTMLButtonElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const nextLocale: SpeechLocale = speechLocale === "ta-IN" ? "en-IN" : "ta-IN";
-    const wasListening = isListening;
-    if (wasListening) {
-      stopSession();
-    }
-    setSpeechLocale(nextLocale);
-    setErrorCode(null);
-    if (wasListening) {
-      window.setTimeout(() => startSession(nextLocale), 140);
-    }
-  };
-
   const errorText = (() => {
     switch (errorCode) {
       case "permission-denied":
@@ -818,30 +793,15 @@ export function VoiceCommentField({
         <div className="voice-controls-inline">
           <button
             type="button"
-            className="voice-locale-btn"
-            disabled={disabled}
-            onClick={handleToggleLocale}
-            title={tr(
-              "Switch voice recognition language (Tamil / English)",
-              "குரல் அறிதல் மொழியை மாற்றவும் (தமிழ் / ஆங்கிலம்)"
-            )}
-            aria-label={tr(
-              "Switch voice recognition language",
-              "குரல் அறிதல் மொழியை மாற்றவும்"
-            )}
-          >
-            {speechLocale === "ta-IN" ? "தமிழ்" : "EN"}
-          </button>
-
-          <button
-            type="button"
             className={`voice-mic-btn ${isListening ? "recording" : ""}`}
             disabled={disabled}
             onClick={handleToggleMic}
             title={
               isListening
                 ? tr("Stop voice recording", "குரல் பதிவை நிறுத்து")
-                : tr("Speak in Tamil or English", "தமிழ் அல்லது ஆங்கிலத்தில் பேசவும்")
+                : isTamil
+                ? tr("Speak in Tamil", "தமிழில் பேசவும்")
+                : tr("Speak in English", "ஆங்கிலத்தில் பேசவும்")
             }
             aria-label={
               isListening

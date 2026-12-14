@@ -2619,7 +2619,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .voice-input-container .voice-has-controls,
 .field .voice-input-container .voice-has-controls,
 .unauth-form-fields .voice-input-container .voice-has-controls {
-  padding-right: 88px;
+  padding-right: 44px;
 }
 
 .voice-input-container input.voice-has-controls {
