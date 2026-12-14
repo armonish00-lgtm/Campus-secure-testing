@@ -901,12 +901,16 @@ function Page({
   return <main className={`phone-page ${nav ? "with-nav" : ""}`}>{children}{nav && <BottomNav role={role} active={active} go={go} />}</main>;
 }
 
-function Login({ enter, go }: { enter: (role: Role, session?: StoredSession) => void; go: (screen: Screen) => void }) {
+function Login({ enter, go, notice }: { enter: (role: Role, session?: StoredSession) => void; go: (screen: Screen) => void; notice?: string }) {
   const [mobileNumber, setMobileNumber] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(notice || "");
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (notice) setError(notice);
+  }, [notice]);
 
   const validRoles = new Set<Role>([
     "security", "warden", "staff", "supervisor", "access-supervisor",
@@ -1931,6 +1935,8 @@ function SecurityActionConfirmDialog({
   summaryDetail,
   confirmLabel,
   busy = false,
+  errorText = "",
+  onReauthenticate,
   showVoiceComment = false,
   commentValue = "",
   onChangeComment,
@@ -1951,6 +1957,8 @@ function SecurityActionConfirmDialog({
   summaryDetail?: string;
   confirmLabel: string;
   busy?: boolean;
+  errorText?: string;
+  onReauthenticate?: () => void;
   showVoiceComment?: boolean;
   commentValue?: string;
   onChangeComment?: (next: string) => void;
@@ -2005,6 +2013,25 @@ function SecurityActionConfirmDialog({
         {showProofPhoto && onChangeProofPhoto && (
           <ProofPhotoPicker photo={proofPhoto} onChangePhoto={onChangeProofPhoto} />
         )}
+        {errorText && (
+          <div className="report-error-banner" role="alert" style={{ marginTop: 12, textAlign: "left" }}>
+            <AlertTriangle size={15} />
+            <div style={{ flex: 1 }}>
+              <span>{errorText}</span>
+              {onReauthenticate && (
+                <div style={{ marginTop: 6 }}>
+                  <button
+                    type="button"
+                    className="voice-note-mini-btn danger"
+                    onClick={onReauthenticate}
+                  >
+                    {tr("Sign in again", "மீண்டும் உள்நுழையவும்")}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
         <div className="dialog-actions">
           <Button variant="secondary" onClick={onCancel} disabled={busy}>
             {tr("Cancel", "ரத்து செய்")}
@@ -2056,7 +2083,7 @@ function MisbehaveForwardedView({
   );
 }
 
-function IdentityResult({ go, identityCase, verificationMethod, student, role, capturedPhoto, fieldVisibility = DEFAULT_LOG_FIELD_VISIBILITY, onAddAuditLog }: { go: (screen: Screen) => void; identityCase: IdentityCase; verificationMethod: VerificationMethod; student: StudentMatch; role: "security" | "warden" | "staff" | "supervisor" | "cso"; capturedPhoto?: string | null; fieldVisibility?: LogFieldVisibility; onAddAuditLog?: (log: AuditLogItem) => void }) {
+function IdentityResult({ go, identityCase, verificationMethod, student, role, capturedPhoto, fieldVisibility = DEFAULT_LOG_FIELD_VISIBILITY, onAddAuditLog, onSessionExpired }: { go: (screen: Screen) => void; identityCase: IdentityCase; verificationMethod: VerificationMethod; student: StudentMatch; role: "security" | "warden" | "staff" | "supervisor" | "cso"; capturedPhoto?: string | null; fieldVisibility?: LogFieldVisibility; onAddAuditLog?: (log: AuditLogItem) => void; onSessionExpired?: () => void }) {
   const { tr } = useLanguage();
   const staff = identityCase === "staff";
   const registerVerified = verificationMethod === "register";
@@ -2065,6 +2092,7 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
   const [isRestricting, setIsRestricting] = useState(false);
   const [restrictResult, setRestrictResult] = useState<SecurityReport | null>(null);
   const [restrictError, setRestrictError] = useState("");
+  const [restrictAuthExpired, setRestrictAuthExpired] = useState(false);
   const [restrictSubmissionId] = useState(generateClientSubmissionId);
   const [confirmMisbehaveOpen, setConfirmMisbehaveOpen] = useState(false);
   const [misbehaveComment, setMisbehaveComment] = useState("");
@@ -2270,6 +2298,8 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
               disabled={isRestricting || Boolean(restrictResult)}
               onClick={() => {
                 if (isRestricting || restrictResult) return;
+                setRestrictError("");
+                setRestrictAuthExpired(false);
                 setConfirmMisbehaveOpen(true);
               }}
             >
@@ -2297,8 +2327,10 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
             )}
             summaryTitle={personName}
             summaryDetail={`${staff ? staffMember.employeeId : activeStudent.registerNumber} · ${location}`}
-            confirmLabel={tr("Confirm Misbehave", "தவறான நடத்தையை உறுதி செய்")}
+            confirmLabel={tr("Confirm", "உறுதி செய்")}
             busy={isRestricting}
+            errorText={restrictError}
+            onReauthenticate={restrictAuthExpired ? onSessionExpired : undefined}
             showVoiceComment
             commentValue={misbehaveComment}
             onChangeComment={setMisbehaveComment}
@@ -2309,12 +2341,15 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
             proofPhoto={misbehaveProofPhoto}
             onChangeProofPhoto={setMisbehaveProofPhoto}
             onCancel={() => {
+              setRestrictError("");
+              setRestrictAuthExpired(false);
               setConfirmMisbehaveOpen(false);
             }}
             onConfirm={async () => {
               if (isRestricting || restrictResult) return;
               setIsRestricting(true);
               setRestrictError("");
+              setRestrictAuthExpired(false);
               try {
                 const created = await submitSecurityReport({
                   classification: "AUTHORISED",
@@ -2329,8 +2364,16 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
                 setConfirmMisbehaveOpen(false);
                 setRestrictResult(created);
               } catch (err: any) {
-                setRestrictError(err?.message || tr("Failed to submit misbehave report.", "தவறான நடத்தை பதிவு தோல்வியடைந்தது."));
-                setConfirmMisbehaveOpen(false);
+                const isAuthErr = err?.status === 401;
+                setRestrictAuthExpired(isAuthErr);
+                setRestrictError(
+                  isAuthErr
+                    ? tr(
+                        "Your session expired or was signed out on this device. Please sign in again to submit this report.",
+                        "உங்கள் அமர்வு காலாவதியானது அல்லது வெளியேற்றப்பட்டது. புகாரைச் சமர்ப்பிக்க மீண்டும் உள்நுழையவும்.",
+                      )
+                    : err?.message || tr("Failed to submit misbehave report.", "தவறான நடத்தை பதிவு தோல்வியடைந்தது."),
+                );
               } finally {
                 setIsRestricting(false);
               }
@@ -12226,15 +12269,41 @@ export default function App() {
   const [session, setSession] = useState<StoredSession | null>(() => getInitialLocalSession());
   const [role, setRole] = useState<Role>(() => getInitialLocalSession()?.role || "security");
   const [screen, setScreen] = useState<Screen>(() => (getInitialLocalSession() ? "home" : "login"));
+  const [loginNotice, setLoginNotice] = useState("");
 
   useEffect(() => {
     let active = true;
-    getStoredSession().then(saved => {
-      if (active && saved && saved.role) {
-        setSession(prev => prev || saved);
-        setRole(saved.role);
-        setScreen(prev => (prev === "login" ? "home" : prev));
+    getStoredSession().then(async saved => {
+      if (!active || !saved || !saved.role) return;
+      if (!saved.token) {
+        await clearSession();
+        if (!active) return;
+        setSession(null);
+        setStack([]);
+        setLoginNotice("Your session expired. Please sign in again.");
+        setScreen("login");
+        return;
       }
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
+          headers: { Authorization: `Bearer ${saved.token}` },
+        });
+        if (!active) return;
+        if (res.status === 401) {
+          await clearSession();
+          if (!active) return;
+          setSession(null);
+          setStack([]);
+          setLoginNotice("Your session expired or was signed out. Please sign in again.");
+          setScreen("login");
+          return;
+        }
+      } catch {
+        // Keep session if backend is temporarily unreachable
+      }
+      setSession(prev => prev || saved);
+      setRole(saved.role);
+      setScreen(prev => (prev === "login" ? "home" : prev));
     });
     return () => { active = false; };
   }, []);
@@ -12809,9 +12878,17 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const enter = (nextRole: Role, nextSession?: StoredSession) => {
+    setLoginNotice("");
     if (nextSession) setSession(nextSession);
     setRole(nextRole);
     go("home");
+  };
+  const forceReauthenticate = async (noticeMsg = "Your session expired or was signed out. Please sign in again.") => {
+    await clearSession();
+    setSession(null);
+    setStack([]);
+    setLoginNotice(noticeMsg);
+    go("login");
   };
   const handleLogout = async () => {
     const activeToken = session?.token;
@@ -13114,7 +13191,7 @@ export default function App() {
   const todayPassCount = visitorPasses.filter(pass => pass.createdAt.slice(0, 10) === new Date().toISOString().slice(0, 10) && pass.supervisor === roleMeta["access-supervisor"].name).length;
 
   let content: ReactNode;
-  if (screen === "login") content = <Login enter={enter} go={go} />;
+  if (screen === "login") content = <Login enter={enter} go={go} notice={loginNotice} />;
   else if (screen === "forgot") content = <ForgotPassword go={go} />;
   else if (screen === "users" && role !== "admin") content = <AccessDenied role={role} go={go} />;
   else if (["assign-supervisor", "admin-securities"].includes(screen)) content = <AccessDenied role={role} go={go} />;
@@ -13128,7 +13205,7 @@ export default function App() {
     else if (screen === "scan") content = <LevelOneScan role={role} go={go} completeScan={completeScan} logs={logs} />;
     else if (screen === "logs") content = <Logs role={role} reviews={reviews} logs={logs} />;
     else if (screen === "unrecognized") content = <UnrecognizedResult role={role} go={go} verifyRegister={verifyRegister} capturedPhoto={capturedPhoto} biometricScores={biometricScores} onRecordEvent={recordUnauthorizedEvent} />;
-    else if (screen === "identity") content = <IdentityResult role={role} go={go} identityCase={identityCase} verificationMethod={verificationMethod} student={matchedStudent} capturedPhoto={capturedPhoto} fieldVisibility={adminLogFieldVisibility} />;
+    else if (screen === "identity") content = <IdentityResult role={role} go={go} identityCase={identityCase} verificationMethod={verificationMethod} student={matchedStudent} capturedPhoto={capturedPhoto} fieldVisibility={adminLogFieldVisibility} onSessionExpired={() => { void forceReauthenticate(); }} />;
     else if (screen === "unauthorised") {
       if (role === "security" || role === "warden") {
         content = <UnauthorizedNotifiedScreen go={go} />;

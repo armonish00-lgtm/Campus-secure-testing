@@ -128,7 +128,9 @@ async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T
     } catch {
       // keep default status message
     }
-    throw new Error(detail);
+    const err = new Error(detail) as Error & { status?: number };
+    err.status = res.status;
+    throw err;
   }
 
   return res.json() as Promise<T>;
