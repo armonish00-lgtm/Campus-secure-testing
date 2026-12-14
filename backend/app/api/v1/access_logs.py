@@ -173,9 +173,9 @@ def get_campus_locations(db: Session = Depends(get_db)):
 @router.get("/alerts", response_model=List[AccessLogOut])
 def get_pending_alerts(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["cso", "admin"])),
+    current_user: User = Depends(require_roles(["supervisor", "cso", "admin"])),
 ):
-    # Retrieve flagged or pending verification logs (Unauthorised alerts are CSO-only)
+    # Retrieve flagged or pending verification logs for Supervisor, CSO, and Admin
     return list_access_logs(
         db,
         role=current_user.role if current_user else "admin",
@@ -241,10 +241,20 @@ def get_supervisor_unauthorized_records(
         if current_user.role in ("admin", "cso"):
             if supervisor_id:
                 effective_sup_id = supervisor_id
+        elif current_user.role == "supervisor":
+            sup = db.query(Supervisor).filter(
+                (Supervisor.user_id == current_user.id) | (Supervisor.name == current_user.full_name)
+            ).first()
+            effective_sup_id = sup.id if sup else 1
+            if supervisor_id and supervisor_id != effective_sup_id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Access denied: Selected supervisor is outside your permitted institutional scope.",
+                )
         else:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Forbidden: Unauthorized records are visible to CSO only.",
+                detail="Forbidden: Unauthorized records are visible to Supervisor and CSO only.",
             )
     elif supervisor_id:
         effective_sup_id = supervisor_id
@@ -403,13 +413,14 @@ def record_unauthorized_report(
             snapshot_url=snapshot_url,
         ),
     )
-    create_notification(
-        db,
-        title="Unauthorised Entry Alert",
-        message=f"{created_log.name} detected at {created_log.location_block}",
-        recipient_role="cso",
-        notification_type="UNAUTHORISED",
-        reference_id=created_log.record_identifier,
-        metadata_json={"record_identifier": created_log.record_identifier, "location": created_log.location_block},
-    )
+    for target_role in ("cso", "supervisor"):
+        create_notification(
+            db,
+            title="Unauthorised Entry Alert",
+            message=f"{created_log.name} detected at {created_log.location_block}",
+            recipient_role=target_role,
+            notification_type="UNAUTHORISED",
+            reference_id=created_log.record_identifier,
+            metadata_json={"record_identifier": created_log.record_identifier, "location": created_log.location_block},
+        )
     return created_log

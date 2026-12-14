@@ -163,3 +163,30 @@ def test_single_device_login_enforcement_and_logout_handoff():
         headers={"Authorization": f"Bearer {token2}"},
     )
     assert out2.status_code == 200
+
+
+def test_localhost_allows_multiple_devices_while_hosted_enforces():
+    # Device 1 logs in
+    res1 = client.post(
+        "/api/v1/auth/login",
+        json={"username": "1234567891", "password": "12345", "device_id": "local-dev-1"},
+        headers={"Host": "127.0.0.1:8000"},
+    )
+    assert res1.status_code == 200
+
+    # Device 2 on localhost is allowed without 403
+    res2 = client.post(
+        "/api/v1/auth/login",
+        json={"username": "1234567891", "password": "12345", "device_id": "local-dev-2"},
+        headers={"Host": "localhost:8000"},
+    )
+    assert res2.status_code == 200
+
+    # Device 3 targeting production/hosted host while sessions are active is blocked (403)
+    res3_prod = client.post(
+        "/api/v1/auth/login",
+        json={"username": "1234567891", "password": "12345", "device_id": "prod-dev-3"},
+        headers={"Host": "backend-production-19f741ab.up.railway.app"},
+    )
+    assert res3_prod.status_code == 403
+    assert "another device" in res3_prod.json()["detail"].lower()

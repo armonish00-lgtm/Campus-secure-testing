@@ -29,23 +29,25 @@ def record_device_login(
     user: User,
     device_id: str,
     user_agent: Optional[str] = None,
+    enforce_single_device: bool = True,
 ) -> UserDeviceSession:
     now = datetime.now(timezone.utc)
-    # Single-device login enforcement: one mobile number / account can only be active on one device at a time.
-    other_active = (
-        db.query(UserDeviceSession)
-        .filter(
-            UserDeviceSession.user_id == user.id,
-            UserDeviceSession.is_active.is_(True),
-            UserDeviceSession.device_id != device_id,
+    if enforce_single_device:
+        # Single-device login enforcement: one mobile number / account can only be active on one device at a time.
+        other_active = (
+            db.query(UserDeviceSession)
+            .filter(
+                UserDeviceSession.user_id == user.id,
+                UserDeviceSession.is_active.is_(True),
+                UserDeviceSession.device_id != device_id,
+            )
+            .first()
         )
-        .first()
-    )
-    if other_active:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="This mobile number is already logged in on another device. Please log out from the other device first.",
-        )
+        if other_active:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This mobile number is already logged in on another device. Please log out from the other device first.",
+            )
 
     session = (
         db.query(UserDeviceSession)

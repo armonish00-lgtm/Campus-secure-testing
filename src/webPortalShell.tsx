@@ -1,24 +1,38 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BarChart3,
   Bell,
   Building2,
+  Camera,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
   DoorOpen,
   FileClock,
   History,
+  MapPin,
   Menu,
-  PanelLeftClose,
-  ScanFace,
   Shield,
+  ShieldAlert,
   SlidersHorizontal,
   UploadCloud,
   UserCog,
-  UserPlus,
   Users,
-  X,
 } from "lucide-react";
 import type { StoredSession } from "./authSession";
 import type { Role, Screen } from "./App";
+
+export type WebAlertNotification = {
+  id: string;
+  kind: "unauthorised" | "misbehave";
+  title: string;
+  subtitle: string;
+  location: string;
+  time: string;
+  status: string;
+  tone: "red" | "amber" | "blue" | "green";
+};
 
 export type WebPortalRole = "cso" | "manager" | "admin";
 
@@ -59,12 +73,13 @@ const WEB_ROLE_META: Record<WebPortalRole, { label: string; name: string; initia
 function getWebNavItems(role: WebPortalRole, alertCount: number): WebNavItem[] {
   if (role === "cso") {
     return [
-      { screen: "home", label: "Overview", icon: <Shield size={18} /> },
-      { screen: "scan", label: "Scan & Verify", icon: <ScanFace size={18} /> },
+      { screen: "home", label: "Dashboard", icon: <BarChart3 size={18} /> },
+      { screen: "scan", label: "Scan", icon: <Camera size={18} /> },
+      { screen: "login-logs", label: "Worklog", icon: <FileClock size={18} /> },
+      { screen: "create-guard", label: "Securities & Supervisors", icon: <Users size={18} /> },
+      { screen: "assignments", label: "Assignments", icon: <UserCog size={18} /> },
+      { screen: "campus-entries", label: "Entries", icon: <DoorOpen size={18} /> },
       { screen: "alerts", label: "Alerts", icon: <Bell size={18} />, badge: alertCount > 0 ? alertCount : undefined },
-      { screen: "login-logs", label: "Worklog", icon: <History size={18} /> },
-      { screen: "create-guard", label: "Securities & Supervisors", icon: <UserPlus size={18} /> },
-      { screen: "assignments", label: "Block Assignments", icon: <UserCog size={18} /> },
     ];
   }
   if (role === "manager") {
@@ -98,12 +113,12 @@ function getWebScreenHeading(role: WebPortalRole, active: Screen): { title: stri
     unrecognized: "Unrecognized Face",
     unauthorised: "Unauthorized Event",
     success: "Entry Confirmed",
-    alerts: role === "admin" ? "Admin Notifications" : role === "manager" ? "Manager Notifications & Misbehaviour" : "Security Alerts & Reports",
-    "campus-entries": role === "manager" ? "Institution Entry Logs" : "All Campus Entries",
-    "login-logs": role === "cso" ? "Security & Supervisor Worklog" : "User Worklog",
+    alerts: role === "admin" ? "Admin Notifications" : role === "manager" ? "Manager Notifications & Misbehaviour" : "Security Alerts",
+    "campus-entries": role === "manager" ? "Institution Entry Logs" : role === "cso" ? "Entries & Incident Records" : "All Campus Entries",
+    "login-logs": role === "cso" ? "Worklog" : "User Worklog",
     "create-guard": "Securities & Supervisors",
     "create-supervisor": "Create Supervisor",
-    assignments: "Block Security Assignments",
+    assignments: "Assignments",
     "manager-students": "Manage Institution Students",
     "add-student": "Add Student",
     "institution-users": "Institution Users",
@@ -123,6 +138,7 @@ export default function WebPortalLayout({
   go,
   session,
   alertCount = 0,
+  notifications = [],
 }: {
   children: ReactNode;
   role: WebPortalRole;
@@ -131,9 +147,12 @@ export default function WebPortalLayout({
   session?: StoredSession | null;
   onLogout?: () => void;
   alertCount?: number;
+  notifications?: WebAlertNotification[];
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement | null>(null);
   const meta = WEB_ROLE_META[role];
   const displayName = session?.fullName || meta.name;
   const initials =
@@ -147,6 +166,24 @@ export default function WebPortalLayout({
   const navItems = getWebNavItems(role, alertCount);
   const heading = getWebScreenHeading(role, active);
 
+  useEffect(() => {
+    if (!notifOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setNotifOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [notifOpen]);
+
   const isNavItemActive = (itemScreen: Screen) => {
     if (active === itemScreen) return true;
     if (itemScreen === "scan" && ["identity", "unrecognized", "unauthorised", "success"].includes(active)) return true;
@@ -156,6 +193,7 @@ export default function WebPortalLayout({
 
   const navigateFromSidebar = (nextScreen: Screen) => {
     setDrawerOpen(false);
+    setNotifOpen(false);
     go(nextScreen);
   };
 
@@ -175,16 +213,22 @@ export default function WebPortalLayout({
           </div>
           <div className="web-brand-copy">
             <strong>SRM INSTITUTIONS</strong>
-            <span>TRICHY · CAMPUS SECURE</span>
-            <span className="web-role-pill">{meta.label}</span>
+            <span>{role === "cso" ? "CSO PORTAL" : `${meta.label.toUpperCase()} PORTAL`}</span>
           </div>
           <button
             type="button"
-            className="web-sidebar-close"
-            onClick={() => setDrawerOpen(false)}
-            aria-label="Close navigation menu"
+            className="web-sidebar-collapse-btn"
+            onClick={() => {
+              if (window.innerWidth >= 1024) {
+                setSidebarCollapsed(true);
+              } else {
+                setDrawerOpen(false);
+              }
+            }}
+            aria-label="Close sidebar"
+            title="Close sidebar"
           >
-            <X size={18} />
+            <ChevronLeft size={15} />
           </button>
         </div>
 
@@ -204,24 +248,6 @@ export default function WebPortalLayout({
             </button>
           ))}
         </nav>
-
-        <div className="web-sidebar-footer">
-          <button
-            type="button"
-            className="web-close-sidebar-btn"
-            onClick={() => {
-              if (window.innerWidth >= 1024) {
-                setSidebarCollapsed(true);
-              } else {
-                setDrawerOpen(false);
-              }
-            }}
-            aria-label="Close sidebar"
-          >
-            <PanelLeftClose size={16} />
-            <span>Close sidebar</span>
-          </button>
-        </div>
       </aside>
 
       <div className="web-main">
@@ -247,24 +273,96 @@ export default function WebPortalLayout({
             </div>
           </div>
           <div className="web-topbar-actions">
-            <span className="web-scope-chip">
-              <Building2 size={14} />
-              {role === "manager" ? "Institution B" : "All Institutions"}
-            </span>
-            <button
-              type="button"
-              className={`web-icon-action ${active === "alerts" ? "active" : ""}`}
-              onClick={() => go("alerts")}
-              aria-label="Alerts and Notifications"
-              title="Alerts and Notifications"
-            >
-              <Bell size={18} />
-              {alertCount > 0 && <b>{alertCount > 99 ? "99+" : alertCount}</b>}
-            </button>
+            {role === "manager" && (
+              <span className="web-scope-chip">
+                <Building2 size={14} />
+                Institution B
+              </span>
+            )}
+            <div className="web-notif-wrap" ref={notifRef}>
+              <button
+                type="button"
+                className={`web-icon-action ${notifOpen || active === "alerts" ? "active" : ""}`}
+                onClick={() => setNotifOpen(prev => !prev)}
+                aria-label="Alerts and Notifications"
+                aria-expanded={notifOpen}
+                title="Alerts and Notifications"
+              >
+                <Bell size={18} />
+                {alertCount > 0 && <b>{alertCount > 99 ? "99+" : alertCount}</b>}
+              </button>
+              {notifOpen && (
+                <section className="web-notif-popover" role="dialog" aria-label="Security Alerts Notifications">
+                  <div className="web-notif-head">
+                    <div>
+                      <strong>Security Alerts</strong>
+                      <span>{alertCount} pending review</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="web-notif-all-btn"
+                      onClick={() => {
+                        setNotifOpen(false);
+                        go("alerts");
+                      }}
+                    >
+                      Open Alerts
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                  <div className="web-notif-list">
+                    {notifications.length === 0 ? (
+                      <div className="web-notif-empty">
+                        <CheckCircle2 size={22} />
+                        <strong>All caught up</strong>
+                        <span>No active alerts at this moment.</span>
+                      </div>
+                    ) : (
+                      notifications.slice(0, 8).map(item => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className="web-notif-item"
+                          onClick={() => {
+                            setNotifOpen(false);
+                            go("alerts");
+                          }}
+                        >
+                          <span className={`web-notif-icon ${item.kind}`}>
+                            {item.kind === "unauthorised" ? <ShieldAlert size={15} /> : <Shield size={15} />}
+                          </span>
+                          <div className="web-notif-body">
+                            <div className="web-notif-row-top">
+                              <strong>{item.title}</strong>
+                              <span className={`web-notif-pill ${item.tone}`}>{item.status}</span>
+                            </div>
+                            <p>{item.subtitle}</p>
+                            <small>
+                              <span className="web-notif-meta-item">
+                                <MapPin size={11} />
+                                {item.location}
+                              </span>
+                              <span>·</span>
+                              <span className="web-notif-meta-item">
+                                <Clock3 size={11} />
+                                {item.time}
+                              </span>
+                            </small>
+                          </div>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </section>
+              )}
+            </div>
             <button
               type="button"
               className={`web-profile-chip ${active === "profile" ? "active" : ""}`}
-              onClick={() => go("profile")}
+              onClick={() => {
+                setNotifOpen(false);
+                go("profile");
+              }}
             >
               <span className="web-chip-avatar">{initials}</span>
               <span className="web-chip-meta">

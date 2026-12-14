@@ -1,24 +1,52 @@
 import sys
 import os
+import shutil
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../backend")))
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
+from app.core.database import Base, get_db
 from app.main import app
+from app.models.user_device import UserDeviceSession
 
 client = TestClient(app)
 
 
 @pytest.fixture(autouse=True, scope="module")
-def _cleanup_access_log_sessions():
-    yield
-    from app.core.database import SessionLocal
-    from app.models.user_device import UserDeviceSession
-    with SessionLocal() as db:
+def _isolated_access_logs_db(tmp_path_factory):
+    root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
+    src_db = os.path.join(root_dir, "campus_secure_dev.db")
+    tmp_dir = tmp_path_factory.mktemp("access_logs_db")
+    test_db = os.path.join(str(tmp_dir), "test_access_logs.db")
+    if os.path.exists(src_db):
+        shutil.copy2(src_db, test_db)
+
+    engine = create_engine(
+        f"sqlite:///{test_db}",
+        connect_args={"check_same_thread": False},
+    )
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    Base.metadata.create_all(bind=engine)
+
+    with TestingSessionLocal() as db:
         db.query(UserDeviceSession).delete()
         db.commit()
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    yield
+    app.dependency_overrides.clear()
+    engine.dispose()
 
 
 @pytest.fixture
@@ -65,11 +93,13 @@ def test_log_access_and_cso_only_unauthorized_alerts_and_revoke(security_token, 
     log_id = log_entry["id"]
     assert log_entry["review_status"] == "Pending Verification"
 
-    # 2. Supervisor & Manager CANNOT view unauthorized alerts; CSO CAN
+    # 2. Supervisor & CSO CAN view unauthorized alerts; Manager CANNOT
     sup_headers = {"Authorization": f"Bearer {supervisor_token}"}
     cso_headers = {"Authorization": f"Bearer {cso_token}"}
     mgr_headers = {"Authorization": f"Bearer {manager_token}"}
-    assert client.get("/api/v1/access-logs/alerts", headers=sup_headers).status_code == 403
+    sup_alerts_res = client.get("/api/v1/access-logs/alerts", headers=sup_headers)
+    assert sup_alerts_res.status_code == 200
+    assert any(a["id"] == log_id for a in sup_alerts_res.json())
     assert client.get("/api/v1/access-logs/alerts", headers=mgr_headers).status_code == 403
     alerts_res = client.get("/api/v1/access-logs/alerts", headers=cso_headers)
     assert alerts_res.status_code == 200
@@ -119,8 +149,13 @@ def test_supervisor_assigned_guards():
 
 
 def test_cso_unauthorized_records_filtering_and_supervisor_blocked(cso_token, supervisor_token, manager_token):
-    # Supervisor and Manager are blocked from unauthorized records
-    assert client.get("/api/v1/access-logs/supervisor-unauthorized", headers={"Authorization": f"Bearer {supervisor_token}"}).status_code == 403
+    # Supervisor CAN see unauthorized records; Manager is blocked from unauthorized records
+    sup_unauth_res = client.get("/api/v1/access-logs/supervisor-unauthorized", headers={"Authorization": f"Bearer {supervisor_token}"})
+    assert sup_unauth_res.status_code == 200
+    assert any(
+        r["verification_status"] == "Unauthorized"
+        for r in client.get("/api/v1/access-logs/", headers={"Authorization": f"Bearer {supervisor_token}"}).json()
+    )
     assert client.get("/api/v1/access-logs/supervisor-unauthorized", headers={"Authorization": f"Bearer {manager_token}"}).status_code == 403
     assert all(
         r["verification_status"] != "Unauthorized"

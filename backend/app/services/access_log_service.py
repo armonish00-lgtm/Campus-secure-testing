@@ -86,8 +86,8 @@ def list_access_logs(
     elif role == "students":
         # Student Affairs
         q = q.filter(AccessLog.person_type == "Student")
-    elif role in ("manager", "supervisor"):
-        # Unauthorised records are visible to CSO only
+    elif role == "manager":
+        # Unauthorised records are excluded from the Manager portal
         q = q.filter(AccessLog.verification_status != "Unauthorized")
 
     if person_type and person_type != "All":

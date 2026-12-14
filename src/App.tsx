@@ -62,6 +62,7 @@ import {
   Mail,
   MoreVertical,
   Pencil,
+  PieChart,
   Plus,
   RefreshCw,
   QrCode,
@@ -74,6 +75,7 @@ import {
   CheckCircle2,
   TicketCheck,
   Trash2,
+  TrendingUp,
   Upload,
   UserCheck,
   UserCog,
@@ -85,7 +87,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { evaluateBiometrics } from "./biometrics";
-import WebPortalLayout, { isWebPortalRole } from "./webPortalShell";
+import WebPortalLayout, { isWebPortalRole, type WebAlertNotification } from "./webPortalShell";
 import {
   AuditLogItem,
   LogFieldVisibility,
@@ -831,6 +833,7 @@ function Page({
   session,
   onLogout,
   alertCount = 0,
+  notifications = [],
 }: {
   children: ReactNode;
   nav?: boolean;
@@ -841,6 +844,7 @@ function Page({
   session?: StoredSession | null;
   onLogout?: () => void;
   alertCount?: number;
+  notifications?: WebAlertNotification[];
 }) {
   if (webLayout && isWebPortalRole(role)) {
     return (
@@ -851,6 +855,7 @@ function Page({
         session={session}
         onLogout={onLogout}
         alertCount={alertCount}
+        notifications={notifications}
       >
         {children}
       </WebPortalLayout>
@@ -3660,6 +3665,47 @@ const recordCategory = (reviews: Record<string, ReviewRecord>, row: LogRecord) =
 const latestRevocation = (reviews: Record<string, ReviewRecord>, row: LogRecord) =>
   [...reviewFor(reviews, row).actions].reverse().find(action => action.type === "Revoked");
 
+function mapBackendAccessLogToRecord(item: any): LogRecord {
+  const { dateTime: dt, time: timePart } = backendTimestampToLocal(item.timestamp);
+  const isDenied = item.verification_status === "Unauthorized" || item.review_status === "Unauthorised";
+  const lastAction =
+    Array.isArray(item.review_actions) && item.review_actions.length > 0
+      ? item.review_actions[item.review_actions.length - 1]
+      : undefined;
+  const actionTaken = lastAction?.action_taken;
+  const address = lastAction?.address;
+  const contactNumber = lastAction?.contact_number || item.phone_number;
+  const loc = lastAction?.location || item.location_block;
+  return {
+    initials: item.name ? item.name.split(" ").map((w: string) => w[0]).join("").slice(0, 2).toUpperCase() || "UP" : "UP",
+    name: item.name || "Unrecognized person",
+    id: item.identifier_value || "Not available",
+    institution: "SRM GROUP OF INSTITUTIONS TRICHY",
+    department: item.department || "Not available",
+    block: loc || "Main Gate",
+    time: timePart,
+    dateTime: dt,
+    event: isDenied ? "Denied" : "Entry",
+    tone: isDenied ? "red" : "green",
+    personType: item.person_type === "Unauthorized" ? "Unauthorised" : (item.person_type as any) || "Student",
+    category: isDenied ? "Unauthorised visitor" : "Internal · Institution B",
+    accessCategory: isDenied ? "Unauthorized" : "Authorized",
+    logId: item.record_identifier || (item.id ? `LOG-${item.id}` : undefined),
+    phoneNumber: contactNumber,
+    guard: item.guard_name || "G. Selvam",
+    guardNumber: item.guard_code || "SG-101",
+    guardNotes: item.flag_reason || (isDenied ? "Identity could not be verified at the gate." : undefined),
+    entries: 1,
+    decision: item.review_status === "Authorised" || item.verification_status === "Authorized" ? "Authorised" : "Denied",
+    photo: item.snapshot_url || undefined,
+    reviewActions: item.review_actions,
+    reviewStatus: item.review_status,
+    actionTaken,
+    address,
+    location: loc,
+  };
+}
+
 export function getActionTaken(reviews: Record<string, ReviewRecord>, row: LogRecord): string {
   const rev = reviewFor(reviews, row);
   const actions = rev.actions || [];
@@ -4817,6 +4863,8 @@ function UnauthorisedEntriesTable({
 
 function SupervisorHome({
   go,
+  reviews = {},
+  logs,
 }: {
   go: (screen: Screen) => void;
   reviews?: Record<string, ReviewRecord>;
@@ -4824,29 +4872,36 @@ function SupervisorHome({
 }) {
   const { tr } = useLanguage();
   const [misbehaviourCount, setMisbehaviourCount] = useState<number>(0);
+  const [unauthorisedReportCount, setUnauthorisedReportCount] = useState<number>(0);
 
   useEffect(() => {
     let isMounted = true;
     fetchReports()
       .then(data => {
         if (Array.isArray(data) && isMounted) {
-          const pending = data.filter(
-            r => r.classification === "AUTHORISED" && r.status !== "ACTION TAKEN" && r.status !== "REVOKED"
-          ).length;
-          setMisbehaviourCount(pending);
+          const openReports = data.filter(r => r.status !== "ACTION TAKEN" && r.status !== "REVOKED");
+          setMisbehaviourCount(openReports.filter(r => r.classification === "AUTHORISED").length);
+          setUnauthorisedReportCount(openReports.filter(r => r.classification === "UNAUTHORISED").length);
         }
       })
       .catch(() => {});
     return () => { isMounted = false; };
   }, []);
 
+  const currentLogs = logs ?? logRows;
+  const pendingUnauthEntriesCount = currentLogs.filter(
+    row => isRowUnauthorized(row, reviewFor(reviews, row)) && reviewFor(reviews, row).status === "Pending Verification"
+  ).length;
+  const unauthorisedCount = unauthorisedReportCount + pendingUnauthEntriesCount;
+
   return <>
     <TopBar title="Campus Secure" subtitle={tr("Campus Supervisor Portal", "வளாக மேற்பார்வையாளர் தளம்")} action={<Status tone="green">{tr("Live", "நேரலை")}</Status>} />
     <div className="page-content"><ProfileHead role="supervisor" go={go} />
       <section className="supervisor-hero"><div><span>{tr("CAMPUS STATUS", "வளாக நிலை")}</span><strong>5 / 5</strong><p>{tr("Assigned Security", "ஒதுக்கப்பட்ட பாதுகாப்பு")}</p></div><ShieldCheck size={55} /></section>
-      <div className="dashboard-stats">
+      <div className="dashboard-stats three">
         <div><span className="stat-icon blue-bg"><UserCog size={18} /></span><strong>8</strong><small>{tr("Security on duty", "பணியில் உள்ள காவலர்கள்")}</small></div>
         <div onClick={() => go("alerts")} style={{ cursor: "pointer" }}><span className="stat-icon amber-bg"><ShieldAlert size={18} /></span><strong>{misbehaviourCount}</strong><small>{tr("Misbehaviour", "தவறான நடத்தை")}</small></div>
+        <div onClick={() => go("audit")} style={{ cursor: "pointer" }}><span className="stat-icon red-bg"><ShieldAlert size={18} /></span><strong>{unauthorisedCount}</strong><small>{tr("Unauthorised", "அனுமதியற்றவை")}</small></div>
       </div>
       <div className="section-heading compact"><div><h2>{tr("Block coverage", "தொகுதி பாதுகாப்பு")}</h2></div><button onClick={() => go("assignments")}>{tr("View", "பார்வை")}</button></div>
       <div className="coverage-list">{["Main Gate · Arun Kumar", "Block A · Kavya Rao", "Library · Imran Ali"].map((item, i) => <div key={item}><span><MapPin size={16} /></span><div><strong>{item.split(" · ")[0]}</strong><small>{item.split(" · ")[1]}</small></div><Status tone={i === 2 ? "amber" : "green"}>{i === 2 ? tr("Break", "இடைவேளை") : tr("Active", "செயலில்")}</Status></div>)}</div>
@@ -4952,18 +5007,32 @@ function Assignments({
     setEditing(index);
   };
   return <>
-    <TopBar
-      title={isCsoScope ? tr("Block Assignments", "தொகுதி ஒதுக்கீடுகள்") : tr("Security assignments", "பாதுகாப்பு ஒதுக்கீடுகள்")}
-      subtitle={isCsoScope ? tr("All institutions · Security gates", "அனைத்து நிறுவனங்கள் · பாதுகாப்பு வாயில்கள்") : tr("Institution B · 5 blocks", "நிறுவனம் B · 5 தொகுதிகள்")}
-      back={() => go("home")}
-    />
+    {!isCsoScope && (
+      <TopBar
+        title={tr("Security assignments", "பாதுகாப்பு ஒதுக்கீடுகள்")}
+        subtitle={tr("Institution B · 5 blocks", "நிறுவனம் B · 5 தொகுதிகள்")}
+        back={() => go("home")}
+      />
+    )}
     <div className="page-content">
       {isCsoScope ? (
-        <>
+        <div className="cso-web-page">
+          <div className="cso-web-toolbar-card">
+            <div className="cso-toolbar-copy">
+              <strong>{tr("Gate & Block Shift Coverage", "வாயில் & தொகுதி ஷிப்ட் ஒதுக்கீடு")}</strong>
+              <span>{tr(`All institutions · ${guards.length} active security posts`, `அனைத்து நிறுவனங்கள் · ${guards.length} செயலில் உள்ள பாதுகாப்பு பணிகள்`)}</span>
+            </div>
+            <div className="cso-toolbar-actions">
+              <Button variant="secondary" onClick={() => go("create-guard")} icon={<UserPlus size={16} />}>
+                {tr("Manage Securities & Supervisors", "பாதுகாப்பு & மேற்பார்வையாளர்களை நிர்வகி")}
+              </Button>
+            </div>
+          </div>
           <div className="cso-directory-table-wrap">
-            <table className="cso-directory-table">
+            <table className="cso-directory-table cso-assignments-table">
               <thead>
                 <tr>
+                  <th>{tr("S.No", "வ.எண்")}</th>
                   <th>{tr("Block / Gate", "தொகுதி / வாயில்")}</th>
                   <th>{tr("Assigned Officer", "ஒதுக்கப்பட்ட அதிகாரி")}</th>
                   <th>{tr("Shift Timing", "ஷிப்ட் நேரம்")}</th>
@@ -4974,6 +5043,7 @@ function Assignments({
               <tbody>
                 {guards.map((guard, index) => (
                   <tr key={guard[0]}>
+                    <td style={{ textAlign: "center", width: "54px", fontWeight: 700, color: "#64748b" }}>{index + 1}</td>
                     <td className="cso-emp-id">{guard[0]}</td>
                     <td><strong>{guard[1]}</strong></td>
                     <td>{guard[2]}</td>
@@ -4982,7 +5052,7 @@ function Assignments({
                       <button
                         type="button"
                         className="cso-bulk-toggle-btn"
-                        style={{ height: "30px", padding: "0 10px", fontSize: "11px" }}
+                        style={{ height: "32px", padding: "0 14px", fontSize: "12px" }}
                         onClick={() => toggleReassignment(index)}
                       >
                         {tr("Reassign", "மறு ஒதுக்கீடு")}
@@ -4993,8 +5063,7 @@ function Assignments({
               </tbody>
             </table>
           </div>
-          <Button variant="secondary" onClick={() => go("create-guard")} icon={<UserPlus size={17} />}>{tr("Manage securities & supervisors", "பாதுகாப்பு & மேற்பார்வையாளர்களை நிர்வகி")}</Button>
-        </>
+        </div>
       ) : (
         <div className="assignment-list">{guards.map(guard => <section key={guard[0]}><div className="block-icon"><Building2 size={20} /></div><div><span>{guard[0]}</span><strong>{guard[1]}</strong><small>{guard[2]} · {tr("On duty", "பணியில்")}</small></div></section>)}</div>
       )}
@@ -5170,6 +5239,8 @@ function CreateGuard({
   const [creating, setCreating] = useState(false);
   const [createMode, setCreateMode] = useState<"single" | "bulk">("single");
   const [created, setCreated] = useState(false);
+  const [dirQuery, setDirQuery] = useState("");
+  const [dirInstitution, setDirInstitution] = useState("All institutions");
   const [securities, setSecurities] = useState<SecurityDirectoryItem[]>(defaultSecurityDirectory);
   const [supervisors, setSupervisors] = useState<SupervisorDirectoryItem[]>(defaultSupervisorDirectory);
   const [viewingSecurity, setViewingSecurity] = useState<SecurityDirectoryItem | null>(null);
@@ -5299,13 +5370,13 @@ function CreateGuard({
     }
   };
 
-  const openCreateForm = (targetType: "security" | "supervisor") => {
+  const openCreateForm = (targetType: "security" | "supervisor", mode: "single" | "bulk" = "single") => {
     setViewingSecurity(null);
     setViewingSupervisor(null);
     setEditingKey(null);
     setEditError("");
     setCreated(false);
-    setCreateMode("single");
+    setCreateMode(mode);
     resetBulkState();
     prepareCreateDefaults(targetType);
     setCreating(true);
@@ -5356,10 +5427,8 @@ function CreateGuard({
               "Security ID": "SG-201",
               Phone: "9876543230",
               Institution: "Institution A",
-              "Assigned Post": "Gate 1 Main Entrance",
-              "Shift Name": "Morning Shift",
-              "Shift Start": "08:00 AM",
-              "Shift End": "04:00 PM",
+              Location: "Gate 1 Main Entrance",
+              Shift: "Morning Shift",
               Status: "On Duty",
               Active: "Active",
             },
@@ -5368,10 +5437,8 @@ function CreateGuard({
               "Security ID": "SG-202",
               Phone: "9876543231",
               Institution: "Institution B",
-              "Assigned Post": "Hostel Gate North",
-              "Shift Name": "Evening Shift",
-              "Shift Start": "04:00 PM",
-              "Shift End": "12:00 AM",
+              Location: "Hostel Gate North",
+              Shift: "Evening Shift",
               Status: "On Duty",
               Active: "Active",
             },
@@ -5458,10 +5525,21 @@ function CreateGuard({
           const guardCode = pickSheetCell(row, ["securityid", "guardcode", "guardid", "employeeid", "empid", "id", "code"]);
           const phone = pickSheetCell(row, ["phone", "phonenumber", "mobile", "mobilenumber", "contact"]);
           const institution = pickSheetCell(row, ["institution", "campus", "institute"]) || "Institution B";
-          const currentGate = pickSheetCell(row, ["assignedpost", "currentgate", "gate", "assignedgate", "post", "block"]) || "Gate 1 Main Entrance";
-          const shiftName = pickSheetCell(row, ["shiftname", "shift", "employmenttype"]) || "Morning Shift";
-          const shiftStartCell = pickSheetCell(row, ["shiftstart", "starttime"]) || "08:00 AM";
-          const shiftEndCell = pickSheetCell(row, ["shiftend", "endtime"]) || "04:00 PM";
+          const currentGate = pickSheetCell(row, ["location", "assignedpost", "currentgate", "gate", "assignedgate", "post", "block"]) || "Gate 1 Main Entrance";
+          const shiftName = pickSheetCell(row, ["shift", "shiftname", "employmenttype"]) || "Morning Shift";
+          const shiftLower = shiftName.toLowerCase();
+          const defaultShiftStart = shiftLower.includes("evening")
+            ? "04:00 PM"
+            : shiftLower.includes("night")
+            ? "10:00 PM"
+            : "08:00 AM";
+          const defaultShiftEnd = shiftLower.includes("evening")
+            ? "12:00 AM"
+            : shiftLower.includes("night")
+            ? "06:00 AM"
+            : "04:00 PM";
+          const shiftStartCell = pickSheetCell(row, ["shiftstart", "starttime"]) || defaultShiftStart;
+          const shiftEndCell = pickSheetCell(row, ["shiftend", "endtime"]) || defaultShiftEnd;
           const statusCell = pickSheetCell(row, ["status", "dutystatus"]) || "On Duty";
           const isActive = parseActiveCell(pickSheetCell(row, ["active", "isactive", "accountstatus"]));
 
@@ -6097,144 +6175,223 @@ function CreateGuard({
         ? supervisors.find(item => `sup:${item.supervisorCode}` === editingKey) || null
         : null;
 
-    return <>
-      <TopBar
-        title={tr("Securities & Supervisors", "பாதுகாப்பு & மேற்பார்வையாளர்கள்")}
-        subtitle={
-          isCsoScope
-            ? tr("All institutions · CSO directory", "அனைத்து நிறுவனங்கள் · CSO பட்டியல்")
-            : tr(`Institution B · ${editorRole} directory`, `நிறுவனம் B · ${editorRole} பட்டியல்`)
-        }
-        back={() => go(backScreen)}
-        action={
-          <button
-            type="button"
-            className="cso-plus-btn"
-            onClick={() => openCreateForm(selectedType)}
-            title={tr("Create new user", "புதிய பயனரை உருவாக்கு")}
-            aria-label={tr("Create new user", "புதிய பயனரை உருவாக்கு")}
-          >
-            <Plus size={16} />
-          </button>
-        }
-      />
-      <div className="page-content">
-        <div
-          className="report-classification-row"
-          role="tablist"
-          aria-label={tr("Securities and supervisors", "பாதுகாப்பு மற்றும் மேற்பார்வையாளர்கள்")}
-          style={{ marginBottom: "14px" }}
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isSupervisor}
-            className={`report-class-pill ${!isSupervisor ? "active auth" : ""}`}
-            onClick={() => handleSelectTab("security")}
-          >
-            <ShieldCheck size={15} />
-            {tr("Security", "பாதுகாப்பு")} ({securities.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isSupervisor}
-            className={`report-class-pill ${isSupervisor ? "active auth" : ""}`}
-            onClick={() => handleSelectTab("supervisor")}
-          >
-            <UserCheck size={15} />
-            {tr("Supervisor", "மேற்பார்வையாளர்")} ({supervisors.length})
-          </button>
-        </div>
+    const queryLower = dirQuery.trim().toLowerCase();
+    const filteredSecurities = securities.filter(item => {
+      if (dirInstitution !== "All institutions" && item.institution !== dirInstitution) return false;
+      if (!queryLower) return true;
+      return `${item.guardCode} ${item.name} ${item.phone} ${item.institution} ${item.currentGate}`
+        .toLowerCase()
+        .includes(queryLower);
+    });
+    const filteredSupervisors = supervisors.filter(item => {
+      if (dirInstitution !== "All institutions" && item.institution !== dirInstitution) return false;
+      if (!queryLower) return true;
+      return `${item.supervisorCode} ${item.name} ${item.phone} ${item.institution} ${item.assignedZone} ${item.department}`
+        .toLowerCase()
+        .includes(queryLower);
+    });
 
-        <div className="cso-directory-table-wrap">
-          <table className="cso-directory-table">
-            <thead>
-              <tr>
-                <th>{tr("Emp ID", "பணியாளர் எண்")}</th>
-                <th>{tr("Name", "பெயர்")}</th>
-                <th>{tr("Mobile No", "கைபேசி எண்")}</th>
-                <th>{tr("Institute", "நிறுவனம்")}</th>
-                <th>{tr("Assigned Block", "ஒதுக்கப்பட்ட தொகுதி")}</th>
-                <th className="cso-action-col">{tr("Action", "செயல்")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {!isSupervisor ? (
-                securities.map(item => (
-                  <tr key={item.id ?? item.guardCode}>
-                    <td className="cso-emp-id">{item.guardCode}</td>
-                    <td><strong>{item.name}</strong></td>
-                    <td>{item.phone || "—"}</td>
-                    <td>{item.institution}</td>
-                    <td>{item.currentGate}</td>
-                    <td className="cso-action-col">
-                      <div className="cso-row-actions">
-                        <button
-                          type="button"
-                          className="cso-icon-action view"
-                          onClick={() => {
-                            setEditingKey(null);
-                            setViewingSupervisor(null);
-                            setViewingSecurity(item);
-                          }}
-                          title={tr("View security details", "பாதுகாப்பு விவரங்களைப் பார்")}
-                          aria-label={`View ${item.name}`}
-                        >
-                          <Eye size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          className="cso-icon-action edit"
-                          onClick={() => startEditSecurity(item)}
-                          title={tr("Edit security details", "பாதுகாப்பு விவரங்களைத் திருத்து")}
-                          aria-label={`Edit ${item.name}`}
-                        >
-                          <Pencil size={15} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                supervisors.map(item => (
-                  <tr key={item.id ?? item.supervisorCode}>
-                    <td className="cso-emp-id">{item.supervisorCode}</td>
-                    <td><strong>{item.name}</strong></td>
-                    <td>{item.phone || "—"}</td>
-                    <td>{item.institution}</td>
-                    <td>{item.assignedZone}</td>
-                    <td className="cso-action-col">
-                      <div className="cso-row-actions">
-                        <button
-                          type="button"
-                          className="cso-icon-action view"
-                          onClick={() => {
-                            setEditingKey(null);
-                            setViewingSecurity(null);
-                            setViewingSupervisor(item);
-                          }}
-                          title={tr("View supervisor details", "மேற்பார்வையாளர் விவரங்களைப் பார்")}
-                          aria-label={`View ${item.name}`}
-                        >
-                          <Eye size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          className="cso-icon-action edit"
-                          onClick={() => startEditSupervisor(item)}
-                          title={tr("Edit supervisor details", "மேற்பார்வையாளர் விவரங்களைத் திருத்து")}
-                          aria-label={`Edit ${item.name}`}
-                        >
-                          <Pencil size={15} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+    return <>
+      {!isCsoScope && (
+        <TopBar
+          title={tr("Securities & Supervisors", "பாதுகாப்பு & மேற்பார்வையாளர்கள்")}
+          subtitle={tr(`Institution B · ${editorRole} directory`, `நிறுவனம் B · ${editorRole} பட்டியல்`)}
+          back={() => go(backScreen)}
+          action={
+            <button
+              type="button"
+              className="cso-plus-btn"
+              onClick={() => openCreateForm(selectedType)}
+              title={tr("Create new user", "புதிய பயனரை உருவாக்கு")}
+              aria-label={tr("Create new user", "புதிய பயனரை உருவாக்கு")}
+            >
+              <Plus size={16} />
+            </button>
+          }
+        />
+      )}
+      <div className="page-content">
+        <div className="cso-web-page">
+          <div className="cso-web-toolbar-card cso-dir-toolbar">
+            <div
+              className="report-classification-row"
+              role="tablist"
+              aria-label={tr("Securities and supervisors", "பாதுகாப்பு மற்றும் மேற்பார்வையாளர்கள்")}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!isSupervisor}
+                className={`report-class-pill ${!isSupervisor ? "active auth" : ""}`}
+                onClick={() => handleSelectTab("security")}
+              >
+                <ShieldCheck size={15} />
+                {tr("Security", "பாதுகாப்பு")} ({securities.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isSupervisor}
+                className={`report-class-pill ${isSupervisor ? "active auth" : ""}`}
+                onClick={() => handleSelectTab("supervisor")}
+              >
+                <UserCheck size={15} />
+                {tr("Supervisor", "மேற்பார்வையாளர்")} ({supervisors.length})
+              </button>
+            </div>
+            <div className="cso-dir-controls">
+              <div className="cso-inline-search">
+                <Search size={15} />
+                <input
+                  value={dirQuery}
+                  onChange={e => setDirQuery(e.target.value)}
+                  placeholder={tr("Search ID, name, mobile, or block...", "எண், பெயர், கைபேசி, தொகுதி தேடு...")}
+                />
+                {dirQuery && (
+                  <button type="button" onClick={() => setDirQuery("")} aria-label={tr("Clear search", "அழி")}>
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+              {isCsoScope && (
+                <select
+                  className="cso-toolbar-select"
+                  value={dirInstitution}
+                  onChange={e => setDirInstitution(e.target.value)}
+                  aria-label={tr("Filter by institution", "நிறுவனம் வடிகட்டு")}
+                >
+                  <option value="All institutions">{tr("All institutions", "அனைத்து நிறுவனங்கள்")}</option>
+                  {institutions.map(inst => (
+                    <option key={inst} value={inst}>{inst}</option>
+                  ))}
+                </select>
               )}
-            </tbody>
-          </table>
+              <button
+                type="button"
+                className="cso-bulk-toggle-btn"
+                onClick={() => openCreateForm(selectedType, "bulk")}
+              >
+                <UploadCloud size={15} />
+                {tr("Bulk Import", "மொத்த இறக்குமதி")}
+              </button>
+              <button
+                type="button"
+                className="cso-primary-toolbar-btn"
+                onClick={() => openCreateForm(selectedType, "single")}
+              >
+                <Plus size={15} />
+                {isSupervisor ? tr("Add Supervisor", "மேற்பார்வையாளர் சேர்") : tr("Add Security", "பாதுகாப்பு சேர்")}
+              </button>
+            </div>
+          </div>
+
+          <div className="cso-directory-table-wrap">
+            <table className="cso-directory-table">
+              <thead>
+                <tr>
+                  <th>{tr("Emp ID", "பணியாளர் எண்")}</th>
+                  <th>{tr("Name", "பெயர்")}</th>
+                  <th>{tr("Mobile No", "கைபேசி எண்")}</th>
+                  <th>{tr("Institute", "நிறுவனம்")}</th>
+                  <th>{tr("Assigned Block", "ஒதுக்கப்பட்ட தொகுதி")}</th>
+                  <th>{tr("Status", "நிலை")}</th>
+                  <th className="cso-action-col">{tr("Action", "செயல்")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {!isSupervisor ? (
+                  filteredSecurities.map(item => (
+                    <tr key={item.id ?? item.guardCode}>
+                      <td className="cso-emp-id">{item.guardCode}</td>
+                      <td><strong>{item.name}</strong></td>
+                      <td>{item.phone || "—"}</td>
+                      <td>{item.institution}</td>
+                      <td>{item.currentGate}</td>
+                      <td>
+                        <Status tone={!item.isActive ? "red" : item.status === "Break" ? "amber" : "green"}>
+                          {!item.isActive ? tr("Inactive", "செயலற்றது") : tr(item.status || "Active", item.status === "Break" ? "இடைவேளை" : "செயலில்")}
+                        </Status>
+                      </td>
+                      <td className="cso-action-col">
+                        <div className="cso-row-actions">
+                          <button
+                            type="button"
+                            className="cso-icon-action view"
+                            onClick={() => {
+                              setEditingKey(null);
+                              setViewingSupervisor(null);
+                              setViewingSecurity(item);
+                            }}
+                            title={tr("View security details", "பாதுகாப்பு விவரங்களைப் பார்")}
+                            aria-label={`View ${item.name}`}
+                          >
+                            <Eye size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            className="cso-icon-action edit"
+                            onClick={() => startEditSecurity(item)}
+                            title={tr("Edit security details", "பாதுகாப்பு விவரங்களைத் திருத்து")}
+                            aria-label={`Edit ${item.name}`}
+                          >
+                            <Pencil size={15} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  filteredSupervisors.map(item => (
+                    <tr key={item.id ?? item.supervisorCode}>
+                      <td className="cso-emp-id">{item.supervisorCode}</td>
+                      <td><strong>{item.name}</strong></td>
+                      <td>{item.phone || "—"}</td>
+                      <td>{item.institution}</td>
+                      <td>{item.assignedZone}</td>
+                      <td>
+                        <Status tone={item.isActive ? "green" : "red"}>
+                          {item.isActive ? tr("Active", "செயலில்") : tr("Inactive", "செயலற்றது")}
+                        </Status>
+                      </td>
+                      <td className="cso-action-col">
+                        <div className="cso-row-actions">
+                          <button
+                            type="button"
+                            className="cso-icon-action view"
+                            onClick={() => {
+                              setEditingKey(null);
+                              setViewingSecurity(null);
+                              setViewingSupervisor(item);
+                            }}
+                            title={tr("View supervisor details", "மேற்பார்வையாளர் விவரங்களைப் பார்")}
+                            aria-label={`View ${item.name}`}
+                          >
+                            <Eye size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            className="cso-icon-action edit"
+                            onClick={() => startEditSupervisor(item)}
+                            title={tr("Edit supervisor details", "மேற்பார்வையாளர் விவரங்களைத் திருத்து")}
+                            aria-label={`Edit ${item.name}`}
+                          >
+                            <Pencil size={15} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+                {((!isSupervisor && filteredSecurities.length === 0) || (isSupervisor && filteredSupervisors.length === 0)) && (
+                  <tr>
+                    <td colSpan={7} style={{ textAlign: "center", padding: "24px", color: "#64748b" }}>
+                      {tr("No matching personnel found.", "பொருந்தும் பணியாளர்கள் இல்லை.")}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -6382,7 +6539,7 @@ function CreateGuard({
             </div>
 
             {editedSecurity ? (
-              <div className="form-stack cso-edit-form">
+              <div className="form-stack cso-edit-form cso-edit-form-grid">
                 <label className="field">
                   <span>{tr("Full name", "முழுப் பெயர்")}</span>
                   <input value={secDraft.name} onChange={e => setSecDraft(cur => ({ ...cur, name: e.target.value }))} />
@@ -6409,16 +6566,14 @@ function CreateGuard({
                   <span>{tr("Shift name", "ஷிப்ட் பெயர்")}</span>
                   <input value={secDraft.shiftName} onChange={e => setSecDraft(cur => ({ ...cur, shiftName: e.target.value }))} />
                 </label>
-                <div className="two-fields">
-                  <label className="field">
-                    <span>{tr("Shift starts", "ஷிப்ட் தொடக்கம்")}</span>
-                    <input value={secDraft.shiftStart} onChange={e => setSecDraft(cur => ({ ...cur, shiftStart: e.target.value }))} />
-                  </label>
-                  <label className="field">
-                    <span>{tr("Shift ends", "ஷிப்ட் முடிவு")}</span>
-                    <input value={secDraft.shiftEnd} onChange={e => setSecDraft(cur => ({ ...cur, shiftEnd: e.target.value }))} />
-                  </label>
-                </div>
+                <label className="field">
+                  <span>{tr("Shift starts", "ஷிப்ட் தொடக்கம்")}</span>
+                  <input value={secDraft.shiftStart} onChange={e => setSecDraft(cur => ({ ...cur, shiftStart: e.target.value }))} />
+                </label>
+                <label className="field">
+                  <span>{tr("Shift ends", "ஷிப்ட் முடிவு")}</span>
+                  <input value={secDraft.shiftEnd} onChange={e => setSecDraft(cur => ({ ...cur, shiftEnd: e.target.value }))} />
+                </label>
                 <label className="field">
                   <span>{tr("Duty status", "பணி நிலை")}</span>
                   <select value={secDraft.status} onChange={e => setSecDraft(cur => ({ ...cur, status: e.target.value }))}>
@@ -6443,14 +6598,14 @@ function CreateGuard({
                     <i />
                   </button>
                 </div>
-                <label className="field">
+                <label className="field cso-edit-full">
                   <span>{tr("Comment / Reason for Edit", "மாற்றத்திற்கான காரணம்")}</span>
                   <textarea rows={2} value={editComment} onChange={e => setEditComment(e.target.value)} placeholder={tr("Optional reason or assignment update note...", "விருப்பக் குறிப்பு...")} />
                 </label>
-                {editError && <small className="field-error">{editError}</small>}
+                {editError && <small className="field-error cso-edit-full">{editError}</small>}
               </div>
             ) : (
-              <div className="form-stack cso-edit-form">
+              <div className="form-stack cso-edit-form cso-edit-form-grid">
                 <label className="field">
                   <span>{tr("Full name", "முழுப் பெயர்")}</span>
                   <input value={supDraft.name} onChange={e => setSupDraft(cur => ({ ...cur, name: e.target.value }))} />
@@ -6477,7 +6632,7 @@ function CreateGuard({
                   <span>{tr("Assigned campus / zone", "ஒதுக்கப்பட்ட வளாகம் / மண்டலம்")}</span>
                   <input value={supDraft.assignedZone} onChange={e => setSupDraft(cur => ({ ...cur, assignedZone: e.target.value }))} />
                 </label>
-                <div className={`account-status-control ${supDraft.isActive ? "active" : "disabled"}`}>
+                <div className={`account-status-control cso-edit-full ${supDraft.isActive ? "active" : "disabled"}`}>
                   <div>
                     <strong>{tr("Account status", "கணக்கு நிலை")}</strong>
                     <span>{supDraft.isActive ? tr("Active", "செயலில்") : tr("Inactive", "செயலற்றது")}</span>
@@ -6493,11 +6648,11 @@ function CreateGuard({
                     <i />
                   </button>
                 </div>
-                <label className="field">
+                <label className="field cso-edit-full">
                   <span>{tr("Comment / Reason for Edit", "மாற்றத்திற்கான காரணம்")}</span>
                   <textarea rows={2} value={editComment} onChange={e => setEditComment(e.target.value)} placeholder={tr("Optional reason or scope update note...", "விருப்பக் குறிப்பு...")} />
                 </label>
-                {editError && <small className="field-error">{editError}</small>}
+                {editError && <small className="field-error cso-edit-full">{editError}</small>}
               </div>
             )}
 
@@ -6520,14 +6675,25 @@ function CreateGuard({
   }
 
   return <>
-    <TopBar
-      title={tr("Create new user", "புதிய பயனரை உருவாக்கு")}
-      subtitle={isCsoScope ? tr("All institutions · CSO directory", "அனைத்து நிறுவனங்கள் · CSO பட்டியல்") : tr("Securities & Supervisors", "பாதுகாப்பு & மேற்பார்வையாளர்கள்")}
-      back={() => setCreating(false)}
-      action={
+    {isCsoScope ? (
+      <div className="cso-web-toolbar-card" style={{ marginBottom: "16px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <button
+            type="button"
+            className="cso-bulk-toggle-btn"
+            onClick={() => setCreating(false)}
+          >
+            <ArrowLeft size={15} />
+            {tr("Back to Directory", "பட்டியலுக்குத் திரும்பு")}
+          </button>
+          <div className="cso-toolbar-copy">
+            <strong>{createMode === "bulk" ? tr("Bulk Import Officers", "மொத்த பணியாளர் இறக்குமதி") : tr("Create New Officer", "புதிய பணியாளரை உருவாக்கு")}</strong>
+            <span>{tr("All institutions · CSO directory", "அனைத்து நிறுவனங்கள் · CSO பட்டியல்")}</span>
+          </div>
+        </div>
         <button
           type="button"
-          className="cso-bulk-toggle-btn"
+          className="cso-primary-toolbar-btn"
           onClick={() => {
             if (createMode === "single") {
               setCreateMode("bulk");
@@ -6542,8 +6708,33 @@ function CreateGuard({
           {createMode === "single" ? <UploadCloud size={15} /> : <UserPlus size={15} />}
           {createMode === "single" ? tr("Bulk Creation", "மொத்த உருவாக்கம்") : tr("Create Single", "தனிப் பயனர்")}
         </button>
-      }
-    />
+      </div>
+    ) : (
+      <TopBar
+        title={tr("Create new user", "புதிய பயனரை உருவாக்கு")}
+        subtitle={tr("Securities & Supervisors", "பாதுகாப்பு & மேற்பார்வையாளர்கள்")}
+        back={() => setCreating(false)}
+        action={
+          <button
+            type="button"
+            className="cso-bulk-toggle-btn"
+            onClick={() => {
+              if (createMode === "single") {
+                setCreateMode("bulk");
+                setCreateError("");
+              } else {
+                setCreateMode("single");
+                setBulkError("");
+                setBulkSummary("");
+              }
+            }}
+          >
+            {createMode === "single" ? <UploadCloud size={15} /> : <UserPlus size={15} />}
+            {createMode === "single" ? tr("Bulk Creation", "மொத்த உருவாக்கம்") : tr("Create Single", "தனிப் பயனர்")}
+          </button>
+        }
+      />
+    )}
     <div className="page-content form-page">
       <div className="form-section-title"><span>1</span><div><strong>{tr("Select user role", "பயனர் பதவியைத் தேர்ந்தெடுக்கவும்")}</strong></div></div>
       <div className="form-stack guard-form" style={{ marginBottom: "14px" }}>
@@ -6724,8 +6915,311 @@ function CreateGuard({
   </>;
 }
 
+type UnifiedIncidentRow =
+  | {
+      kind: "report";
+      key: string;
+      recordType: "misbehave" | "unauthorised";
+      name: string;
+      subId: string;
+      contact: string;
+      location: string;
+      reportedBy: string;
+      details: string;
+      statusLabel: string;
+      statusTone: "green" | "amber" | "red" | "blue";
+      dateIso: string;
+      sortDateTime: string;
+      displayDateTime: string;
+      report: SecurityReport;
+    }
+  | {
+      kind: "access";
+      key: string;
+      recordType: "unauthorised";
+      name: string;
+      subId: string;
+      contact: string;
+      location: string;
+      reportedBy: string;
+      details: string;
+      statusLabel: string;
+      statusTone: "green" | "amber" | "red" | "blue";
+      dateIso: string;
+      sortDateTime: string;
+      displayDateTime: string;
+      accessRow: LogRecord;
+    };
+
+function buildUnifiedIncidentRows(
+  reports: SecurityReport[],
+  unauthorizedEntries: LogRecord[],
+  reviews: Record<string, ReviewRecord>,
+): UnifiedIncidentRow[] {
+  const reportItems: UnifiedIncidentRow[] = reports.map(report => {
+    const { dateTime } = backendTimestampToLocal(report.created_at);
+    const isUnauth = report.classification === "UNAUTHORISED";
+    const detailsText =
+      report.cso_comments?.trim() ||
+      report.supervisor_comments?.trim() ||
+      report.security_comments?.trim() ||
+      report.maintenance_comments?.trim() ||
+      (isUnauth ? "Unauthorised incident reported" : "Misbehave alert sent to Supervisor");
+    const tone: "green" | "amber" | "red" | "blue" =
+      report.status === "ACTION TAKEN"
+        ? "green"
+        : report.status === "REVOKED"
+        ? "red"
+        : report.status === "ESCALATED TO CSO"
+        ? "blue"
+        : "amber";
+    const reporterName = report.reported_by_name || "Security Officer";
+    const reporterLevel = getDecisionLevel(
+      (report as any).reported_by_role || report.reported_by_username,
+      report.reported_by_identifier || report.reported_by_username,
+      reporterName,
+    );
+    return {
+      kind: "report",
+      key: `rpt-${report.report_id}`,
+      recordType: isUnauth ? "unauthorised" : "misbehave",
+      name: report.person_name || "Unknown",
+      subId: report.register_number || report.report_id,
+      contact: report.mobile_number || "—",
+      location: report.location_block || "Main Gate",
+      reportedBy: `${reporterName} (${reporterLevel})`,
+      details: detailsText,
+      statusLabel: report.status,
+      statusTone: tone,
+      dateIso: dateTime.slice(0, 10),
+      sortDateTime: dateTime,
+      displayDateTime: formatUnauthorizedDateTime(dateTime),
+      report,
+    };
+  });
+
+  const accessItems: UnifiedIncidentRow[] = unauthorizedEntries.map(row => {
+    const rev = reviewFor(reviews, row);
+    const statusLabel = rev.status === "Pending Verification" ? "Unauthorised" : rev.status;
+    const tone = rev.status === "Pending Verification" ? "red" : reviewTone(rev.status);
+    const contact = getUnauthorizedContact(row, reviews);
+    const detailsText = getUnauthorizedAction(reviews, row);
+    const reporterName = row.guard || "Security Officer";
+    const inferredRole =
+      row.guardNumber?.startsWith("SUP") || row.guard?.toLowerCase().includes("meera")
+        ? "supervisor"
+        : row.guardNumber?.startsWith("CSO") || row.guard?.toLowerCase().includes("sundaram")
+        ? "cso"
+        : "security";
+    const reporterLevel = getDecisionLevel(inferredRole, row.guardNumber, reporterName);
+    return {
+      kind: "access",
+      key: `acc-${recordKey(row)}`,
+      recordType: "unauthorised",
+      name: getUnauthorizedName(row, reviews),
+      subId: row.logId || "Unauthorised Entry",
+      contact: contact === "Not Available" ? "—" : contact,
+      location: getUnauthorizedLocation(row, reviews),
+      reportedBy: `${reporterName} (${reporterLevel})`,
+      details: detailsText === "Not Available" ? row.guardNotes || "Unauthorised entry logged" : detailsText,
+      statusLabel,
+      statusTone: tone as "green" | "amber" | "red" | "blue",
+      dateIso: (row.dateTime || "").slice(0, 10),
+      sortDateTime: row.dateTime || "",
+      displayDateTime: getUnauthorizedDateTime(row, reviews),
+      accessRow: row,
+    };
+  });
+
+  return [...reportItems, ...accessItems].sort((a, b) => b.sortDateTime.localeCompare(a.sortDateTime));
+}
+
+function UnifiedIncidentTable({
+  rows,
+  onOpenReport,
+  onOpenAccessRow,
+  tableClassName = "audit-table supervisor-records-table",
+}: {
+  rows: UnifiedIncidentRow[];
+  onOpenReport: (report: SecurityReport) => void;
+  onOpenAccessRow: (row: LogRecord) => void;
+  tableClassName?: string;
+}) {
+  const { isTamil, tr } = useLanguage();
+  return (
+    <div className="unified-incident-table-section">
+      <div className="incident-type-legend" role="note" aria-label={tr("Incident type legend", "பதிவு வகை நிறக் குறிப்பு")}>
+        <span className="incident-legend-item">
+          <i className="incident-legend-line misbehave" aria-hidden="true" />
+          <span>{tr("Red - Misbehave", "சிவப்பு - தவறான நடத்தை")}</span>
+        </span>
+        <span className="incident-legend-item">
+          <i className="incident-legend-line unauthorised" aria-hidden="true" />
+          <span>{tr("Yellow - Unauthorised", "மஞ்சள் - அனுமதியற்றது")}</span>
+        </span>
+      </div>
+      <div className="audit-table-wrap supervisor-audit-table-wrap">
+        <table className={tableClassName}>
+          <thead>
+            <tr>
+              <th>{tr("S.No", "வ.எண்")}</th>
+              <th>{tr("Name", "பெயர்")}</th>
+              <th>{tr("Contact", "தொலைபேசி")}</th>
+              <th>{tr("Location", "இடம்")}</th>
+              <th>{tr("Reported By", "அறிக்கை அளித்தவர்")}</th>
+              <th>{tr("Details", "விவரம்")}</th>
+              <th>{tr("Status", "நிலை")}</th>
+              <th>{tr("Date & Time", "தேதி & நேரம்")}</th>
+              <th>{tr("Action", "செயல்")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((item, idx) => (
+              <tr
+                key={item.key}
+                className="clickable-row"
+                onClick={() => {
+                  if (item.kind === "report") onOpenReport(item.report);
+                  else onOpenAccessRow(item.accessRow);
+                }}
+              >
+                <td>{idx + 1}</td>
+                <td>
+                  <div className="incident-name-cell">
+                    <strong>{item.name}</strong>
+                    <span
+                      className={`incident-type-line ${item.recordType === "misbehave" ? "misbehave" : "unauthorised"}`}
+                      title={item.recordType === "misbehave" ? tr("Misbehave", "தவறான நடத்தை") : tr("Unauthorised", "அனுமதியற்றது")}
+                    />
+                  </div>
+                </td>
+                <td>{item.contact}</td>
+                <td>{item.location}</td>
+                <td>{item.reportedBy}</td>
+                <td className="action-taken-cell" title={item.details}>{item.details}</td>
+                <td>
+                  <Status tone={item.statusTone}>{translateStatusText(isTamil, item.statusLabel)}</Status>
+                </td>
+                <td>{item.displayDateTime}</td>
+                <td>
+                  <button
+                    type="button"
+                    className="text-action"
+                    onClick={e => {
+                      e.stopPropagation();
+                      if (item.kind === "report") onOpenReport(item.report);
+                      else onOpenAccessRow(item.accessRow);
+                    }}
+                  >
+                    {tr("Open", "திற")}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function UnauthorizedEntryDetailModal({
+  row,
+  reviews,
+  onClose,
+}: {
+  row: LogRecord;
+  reviews: Record<string, ReviewRecord>;
+  onClose: () => void;
+}) {
+  const { isTamil, tr } = useLanguage();
+  const rev = reviewFor(reviews, row);
+  const dec = getDecisionDetails(reviews, row);
+  const purposeVal = getUnauthorizedPurpose(row, reviews);
+  const addrVal = getUnauthorizedAddress(row, reviews);
+  return (
+    <div className="dialog-backdrop report-modal-backdrop" role="presentation" onClick={onClose}>
+      <section
+        className="dialog-card report-modal-card report-detail-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="unauth-entry-detail-title"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="report-modal-header">
+          <div className="report-modal-title-group">
+            <span className="report-modal-icon">
+              <ShieldAlert size={18} />
+            </span>
+            <div>
+              <h3 id="unauth-entry-detail-title">{row.logId || tr("Unauthorised Entry", "அனுமதியற்ற நுழைவு")}</h3>
+              <p>UNAUTHORISED ENTRY · {getUnauthorizedDateTime(row, reviews)}</p>
+            </div>
+          </div>
+          <button type="button" className="report-modal-close" onClick={onClose} aria-label={tr("Close", "மூடு")}>
+            <X size={18} />
+          </button>
+        </div>
+        <div className="report-detail-scroll">
+          <div className="report-status-bar">
+            <Status tone={rev.status === "Pending Verification" ? "red" : reviewTone(rev.status)}>
+              {translateStatusText(isTamil, rev.status)}
+            </Status>
+            <span className="report-class-tag unauth">{tr("UNAUTHORISED ENTRY", "அனுமதியற்ற நுழைவு")}</span>
+          </div>
+          {row.photo && (
+            <div className="report-section-box">
+              <h4>{tr("Captured Photograph", "பதிவு செய்யப்பட்ட புகைப்படம்")}</h4>
+              <img
+                src={row.photo}
+                alt="Captured Intruder"
+                className="photo-ring-unauthorised"
+                style={{ width: "120px", height: "120px", objectFit: "cover", borderRadius: "10px", marginTop: "6px" }}
+                onError={e => {
+                  const box = e.currentTarget.closest(".report-section-box") as HTMLElement | null;
+                  if (box) box.style.display = "none";
+                }}
+              />
+            </div>
+          )}
+          <dl className="report-kv-grid">
+            <div><dt>{tr("Person's Name", "நபரின் பெயர்")}</dt><dd><strong>{getUnauthorizedName(row, reviews)}</strong></dd></div>
+            <div><dt>{tr("Contact Number", "தொலைபேசி எண்")}</dt><dd>{getUnauthorizedContact(row, reviews)}</dd></div>
+            <div><dt>{tr("Location", "இடம்")}</dt><dd>{getUnauthorizedLocation(row, reviews)}</dd></div>
+            {addrVal !== "Not Available" && <div><dt>{tr("Address", "முகவரி")}</dt><dd>{addrVal}</dd></div>}
+            {purposeVal !== "Not Available" && <div><dt>{tr("Purpose", "நோக்கம்")}</dt><dd>{purposeVal}</dd></div>}
+            <div><dt>{tr("Reported By", "அறிக்கை அளித்தவர்")}</dt><dd>{row.guard} ({getDecisionLevel("security", row.guardNumber, row.guard)})</dd></div>
+            <div><dt>{tr("Date & Time", "தேதி & நேரம்")}</dt><dd>{getUnauthorizedDateTime(row, reviews)}</dd></div>
+          </dl>
+          <div className="report-section-box">
+            <h4>{tr("Report / Notes", "அறிக்கை / குறிப்புகள்")}</h4>
+            <p className="report-comment-text">
+              {getUnauthorizedAction(reviews, row) !== "Not Available"
+                ? getUnauthorizedAction(reviews, row)
+                : row.guardNotes || tr("Unauthorised entry logged at gate.", "வாயிலில் அனுமதியற்ற நுழைவு பதிவு செய்யப்பட்டது.")}
+            </p>
+          </div>
+          {dec && (
+            <div className="report-section-box report-box-blue">
+              <h4>{tr("Decision Details", "முடிவு விவரங்கள்")}</h4>
+              <p className="report-comment-text">{dec.actor} ({dec.role} · {dec.level})</p>
+              <small>{dec.timestamp}</small>
+            </div>
+          )}
+        </div>
+        <div className="dialog-actions">
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            {tr("Close", "மூடு")}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function Audit({
   go,
+  reviews,
   scope = "supervisor",
   logs,
 }: {
@@ -6736,11 +7230,14 @@ function Audit({
 }) {
   const { tr } = useLanguage();
   const [activeTab, setActiveTab] = useState<"misbehaviour" | "worklog">("misbehaviour");
+  const [recordFilter, setRecordFilter] = useState<"all" | "misbehave" | "unauthorised">("all");
   const [auditFrom, setAuditFrom] = useState("2025-06-16");
   const [auditTo, setAuditTo] = useState(() => getLocalIsoDate());
   const [selectedOfficerName, setSelectedOfficerName] = useState<string | null>(null);
   const [misbehaviourReports, setMisbehaviourReports] = useState<SecurityReport[]>([]);
+  const [dbUnauthorizedLogs, setDbUnauthorizedLogs] = useState<LogRecord[]>([]);
   const [selectedReport, setSelectedReport] = useState<SecurityReport | null>(null);
+  const [selectedAccessRow, setSelectedAccessRow] = useState<LogRecord | null>(null);
 
   const currentLogs = logs ?? logRows;
 
@@ -6749,19 +7246,74 @@ function Audit({
     fetchReports()
       .then(data => {
         if (active && Array.isArray(data)) {
-          setMisbehaviourReports(data.filter(r => r.classification === "AUTHORISED"));
+          setMisbehaviourReports(data);
         }
       })
       .catch(() => {});
+
+    (async () => {
+      try {
+        const stored = await getStoredSession();
+        const token = stored?.token || localStorage.getItem("campus_token") || "";
+        const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+        const res = await fetch(`${API_BASE_URL}/api/v1/access-logs/?limit=300`, { headers });
+        if (!active || !res.ok) return;
+        const data = await res.json();
+        if (active && Array.isArray(data)) {
+          setDbUnauthorizedLogs(
+            data
+              .filter((item: any) => item.verification_status === "Unauthorized" || item.review_status === "Unauthorised")
+              .map(mapBackendAccessLogToRecord)
+          );
+        }
+      } catch {
+        // retain fallback local unauthorized entries
+      }
+    })();
+
     return () => {
       active = false;
     };
   }, []);
 
-  const filteredMisbehaviour = misbehaviourReports.filter(r => {
-    const dt = (r.created_at || "").slice(0, 10);
-    if (dt && auditFrom && dt < auditFrom) return false;
-    if (dt && auditTo && dt > auditTo) return false;
+  const mergedUnauthorizedEntries = useMemo(() => {
+    const byKey = new Map<string, LogRecord>();
+    const localUnauth = currentLogs.filter(
+      row => row.accessCategory === "Unauthorized" || isRowUnauthorized(row, reviewFor(reviews, row))
+    );
+    [...dbUnauthorizedLogs, ...localUnauth].forEach(row => {
+      const k = recordKey(row);
+      const existing = byKey.get(k);
+      if (!existing) {
+        byKey.set(k, row);
+      } else if (!existing.photo && row.photo) {
+        byKey.set(k, { ...existing, photo: row.photo });
+      }
+    });
+    return Array.from(byKey.values());
+  }, [dbUnauthorizedLogs, currentLogs, reviews]);
+
+  const allIncidentRows = useMemo(
+    () => buildUnifiedIncidentRows(misbehaviourReports, mergedUnauthorizedEntries, reviews),
+    [misbehaviourReports, mergedUnauthorizedEntries, reviews]
+  );
+
+  const dateFilteredIncidents = useMemo(
+    () =>
+      allIncidentRows.filter(item => {
+        if (item.dateIso && auditFrom && item.dateIso < auditFrom) return false;
+        if (item.dateIso && auditTo && item.dateIso > auditTo) return false;
+        return true;
+      }),
+    [allIncidentRows, auditFrom, auditTo]
+  );
+
+  const misbehaveCount = dateFilteredIncidents.filter(i => i.recordType === "misbehave").length;
+  const unauthorisedCount = dateFilteredIncidents.filter(i => i.recordType === "unauthorised").length;
+
+  const filteredIncidents = dateFilteredIncidents.filter(item => {
+    if (recordFilter === "misbehave") return item.recordType === "misbehave";
+    if (recordFilter === "unauthorised") return item.recordType === "unauthorised";
     return true;
   });
 
@@ -6803,7 +7355,8 @@ function Audit({
 
   const resetAudit = () => {
     setAuditFrom("2025-06-16");
-    setAuditTo(new Date().toISOString().slice(0, 10));
+    setAuditTo(getLocalIsoDate());
+    setRecordFilter("all");
     setSelectedOfficerName(null);
   };
 
@@ -6839,7 +7392,7 @@ function Audit({
                   setSelectedOfficerName(null);
                 }}
               >
-                {tr("Misbehaviour Reports", "தவறான நடத்தை அறிக்கைகள்")}
+                {tr("Incident Records", "சம்பவப் பதிவுகள்")}
               </button>
               <button
                 type="button"
@@ -6872,23 +7425,46 @@ function Audit({
               />
             </Field>
           </div>
+          {activeTab === "misbehaviour" && (
+            <div className="audit-filter-row" style={{ marginTop: "10px" }}>
+              <button
+                type="button"
+                className={`audit-filter-btn ${recordFilter === "all" ? "active" : ""}`}
+                onClick={() => setRecordFilter("all")}
+              >
+                {tr(`All (${dateFilteredIncidents.length})`, `அனைத்தும் (${dateFilteredIncidents.length})`)}
+              </button>
+              <button
+                type="button"
+                className={`audit-filter-btn ${recordFilter === "misbehave" ? "active" : ""}`}
+                onClick={() => setRecordFilter("misbehave")}
+              >
+                {tr(`Misbehave (${misbehaveCount})`, `தவறான நடத்தை (${misbehaveCount})`)}
+              </button>
+              <button
+                type="button"
+                className={`audit-filter-btn ${recordFilter === "unauthorised" ? "active" : ""}`}
+                onClick={() => setRecordFilter("unauthorised")}
+              >
+                {tr(`Unauthorised (${unauthorisedCount})`, `அனுமதியற்றவை (${unauthorisedCount})`)}
+              </button>
+            </div>
+          )}
         </section>
 
         {activeTab === "misbehaviour" && (
           <>
             <div className="result-count">
-              <strong>{filteredMisbehaviour.length} {tr("results", "முடிவுகள்")}</strong>
+              <strong>{filteredIncidents.length} {tr("results", "முடிவுகள்")}</strong>
             </div>
-            <div className="alert-list">
-              {filteredMisbehaviour.map(report => (
-                <ReportAlertCard
-                  key={report.report_id}
-                  report={report}
-                  onOpen={item => setSelectedReport(item)}
-                />
-              ))}
-            </div>
-            {filteredMisbehaviour.length === 0 && (
+            {filteredIncidents.length > 0 && (
+              <UnifiedIncidentTable
+                rows={filteredIncidents}
+                onOpenReport={report => setSelectedReport(report)}
+                onOpenAccessRow={row => setSelectedAccessRow(row)}
+              />
+            )}
+            {filteredIncidents.length === 0 && (
               <div className="empty-state">
                 <FileClock size={25} />
                 <strong>{tr("No matching records", "பொருந்தும் பதிவுகள் இல்லை")}</strong>
@@ -6939,6 +7515,13 @@ function Audit({
           }}
         />
       )}
+      {selectedAccessRow && (
+        <UnauthorizedEntryDetailModal
+          row={selectedAccessRow}
+          reviews={reviews}
+          onClose={() => setSelectedAccessRow(null)}
+        />
+      )}
     </>
   );
 }
@@ -6965,12 +7548,20 @@ function Alerts({
   const { isTamil, tr } = useLanguage();
   const currentLogs = logs ?? logRows;
   const alertRows = currentLogs.filter(row => {
-    // Unauthorised notifications and records are visible to CSO only
-    if (role !== "cso") return false;
+    // Unauthorised notifications and records are visible to CSO and Supervisor
+    if (role !== "cso" && role !== "supervisor") return false;
     return row.accessCategory === "Unauthorized";
   });
   const [readKeys, setReadKeys] = useState<string[]>([]);
   const [alertOrder, setAlertOrder] = useState(() => alertRows.map(recordKey));
+  useEffect(() => {
+    const validKeys = alertRows.map(recordKey);
+    setAlertOrder(prev => {
+      const kept = prev.filter(k => validKeys.includes(k));
+      const added = validKeys.filter(k => !kept.includes(k));
+      return [...added, ...kept];
+    });
+  }, [logs, role]);
   const [selected, setSelected] = useState<LogRecord | null>(null);
   const [dialog, setDialog] = useState<"unauthorised" | "revoke" | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -6995,7 +7586,7 @@ function Alerts({
       fetchReports()
         .then(data => {
           if (Array.isArray(data)) {
-            if (role === "manager" || role === "supervisor") {
+            if (role === "manager") {
               setReportsList(data.filter(r => r.classification === "AUTHORISED"));
             } else {
               setReportsList(data);
@@ -7462,8 +8053,8 @@ function Alerts({
           );
         })()}
         <section className="info-card action-history"><div className="card-kicker"><History size={15} />{tr("ACTION HISTORY", "நடவடிக்கை வரலாறு")}</div><div className="history-list"><div><i><Shield size={13} /></i><p><strong>{tr("Original event recorded", "அசல் நிகழ்வு பதிவு செய்யப்பட்டது")}</strong><span>{selected.guard} · {selected.guardNumber}</span><small>{selected.dateTime.replace("T", " ")} · {selected.block}</small></p></div>{review.actions.map((action, index) => <div key={`${action.timestamp}${index}`}><i className={action.type === "Unauthorised" ? "danger-history" : ""}>{action.type === "Verified" || action.type === "Authorised" || action.type === "Revoked" ? <Check size={13} /> : <ShieldAlert size={13} />}</i><p><strong>{translateStatusText(isTamil, action.type)}</strong><span>{action.actor} · {action.actorNumber}</span><small>{action.timestamp}{action.reason ? ` · ${action.reason}` : ""}</small>{action.full_name && <small className="action-history-details">{tr("Name", "பெயர்")}: {action.full_name} · {tr("Contact", "தொடர்பு")}: {action.contact_number || "N/A"} · {tr("Location", "இடம்")}: {action.location || "N/A"}{action.purpose ? ` · ${tr("Purpose", "நோக்கம்")}: ${action.purpose}` : ""}</small>}</p></div>)}</div></section>
-        {role === "cso" && (
-          <div className="review-actions two-actions">
+        {(role === "cso" || role === "supervisor") && (
+          <div className={`review-actions ${role === "cso" ? "two-actions" : ""}`}>
             <Button
               variant="warning"
               onClick={() => openIncidentDialog("unauthorised")}
@@ -7472,13 +8063,15 @@ function Alerts({
             >
               {tr("Unauthorized", "அனுமதியற்றது")}
             </Button>
-            <Button
-              onClick={() => openIncidentDialog("revoke")}
-              icon={<ShieldCheck size={16} />}
-              disabled={review.status === "Revoked"}
-            >
-              {tr("Revoke", "ரத்து செய்")}
-            </Button>
+            {role === "cso" && (
+              <Button
+                onClick={() => openIncidentDialog("revoke")}
+                icon={<ShieldCheck size={16} />}
+                disabled={review.status === "Revoked"}
+              >
+                {tr("Revoke", "ரத்து செய்")}
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -7613,33 +8206,44 @@ function Alerts({
     : requestsList.filter(r => r.status === "Replied").length;
 
   return <>
-    <TopBar
-      title={
-        role === "admin"
-          ? "Admin Notifications"
-          : role === "manager"
-          ? "Manager Notifications"
-          : role === "staff"
-          ? "Staff alerts"
-          : role === "cso"
-          ? "Alerts"
-          : tr("Security alerts", "பாதுகாப்பு எச்சரிக்கைகள்")
-      }
-      subtitle={
-        role === "admin"
-          ? "Campus Security & Management Requests"
-          : role === "manager"
-          ? "Institutional Requests & Super Admin Replies"
-          : role === "supervisor"
-          ? ""
-          : role === "cso"
-          ? "All institutions · CSO review"
-          : tr("Relevant to your assigned scope", "உங்கள் ஒதுக்கப்பட்ட பகுதிக்கு உரியது")
-      }
-      back={back}
-      action={<button className="text-action" onClick={markAllRead}>{readKeys.length === alertRows.length ? tr("All read", "அனைத்தும் படித்தவை") : tr("Mark read", "படித்ததாகக் குறி")}</button>}
-    />
-    <div className="page-content">
+    {role === "cso" ? (
+      <div className="cso-web-page-head">
+        <div className="cso-web-toolbar-card">
+          <div className="cso-toolbar-title-group">
+            <h2>Alerts &amp; Escalations</h2>
+            <p>Review all unauthorised entries and escalations across institutions.</p>
+          </div>
+          <button type="button" className="cso-bulk-toggle-btn" onClick={markAllRead}>
+            <Check size={14} />
+            {readKeys.length === alertRows.length ? tr("All read", "அனைத்தும் படித்தவை") : tr("Mark all read", "படித்ததாகக் குறி")}
+          </button>
+        </div>
+      </div>
+    ) : (
+      <TopBar
+        title={
+          role === "admin"
+            ? "Admin Notifications"
+            : role === "manager"
+            ? "Manager Notifications"
+            : role === "staff"
+            ? "Staff alerts"
+            : tr("Security alerts", "பாதுகாப்பு எச்சரிக்கைகள்")
+        }
+        subtitle={
+          role === "admin"
+            ? "Campus Security & Management Requests"
+            : role === "manager"
+            ? "Institutional Requests & Super Admin Replies"
+            : role === "supervisor"
+            ? ""
+            : tr("Relevant to your assigned scope", "உங்கள் ஒதுக்கப்பட்ட பகுதிக்கு உரியது")
+        }
+        back={back}
+        action={<button className="text-action" onClick={markAllRead}>{readKeys.length === alertRows.length ? tr("All read", "அனைத்தும் படித்தவை") : tr("Mark read", "படித்ததாகக் குறி")}</button>}
+      />
+    )}
+    <div className={`page-content ${role === "cso" ? "cso-web-page cso-alerts-web-page" : ""}`}>
       {role === "admin" && (
         <div style={{ display: "flex", gap: "8px", margin: "0 0 12px 0", overflowX: "auto" }}>
           <button
@@ -7819,7 +8423,7 @@ function Alerts({
           >
             {tr(`Misbehaviour (${reportsList.length})`, `தவறான நடத்தை (${reportsList.length})`)}
           </button>
-          {role === "cso" && (
+          {(role === "cso" || role === "supervisor") && (
             <button
               type="button"
               className={`filter-chip ${reportFilter === "alerts" ? "active" : ""}`}
@@ -7840,7 +8444,7 @@ function Alerts({
         </div>
       )}
 
-      {role === "cso" && (
+      {(role === "cso" || role === "supervisor") && (
         <div className="notification-legend"><span><i />{tr("Unread", "படிக்காதவை")}</span><strong>{alertRows.filter(row => reviewFor(reviews, row).status === "Pending Verification").length} {tr("pending verification", "சரிபார்ப்பு நிலுவையில்")}</strong></div>
       )}
 
@@ -7966,7 +8570,15 @@ function Alerts({
             >
               {hasPhoto ? (
                 <div className="alert-intruder-col photo-ring-unauthorised">
-                  <img src={row.photo} alt="Captured Intruder" className="alert-intruder-photo" />
+                  <img
+                    src={row.photo}
+                    alt="Captured Intruder"
+                    className="alert-intruder-photo"
+                    onError={e => {
+                      const img = e.currentTarget as HTMLImageElement;
+                      img.style.display = "none";
+                    }}
+                  />
                 </div>
               ) : (
                 <div className="alert-symbol blue-bg">
@@ -8338,19 +8950,584 @@ function PersonAnalyticsPieCard({
   );
 }
 
+function CsoOverviewDashboard({
+  reportsList,
+  accessRows,
+  logs,
+  reviews,
+  loading,
+  onOpenScan,
+}: {
+  reportsList: SecurityReport[];
+  accessRows: any[] | null;
+  logs: LogRecord[];
+  reviews: Record<string, ReviewRecord>;
+  loading: boolean;
+  onOpenScan: () => void;
+}) {
+  const [selectedSector, setSelectedSector] = useState<"unauthorised" | "misbehave" | null>(null);
+  const [hoveredSector, setHoveredSector] = useState<"unauthorised" | "misbehave" | null>(null);
+  const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
+  const [trendRangeDays, setTrendRangeDays] = useState<7 | 14 | 30>(7);
+  const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
+  const [localReports, setLocalReports] = useState<SecurityReport[] | null>(null);
+  const [selectedReport, setSelectedReport] = useState<SecurityReport | null>(null);
+  const [selectedAccessRow, setSelectedAccessRow] = useState<LogRecord | null>(null);
+
+  const effectiveReports = localReports ?? reportsList;
+
+  const mergedUnauthorizedEntries = useMemo(() => {
+    const byKey = new Map<string, LogRecord>();
+    const dbUnauth = Array.isArray(accessRows)
+      ? accessRows
+          .filter(
+            (item: any) =>
+              item.verification_status === "Unauthorized" ||
+              item.review_status === "Unauthorised",
+          )
+          .map(mapBackendAccessLogToRecord)
+      : [];
+    const localUnauth = logs.filter(
+      row =>
+        row.accessCategory === "Unauthorized" ||
+        isRowUnauthorized(row, reviewFor(reviews, row)),
+    );
+    [...dbUnauth, ...localUnauth].forEach(row => {
+      const k = recordKey(row);
+      const existing = byKey.get(k);
+      if (!existing) {
+        byKey.set(k, row);
+      } else if (!existing.photo && row.photo) {
+        byKey.set(k, { ...existing, photo: row.photo });
+      }
+    });
+    return Array.from(byKey.values());
+  }, [accessRows, logs, reviews]);
+
+  const allIncidentRows = useMemo(
+    () => buildUnifiedIncidentRows(effectiveReports, mergedUnauthorizedEntries, reviews),
+    [effectiveReports, mergedUnauthorizedEntries, reviews],
+  );
+
+  const unauthRows = useMemo(
+    () => allIncidentRows.filter(item => item.recordType === "unauthorised"),
+    [allIncidentRows],
+  );
+  const misbehaveRows = useMemo(
+    () => allIncidentRows.filter(item => item.recordType === "misbehave"),
+    [allIncidentRows],
+  );
+
+  const unauthCount = unauthRows.length;
+  const misbehaveCount = misbehaveRows.length;
+  const totalRecords = unauthCount + misbehaveCount;
+  const unauthPct = totalRecords > 0 ? (unauthCount / totalRecords) * 100 : 0;
+  const misbehavePct = totalRecords > 0 ? 100 - unauthPct : 0;
+
+  // Pie chart wedge helper (cx=110, cy=110, R=92)
+  const buildPieWedge = (startDeg: number, endDeg: number, r = 92) => {
+    const rad = (deg: number) => ((deg - 90) * Math.PI) / 180;
+    const x1 = 110 + r * Math.cos(rad(startDeg));
+    const y1 = 110 + r * Math.sin(rad(startDeg));
+    const x2 = 110 + r * Math.cos(rad(endDeg));
+    const y2 = 110 + r * Math.sin(rad(endDeg));
+    const largeArc = endDeg - startDeg > 180 ? 1 : 0;
+    return `M 110 110 L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
+  };
+
+  const unauthAngle = totalRecords > 0 ? (unauthCount / totalRecords) * 360 : 0;
+
+  const toggleSector = (sector: "unauthorised" | "misbehave") => {
+    setSelectedSector(prev => (prev === sector ? null : sector));
+  };
+
+  const activeDonutInfo = hoveredSector === "unauthorised"
+    ? { label: "Unauthorised", count: unauthCount, pct: `${unauthPct.toFixed(1)}%`, color: "#0b5ed7" }
+    : hoveredSector === "misbehave"
+    ? { label: "Misbehave", count: misbehaveCount, pct: `${misbehavePct.toFixed(1)}%`, color: "#f59e0b" }
+    : null;
+
+  // Trend chart data anchored on latest real activity date (or today) so recent records always plot cleanly
+  const trendData = useMemo(() => {
+    const todayIso = getLocalIsoDate();
+    const dates = allIncidentRows.map(r => r.dateIso).filter(Boolean).sort();
+    const latestIso = dates.length > 0 && dates[dates.length - 1] > todayIso ? dates[dates.length - 1] : todayIso;
+    const [yy, mm, dd] = latestIso.split("-").map(Number);
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    const countsByDate = new Map<string, { unauth: number; mis: number }>();
+    allIncidentRows.forEach(row => {
+      if (!row.dateIso) return;
+      const cur = countsByDate.get(row.dateIso) || { unauth: 0, mis: 0 };
+      if (row.recordType === "unauthorised") cur.unauth += 1;
+      else cur.mis += 1;
+      countsByDate.set(row.dateIso, cur);
+    });
+
+    const series: { iso: string; label: string; unauth: number; mis: number }[] = [];
+    for (let i = trendRangeDays - 1; i >= 0; i -= 1) {
+      const dt = new Date(yy, (mm || 1) - 1, (dd || 1) - i);
+      const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+      const bucket = countsByDate.get(iso) || { unauth: 0, mis: 0 };
+      series.push({
+        iso,
+        label: `${months[dt.getMonth()]} ${dt.getDate()}`,
+        unauth: bucket.unauth,
+        mis: bucket.mis,
+      });
+    }
+    return series;
+  }, [allIncidentRows, trendRangeDays]);
+
+  const rawMax = Math.max(4, ...trendData.map(d => Math.max(d.unauth, d.mis)));
+  const yStep = Math.max(1, Math.ceil(rawMax / 4));
+  const yCeiling = yStep * 4;
+  const yTicks = [0, yStep, yStep * 2, yStep * 3, yStep * 4];
+
+  const plotLeft = 40;
+  const plotRight = 522;
+  const plotTop = 18;
+  const plotBottom = 182;
+  const plotW = plotRight - plotLeft;
+  const plotH = plotBottom - plotTop;
+
+  const toChartPoints = (vals: number[]) =>
+    vals.map((v, i) => ({
+      x: vals.length > 1 ? plotLeft + (i / (vals.length - 1)) * plotW : plotLeft + plotW / 2,
+      y: plotBottom - (yCeiling > 0 ? (v / yCeiling) * plotH : 0),
+    }));
+
+  const buildSmoothLine = (pts: { x: number; y: number }[]) => {
+    if (pts.length === 0) return "";
+    if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y}`;
+    let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const midX = (p1.x + p2.x) / 2;
+      d += ` C ${midX.toFixed(1)} ${p1.y.toFixed(1)}, ${midX.toFixed(1)} ${p2.y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+    }
+    return d;
+  };
+
+  const unauthPts = toChartPoints(trendData.map(d => d.unauth));
+  const misPts = toChartPoints(trendData.map(d => d.mis));
+  const unauthPath = buildSmoothLine(unauthPts);
+  const misPath = buildSmoothLine(misPts);
+  const unauthArea = unauthPts.length > 1
+    ? `${unauthPath} L ${unauthPts[unauthPts.length - 1].x.toFixed(1)} ${plotBottom} L ${unauthPts[0].x.toFixed(1)} ${plotBottom} Z`
+    : "";
+  const misArea = misPts.length > 1
+    ? `${misPath} L ${misPts[misPts.length - 1].x.toFixed(1)} ${plotBottom} L ${misPts[0].x.toFixed(1)} ${plotBottom} Z`
+    : "";
+
+  const labelStep = trendRangeDays === 7 ? 1 : trendRangeDays === 14 ? 2 : 5;
+  const selectedRows = selectedSector === "unauthorised"
+    ? unauthRows
+    : selectedSector === "misbehave"
+    ? misbehaveRows
+    : [];
+
+  return (
+    <div className="page-content web-dashboard cso-overview-shell">
+      <div className="cso-overview-scan-bar">
+        <button
+          type="button"
+          className="cso-primary-toolbar-btn cso-overview-scan-btn"
+          onClick={onOpenScan}
+          aria-label="Open camera face scan"
+        >
+          <Camera size={16} />
+          <span>Scan Face</span>
+        </button>
+      </div>
+      <div className="cso-overview-charts-grid">
+        {/* Left Card: Interactive Pie Chart */}
+        <section className="cso-overview-card cso-donut-card" aria-label="Incident Distribution Pie Chart">
+          <div className="cso-overview-card-head">
+            <div className="cso-trend-title-row">
+              <span className="cso-trend-icon">
+                <PieChart size={17} />
+              </span>
+              <h3>Incident Distribution</h3>
+            </div>
+            {selectedSector ? (
+              <button
+                type="button"
+                className="cso-clear-pill-btn"
+                onClick={() => setSelectedSector(null)}
+              >
+                Clear filter
+              </button>
+            ) : (
+              <span className="cso-hint-tag">Click slice to filter</span>
+            )}
+          </div>
+
+          <div className="cso-donut-body">
+            <div
+              className="cso-donut-svg-wrap"
+              onMouseLeave={() => {
+                setHoveredSector(null);
+                setTooltipPos(null);
+              }}
+            >
+              <svg className="cso-donut-svg" viewBox="0 0 220 220" role="img" aria-label="Unauthorised vs Misbehave pie chart">
+                {totalRecords === 0 && <circle cx="110" cy="110" r="92" fill="#e2e8f0" />}
+
+                {totalRecords > 0 && unauthCount > 0 && misbehaveCount === 0 && (
+                  <circle
+                    cx="110"
+                    cy="110"
+                    r="92"
+                    fill="#0b5ed7"
+                    className={`cso-donut-slice ${selectedSector === "unauthorised" ? "selected" : ""}`}
+                    onClick={() => toggleSector("unauthorised")}
+                    onMouseEnter={() => setHoveredSector("unauthorised")}
+                    onMouseMove={e => {
+                      const r = e.currentTarget.closest(".cso-donut-svg-wrap")?.getBoundingClientRect();
+                      if (r) setTooltipPos({ x: e.clientX - r.left, y: e.clientY - r.top });
+                    }}
+                  />
+                )}
+
+                {totalRecords > 0 && misbehaveCount > 0 && unauthCount === 0 && (
+                  <circle
+                    cx="110"
+                    cy="110"
+                    r="92"
+                    fill="#f59e0b"
+                    className={`cso-donut-slice ${selectedSector === "misbehave" ? "selected" : ""}`}
+                    onClick={() => toggleSector("misbehave")}
+                    onMouseEnter={() => setHoveredSector("misbehave")}
+                    onMouseMove={e => {
+                      const r = e.currentTarget.closest(".cso-donut-svg-wrap")?.getBoundingClientRect();
+                      if (r) setTooltipPos({ x: e.clientX - r.left, y: e.clientY - r.top });
+                    }}
+                  />
+                )}
+
+                {totalRecords > 0 && unauthCount > 0 && misbehaveCount > 0 && (
+                  <>
+                    <path
+                      d={buildPieWedge(0, unauthAngle)}
+                      fill="#0b5ed7"
+                      stroke="#ffffff"
+                      strokeWidth="2.5"
+                      strokeLinejoin="round"
+                      className={`cso-donut-slice ${
+                        selectedSector === "unauthorised"
+                          ? "selected"
+                          : selectedSector === "misbehave" || hoveredSector === "misbehave"
+                          ? "dimmed"
+                          : ""
+                      }`}
+                      onClick={() => toggleSector("unauthorised")}
+                      onMouseEnter={() => setHoveredSector("unauthorised")}
+                      onMouseMove={e => {
+                        const r = e.currentTarget.closest(".cso-donut-svg-wrap")?.getBoundingClientRect();
+                        if (r) setTooltipPos({ x: e.clientX - r.left, y: e.clientY - r.top });
+                      }}
+                    />
+                    <path
+                      d={buildPieWedge(unauthAngle, 360)}
+                      fill="#f59e0b"
+                      stroke="#ffffff"
+                      strokeWidth="2.5"
+                      strokeLinejoin="round"
+                      className={`cso-donut-slice ${
+                        selectedSector === "misbehave"
+                          ? "selected"
+                          : selectedSector === "unauthorised" || hoveredSector === "unauthorised"
+                          ? "dimmed"
+                          : ""
+                      }`}
+                      onClick={() => toggleSector("misbehave")}
+                      onMouseEnter={() => setHoveredSector("misbehave")}
+                      onMouseMove={e => {
+                        const r = e.currentTarget.closest(".cso-donut-svg-wrap")?.getBoundingClientRect();
+                        if (r) setTooltipPos({ x: e.clientX - r.left, y: e.clientY - r.top });
+                      }}
+                    />
+                  </>
+                )}
+              </svg>
+
+              {activeDonutInfo && tooltipPos && (
+                <div
+                  className="cso-pie-tooltip"
+                  role="tooltip"
+                  style={{
+                    left: `${Math.min(Math.max(tooltipPos.x, 48), 165)}px`,
+                    top: `${Math.max(tooltipPos.y - 12, 6)}px`,
+                  }}
+                >
+                  <span className="cso-pie-dot" style={{ background: activeDonutInfo.color }} />
+                  <div>
+                    <strong>{activeDonutInfo.label}</strong>
+                    <span>{activeDonutInfo.count} ({activeDonutInfo.pct})</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="cso-donut-legend">
+              <button
+                type="button"
+                className={`cso-donut-legend-row ${selectedSector === "unauthorised" ? "active blue" : ""}`}
+                onClick={() => toggleSector("unauthorised")}
+                onMouseEnter={() => setHoveredSector("unauthorised")}
+                onMouseLeave={() => setHoveredSector(null)}
+              >
+                <span className="cso-legend-swatch blue" />
+                <span className="cso-legend-name">Unauthorised</span>
+                <strong className="cso-legend-metric">
+                  {unauthCount} <em>({unauthPct.toFixed(1)}%)</em>
+                </strong>
+              </button>
+
+              <button
+                type="button"
+                className={`cso-donut-legend-row ${selectedSector === "misbehave" ? "active amber" : ""}`}
+                onClick={() => toggleSector("misbehave")}
+                onMouseEnter={() => setHoveredSector("misbehave")}
+                onMouseLeave={() => setHoveredSector(null)}
+              >
+                <span className="cso-legend-swatch amber" />
+                <span className="cso-legend-name">Misbehave</span>
+                <strong className="cso-legend-metric">
+                  {misbehaveCount} <em>({misbehavePct.toFixed(1)}%)</em>
+                </strong>
+              </button>
+
+              <div className="cso-pie-total-row">
+                <span>Total Records</span>
+                <strong>{loading && totalRecords === 0 ? "…" : totalRecords}</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Right Card: Incident Trend Graph */}
+        <section className="cso-overview-card cso-trend-card" aria-label="Incident Trend Graph">
+          <div className="cso-overview-card-head">
+            <div className="cso-trend-title-row">
+              <span className="cso-trend-icon">
+                <TrendingUp size={18} />
+              </span>
+              <h3>Incident Trend</h3>
+            </div>
+            <select
+              className="cso-trend-select"
+              value={trendRangeDays}
+              onChange={e => setTrendRangeDays(Number(e.target.value) as 7 | 14 | 30)}
+              aria-label="Select trend window"
+            >
+              <option value={7}>Last 7 Days</option>
+              <option value={14}>Last 14 Days</option>
+              <option value={30}>Last 30 Days</option>
+            </select>
+          </div>
+
+          <div className="cso-trend-svg-wrap" onMouseLeave={() => setHoveredDayIdx(null)}>
+            <svg viewBox="0 0 540 220" className="cso-trend-svg" role="img" aria-label="Daily Unauthorised and Misbehave trend">
+              <defs>
+                <linearGradient id="csoTrendBlueGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#0b5ed7" stopOpacity="0.20" />
+                  <stop offset="100%" stopColor="#0b5ed7" stopOpacity="0.01" />
+                </linearGradient>
+                <linearGradient id="csoTrendAmberGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.16" />
+                  <stop offset="100%" stopColor="#f59e0b" stopOpacity="0.01" />
+                </linearGradient>
+              </defs>
+
+              {yTicks.map(tick => {
+                const y = plotBottom - (yCeiling > 0 ? (tick / yCeiling) * plotH : 0);
+                return (
+                  <g key={tick}>
+                    <line
+                      x1={plotLeft}
+                      y1={y}
+                      x2={plotRight}
+                      y2={y}
+                      stroke={tick === 0 ? "#cbd5e1" : "#eef2f7"}
+                      strokeWidth="1"
+                    />
+                    <text
+                      x={plotLeft - 10}
+                      y={y}
+                      textAnchor="end"
+                      dominantBaseline="central"
+                      className="cso-trend-axis-label"
+                    >
+                      {tick}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {unauthArea && <path d={unauthArea} fill="url(#csoTrendBlueGrad)" />}
+              {misArea && <path d={misArea} fill="url(#csoTrendAmberGrad)" />}
+              {unauthPath && <path d={unauthPath} fill="none" stroke="#0b5ed7" strokeWidth="2.5" strokeLinecap="round" />}
+              {misPath && <path d={misPath} fill="none" stroke="#f59e0b" strokeWidth="2.3" strokeLinecap="round" />}
+
+              {trendData.map((d, i) => {
+                const showTick = i % labelStep === 0 || i === trendData.length - 1;
+                const ux = unauthPts[i]?.x ?? plotLeft;
+                const uy = unauthPts[i]?.y ?? plotBottom;
+                const my = misPts[i]?.y ?? plotBottom;
+                const active = hoveredDayIdx === i;
+                return (
+                  <g key={d.iso}>
+                    {active && (
+                      <line
+                        x1={ux}
+                        y1={plotTop}
+                        x2={ux}
+                        y2={plotBottom}
+                        stroke="#cbd5e1"
+                        strokeDasharray="3 3"
+                        strokeWidth="1"
+                      />
+                    )}
+                    <circle
+                      cx={ux}
+                      cy={uy}
+                      r={active ? 5 : 3.5}
+                      fill="#0b5ed7"
+                      stroke="#ffffff"
+                      strokeWidth="1.5"
+                    />
+                    <circle
+                      cx={ux}
+                      cy={my}
+                      r={active ? 5 : 3.5}
+                      fill="#f59e0b"
+                      stroke="#ffffff"
+                      strokeWidth="1.5"
+                    />
+                    {showTick && (
+                      <text
+                        x={ux}
+                        y={plotBottom + 18}
+                        textAnchor="middle"
+                        className="cso-trend-axis-label"
+                      >
+                        {d.label}
+                      </text>
+                    )}
+                    <rect
+                      x={ux - Math.max(10, plotW / (trendData.length * 2))}
+                      y={plotTop}
+                      width={Math.max(20, plotW / trendData.length)}
+                      height={plotH}
+                      fill="transparent"
+                      style={{ cursor: "pointer" }}
+                      onMouseEnter={() => setHoveredDayIdx(i)}
+                    />
+                  </g>
+                );
+              })}
+            </svg>
+
+            {hoveredDayIdx !== null && trendData[hoveredDayIdx] && (
+              <div className="cso-trend-tooltip">
+                <strong>{trendData[hoveredDayIdx].label}</strong>
+                <span>Unauthorised: <b>{trendData[hoveredDayIdx].unauth}</b></span>
+                <span>Misbehave: <b>{trendData[hoveredDayIdx].mis}</b></span>
+              </div>
+            )}
+          </div>
+
+          <div className="cso-trend-legend">
+            <span><i className="blue" />Unauthorised</span>
+            <span><i className="amber" />Misbehave</span>
+          </div>
+        </section>
+      </div>
+
+      {/* Conditional Table Shown ONLY when a Pie Sector is Clicked */}
+      {selectedSector && (
+        <section className="cso-overview-card cso-overview-drilldown-card" aria-label="Selected Sector Records">
+          <div className="cso-drilldown-head">
+            <div className="cso-drilldown-title">
+              <FileText size={17} />
+              <h3>
+                {selectedSector === "unauthorised" ? "Unauthorised Records" : "Misbehave Records"}
+              </h3>
+              <Status tone={selectedSector === "unauthorised" ? "red" : "amber"}>
+                {selectedRows.length} {selectedRows.length === 1 ? "record" : "records"}
+              </Status>
+            </div>
+            <button
+              type="button"
+              className="cso-bulk-toggle-btn"
+              onClick={() => setSelectedSector(null)}
+            >
+              <X size={14} />
+              Close table
+            </button>
+          </div>
+
+          {selectedRows.length > 0 ? (
+            <UnifiedIncidentTable
+              rows={selectedRows}
+              tableClassName="audit-table supervisor-records-table cso-entries-table"
+              onOpenReport={report => setSelectedReport(report)}
+              onOpenAccessRow={row => setSelectedAccessRow(row)}
+            />
+          ) : (
+            <div className="empty-state">
+              <FileClock size={24} />
+              <strong>No records in this sector</strong>
+              <span>Try clicking another sector on the chart.</span>
+            </div>
+          )}
+        </section>
+      )}
+
+      {selectedReport && (
+        <ReportDetailModal
+          report={selectedReport}
+          role="cso"
+          onClose={() => setSelectedReport(null)}
+          onReportUpdated={updated => {
+            setLocalReports(prev =>
+              (prev ?? effectiveReports).map(item =>
+                item.report_id === updated.report_id ? updated : item,
+              ),
+            );
+            setSelectedReport(updated);
+          }}
+        />
+      )}
+      {selectedAccessRow && (
+        <UnauthorizedEntryDetailModal
+          row={selectedAccessRow}
+          reviews={reviews}
+          onClose={() => setSelectedAccessRow(null)}
+        />
+      )}
+    </div>
+  );
+}
+
 function OversightHome({
   role,
   go,
   logs,
+  reviews = {},
 }: {
   role: "cso" | "manager";
   go: (screen: Screen) => void;
   logs?: LogRecord[];
+  reviews?: Record<string, ReviewRecord>;
 }) {
   const cso = role === "cso";
   const [reportsList, setReportsList] = useState<SecurityReport[]>([]);
   const [accessRows, setAccessRows] = useState<any[] | null>(null);
-  const [loadingStats, setLoadingStats] = useState(false);
+  const [loadingStats, setLoadingStats] = useState(true);
 
   // Manager dashboard date filters
   const [managerDatePreset, setManagerDatePreset] = useState<"today" | "week" | "month" | "custom">("today");
@@ -8359,7 +9536,6 @@ function OversightHome({
 
   useEffect(() => {
     let active = true;
-    setLoadingStats(true);
     (async () => {
       const session = await getStoredSession();
       const token = session?.token || (() => {
@@ -8387,7 +9563,7 @@ function OversightHome({
     return () => {
       active = false;
     };
-  }, [role, logs]);
+  }, [role]);
 
   const currentLogs = logs ?? logRows;
 
@@ -8489,9 +9665,20 @@ function OversightHome({
     return uniqueReported.size;
   })();
 
-  const stats = cso
-    ? [["8,426", "Authorized"], ["27", "Unauthorized"]]
-    : [["1,842", "Authorized"]];
+  if (cso) {
+    return (
+      <CsoOverviewDashboard
+        reportsList={reportsList}
+        accessRows={accessRows}
+        logs={currentLogs}
+        reviews={reviews}
+        loading={loadingStats}
+        onOpenScan={() => go("scan")}
+      />
+    );
+  }
+
+  const stats = [["1,842", "Authorized"]];
   return (
     <div className="page-content web-dashboard">
       <div className="web-dashboard-top">
@@ -9039,13 +10226,17 @@ function Worklog({
     );
   }
 
+  const uniqueCsoOfficers = new Set(rows.map(item => item.officerId || item.name)).size;
+
   return (
     <>
-      <TopBar
-        title={studentAffairsScope ? "Officer workload" : (securityOversightScope || csoScope) ? "Worklog" : "User worklog"}
-        subtitle={studentAffairsScope ? "Campus Supervisors & security" : csoScope ? "All institutions · Security oversight" : securityOversightScope ? "Institution B · Security personnel" : "Entries & timing"}
-        back={() => go("home")}
-      />
+      {!csoScope && (
+        <TopBar
+          title={studentAffairsScope ? "Officer workload" : securityOversightScope ? "Worklog" : "User worklog"}
+          subtitle={studentAffairsScope ? "Campus Supervisors & security" : securityOversightScope ? "Institution B · Security personnel" : "Entries & timing"}
+          back={() => go("home")}
+        />
+      )}
       <div className="page-content">
         {scope === "admin" && (
           <section className="day-tiles" aria-label="Today's activity">
@@ -9060,14 +10251,32 @@ function Worklog({
             </div>
           </section>
         )}
-        {scope !== "admin" && (
+        {csoScope ? (
+          <div className="cso-kpi-grid three">
+            <div className="cso-kpi-card">
+              <span className="cso-kpi-label">WORKLOG SESSIONS</span>
+              <strong>{rows.length}</strong>
+              <small>Filtered shift entries</small>
+            </div>
+            <div className="cso-kpi-card auth">
+              <span className="cso-kpi-label">TOTAL LOGGED TIME</span>
+              <strong>{formatDuration(totalMinutes)}</strong>
+              <small>Cumulative active hours</small>
+            </div>
+            <div className="cso-kpi-card pending">
+              <span className="cso-kpi-label">PERSONNEL TRACKED</span>
+              <strong>{uniqueCsoOfficers}</strong>
+              <small>Security, supervisors &amp; staff</small>
+            </div>
+          </div>
+        ) : scope !== "admin" ? (
           <div className="login-summary">
-            <div><strong>{rows.length}</strong><span>{(securityOversightScope || csoScope) ? "Worklog sessions" : studentAffairsScope ? "Officer entries" : "User entries"}</span></div>
+            <div><strong>{rows.length}</strong><span>{securityOversightScope ? "Worklog sessions" : studentAffairsScope ? "Officer entries" : "User entries"}</span></div>
             <div><strong>{formatDuration(totalMinutes)}</strong><span>Total logged time</span></div>
           </div>
-        )}
-        <section className="filter-panel login-filter worklog-filter">
-          <div className={`filter-fields ${securityOversightScope ? "single-field" : ""}`}>
+        ) : null}
+        <section className={`filter-panel login-filter worklog-filter ${csoScope ? "cso-web-filter-card" : ""}`}>
+          <div className={`filter-fields ${securityOversightScope ? "single-field" : ""} ${csoScope ? "cso-worklog-filter-grid" : ""}`}>
             <Field label="Designation">
               <select value={roleFilter} onChange={event => setRoleFilter(event.target.value)}>
                 <option>All designations</option>
@@ -9097,22 +10306,49 @@ function Worklog({
                 </select>
               </Field>
             )}
+            {csoScope && (
+              <>
+                <Field label="From Date">
+                  <input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} />
+                </Field>
+                <Field label="To Date">
+                  <input type="date" value={toDate} onChange={event => setToDate(event.target.value)} />
+                </Field>
+                <div className="cso-filter-reset-cell">
+                  <button
+                    type="button"
+                    className="cso-bulk-toggle-btn"
+                    onClick={() => {
+                      setRoleFilter("All designations");
+                      setInstitutionFilter("All institutions");
+                      setFromDate("2025-06-16");
+                      setToDate(getLocalIsoDate());
+                    }}
+                  >
+                    <RefreshCw size={14} />
+                    Reset
+                  </button>
+                </div>
+              </>
+            )}
           </div>
-          <div className="date-filter worklog-date-range">
-            <label>
-              <CalendarDays size={15} />
-              <span>From Date</span>
-              <input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} />
-            </label>
-            <span>to</span>
-            <label>
-              <CalendarDays size={15} />
-              <span>To Date</span>
-              <input type="date" value={toDate} onChange={event => setToDate(event.target.value)} />
-            </label>
-          </div>
+          {!csoScope && (
+            <div className="date-filter worklog-date-range">
+              <label>
+                <CalendarDays size={15} />
+                <span>From Date</span>
+                <input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} />
+              </label>
+              <span>to</span>
+              <label>
+                <CalendarDays size={15} />
+                <span>To Date</span>
+                <input type="date" value={toDate} onChange={event => setToDate(event.target.value)} />
+              </label>
+            </div>
+          )}
         </section>
-        <div className="worklog-section-head"></div>
+        {!csoScope && <div className="worklog-section-head"></div>}
         <SecurityWorklogTable
           rows={rows}
           scans={logRows}
@@ -9127,6 +10363,306 @@ function Worklog({
         )}
       </div>
     </>
+  );
+}
+
+function CsoEntries({
+  reviews,
+  logs,
+}: {
+  reviews: Record<string, ReviewRecord>;
+  logs?: LogRecord[];
+}) {
+  const [reports, setReports] = useState<SecurityReport[]>([]);
+  const [dbUnauthorizedLogs, setDbUnauthorizedLogs] = useState<LogRecord[]>([]);
+  const [typeFilter, setTypeFilter] = useState<"all" | "misbehave" | "unauthorised">("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [fromDate, setFromDate] = useState("2025-06-16");
+  const [toDate, setToDate] = useState(() => getLocalIsoDate());
+  const [selectedReport, setSelectedReport] = useState<SecurityReport | null>(null);
+  const [selectedAccessRow, setSelectedAccessRow] = useState<LogRecord | null>(null);
+
+  const currentLogs = logs ?? logRows;
+
+  useEffect(() => {
+    let active = true;
+    fetchReports()
+      .then(data => {
+        if (active && Array.isArray(data)) {
+          setReports(data);
+        }
+      })
+      .catch(() => {});
+
+    (async () => {
+      try {
+        const stored = await getStoredSession();
+        const token = stored?.token || localStorage.getItem("campus_token") || "";
+        const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+        const res = await fetch(`${API_BASE_URL}/api/v1/access-logs/?limit=300`, { headers });
+        if (!active || !res.ok) return;
+        const data = await res.json();
+        if (active && Array.isArray(data)) {
+          setDbUnauthorizedLogs(
+            data
+              .filter((item: any) => item.verification_status === "Unauthorized" || item.review_status === "Unauthorised")
+              .map(mapBackendAccessLogToRecord)
+          );
+        }
+      } catch {
+        // retain local entries fallback
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const mergedUnauthorizedEntries = useMemo(() => {
+    const byKey = new Map<string, LogRecord>();
+    const localUnauth = currentLogs.filter(
+      row => row.accessCategory === "Unauthorized" || isRowUnauthorized(row, reviewFor(reviews, row))
+    );
+    [...dbUnauthorizedLogs, ...localUnauth].forEach(row => {
+      const k = recordKey(row);
+      const existing = byKey.get(k);
+      if (!existing) {
+        byKey.set(k, row);
+      } else if (!existing.photo && row.photo) {
+        byKey.set(k, { ...existing, photo: row.photo });
+      }
+    });
+    return Array.from(byKey.values());
+  }, [dbUnauthorizedLogs, currentLogs, reviews]);
+
+  const allIncidentRows = useMemo(
+    () => buildUnifiedIncidentRows(reports, mergedUnauthorizedEntries, reviews),
+    [reports, mergedUnauthorizedEntries, reviews]
+  );
+
+  const dateFilteredRows = useMemo(
+    () =>
+      allIncidentRows.filter(item => {
+        if (item.dateIso && fromDate && item.dateIso < fromDate) return false;
+        if (item.dateIso && toDate && item.dateIso > toDate) return false;
+        return true;
+      }),
+    [allIncidentRows, fromDate, toDate]
+  );
+
+  const statusOptions = useMemo(
+    () => Array.from(new Set(allIncidentRows.map(item => item.statusLabel).filter(Boolean))),
+    [allIncidentRows]
+  );
+
+  const filteredRows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return dateFilteredRows.filter(item => {
+      if (typeFilter !== "all" && item.recordType !== typeFilter) return false;
+      if (statusFilter !== "all" && item.statusLabel !== statusFilter) return false;
+      if (
+        q &&
+        !`${item.name} ${item.subId} ${item.contact} ${item.location} ${item.reportedBy} ${item.details} ${item.statusLabel}`
+          .toLowerCase()
+          .includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [dateFilteredRows, typeFilter, statusFilter, query]);
+
+  const misbehaveCount = dateFilteredRows.filter(item => item.recordType === "misbehave").length;
+  const unauthorisedCount = dateFilteredRows.filter(item => item.recordType === "unauthorised").length;
+
+  const handleFromDateChange = (val: string) => {
+    setFromDate(val);
+    if (toDate && val > toDate) setToDate(val);
+  };
+
+  const handleToDateChange = (val: string) => {
+    setToDate(val);
+    if (fromDate && val < fromDate) setFromDate(val);
+  };
+
+  const resetFilters = () => {
+    setTypeFilter("all");
+    setStatusFilter("all");
+    setQuery("");
+    setFromDate("2025-06-16");
+    setToDate(getLocalIsoDate());
+  };
+
+  const handleExportCsv = () => {
+    const headers = [
+      "S.No",
+      "Type",
+      "Name",
+      "Contact",
+      "Location",
+      "Reported By",
+      "Details",
+      "Status",
+      "Date & Time",
+    ];
+    const esc = (val: string) => `"${(val || "").replace(/"/g, '""')}"`;
+    const csvLines = [headers.join(",")];
+    filteredRows.forEach((item, idx) => {
+      csvLines.push(
+        [
+          String(idx + 1),
+          esc(item.recordType === "unauthorised" ? "Unauthorised" : "Misbehave"),
+          esc(item.name),
+          esc(item.contact),
+          esc(item.location),
+          esc(item.reportedBy),
+          esc(item.details),
+          esc(item.statusLabel),
+          esc(item.displayDateTime),
+        ].join(",")
+      );
+    });
+    const blob = new Blob(["\uFEFF" + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    void saveOrShareBlob(
+      blob,
+      `cso_entries_${new Date().toISOString().slice(0, 10)}.csv`,
+      "text/csv;charset=utf-8;"
+    );
+  };
+
+  return (
+    <div className="page-content cso-web-page">
+      <section className="cso-web-toolbar-card">
+        <div className="cso-toolbar-title-group">
+          <h2>Campus Entries &amp; Incident Records</h2>
+          <p>Unified view of all Unauthorised entries and Misbehaviour reports across institutions.</p>
+        </div>
+        <button
+          type="button"
+          className="cso-primary-toolbar-btn"
+          onClick={handleExportCsv}
+          disabled={filteredRows.length === 0}
+        >
+          <Download size={15} />
+          Export CSV ({filteredRows.length})
+        </button>
+      </section>
+
+      <section className="filter-panel cso-web-filter-card cso-entries-filter-bar">
+        <div className="cso-entries-top-row">
+          <div className="audit-filter-row cso-type-pills">
+            <button
+              type="button"
+              className={`audit-filter-btn ${typeFilter === "all" ? "active" : ""}`}
+              onClick={() => setTypeFilter("all")}
+            >
+              All ({dateFilteredRows.length})
+            </button>
+            <button
+              type="button"
+              className={`audit-filter-btn ${typeFilter === "misbehave" ? "active" : ""}`}
+              onClick={() => setTypeFilter("misbehave")}
+            >
+              Misbehave ({misbehaveCount})
+            </button>
+            <button
+              type="button"
+              className={`audit-filter-btn ${typeFilter === "unauthorised" ? "active" : ""}`}
+              onClick={() => setTypeFilter("unauthorised")}
+            >
+              Unauthorised ({unauthorisedCount})
+            </button>
+          </div>
+          <div className="cso-entries-actions-right">
+            <div className="cso-inline-search">
+              <Search size={15} />
+              <input
+                type="text"
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                placeholder="Search person, location, reporter..."
+              />
+            </div>
+            <button type="button" className="cso-bulk-toggle-btn" onClick={resetFilters}>
+              <RefreshCw size={14} />
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <div className="filter-fields cso-entries-filter-grid">
+          <Field label="Status">
+            <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+              <option value="all">All Statuses</option>
+              {statusOptions.map(status => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="From Date">
+            <input
+              type="date"
+              value={fromDate}
+              max={toDate || undefined}
+              onChange={e => handleFromDateChange(e.target.value)}
+            />
+          </Field>
+          <Field label="To Date">
+            <input
+              type="date"
+              value={toDate}
+              min={fromDate || undefined}
+              onChange={e => handleToDateChange(e.target.value)}
+            />
+          </Field>
+        </div>
+      </section>
+
+      <div className="cso-entries-table-stack">
+        <div className="result-count cso-entries-result-bar">
+          <strong>{filteredRows.length} records shown</strong>
+          <span>Click any row to open full verification or report details.</span>
+        </div>
+
+        {filteredRows.length > 0 ? (
+          <UnifiedIncidentTable
+            rows={filteredRows}
+            tableClassName="audit-table supervisor-records-table cso-entries-table"
+            onOpenReport={report => setSelectedReport(report)}
+            onOpenAccessRow={row => setSelectedAccessRow(row)}
+          />
+        ) : (
+          <div className="empty-state">
+            <FileClock size={25} />
+            <strong>No matching entries found</strong>
+            <span>Try adjusting the search text, type filter, status, or date range.</span>
+          </div>
+        )}
+      </div>
+
+      {selectedReport && (
+        <ReportDetailModal
+          report={selectedReport}
+          role="cso"
+          onClose={() => setSelectedReport(null)}
+          onReportUpdated={updated => {
+            setReports(prev => prev.map(item => (item.report_id === updated.report_id ? updated : item)));
+            setSelectedReport(updated);
+          }}
+        />
+      )}
+      {selectedAccessRow && (
+        <UnauthorizedEntryDetailModal
+          row={selectedAccessRow}
+          reviews={reviews}
+          onClose={() => setSelectedAccessRow(null)}
+        />
+      )}
+    </div>
   );
 }
 
@@ -9163,42 +10699,7 @@ function CampusEntries({
       .then(res => (res.ok ? res.json() : null))
       .then((data: any[]) => {
         if (!active || !Array.isArray(data)) return;
-        const mapped: LogRecord[] = data.map((item: any) => {
-          const { dateTime: dt, time: timePart } = backendTimestampToLocal(item.timestamp);
-          const isDenied = item.verification_status === "Unauthorized" || item.review_status === "Unauthorised";
-          const actionTaken = (item.review_actions && item.review_actions.length > 0) ? item.review_actions[item.review_actions.length - 1].action_taken : undefined;
-          const address = (item.review_actions && item.review_actions.length > 0) ? item.review_actions[item.review_actions.length - 1].address : undefined;
-          const contactNumber = (item.review_actions && item.review_actions.length > 0) ? item.review_actions[item.review_actions.length - 1].contact_number : item.phone_number;
-          const loc = (item.review_actions && item.review_actions.length > 0) ? item.review_actions[item.review_actions.length - 1].location : item.location_block;
-          return {
-            initials: item.name ? item.name.split(" ").map((w: string) => w[0]).join("").slice(0, 2).toUpperCase() || "UP" : "UP",
-            name: item.name || "Unrecognized person",
-            id: item.identifier_value || "Not available",
-            institution: "SRM GROUP OF INSTITUTIONS TRICHY",
-            department: item.department || "Not available",
-            block: loc || "Main Gate",
-            time: timePart,
-            dateTime: dt,
-            event: isDenied ? "Denied" : "Entry",
-            tone: isDenied ? "red" : "green",
-            personType: item.person_type === "Unauthorized" ? "Unauthorised" : (item.person_type as any) || "Student",
-            category: isDenied ? "Unauthorised visitor" : "Internal · Institution B",
-            accessCategory: isDenied ? "Unauthorized" : "Authorized",
-            logId: item.record_identifier,
-            phoneNumber: contactNumber,
-            guard: item.guard_name || "G. Selvam",
-            guardNumber: item.guard_code || "SG-101",
-            guardNotes: item.flag_reason || (isDenied ? "Identity could not be verified at the gate." : undefined),
-            entries: 1,
-            decision: item.review_status === "Authorised" || item.verification_status === "Authorized" ? "Authorised" : "Denied",
-            photo: item.snapshot_url || undefined,
-            reviewActions: item.review_actions,
-            reviewStatus: item.review_status,
-            actionTaken,
-            address,
-            location: loc,
-          };
-        });
+        const mapped: LogRecord[] = data.map(mapBackendAccessLogToRecord);
         setDbLogs(mapped);
       })
       .catch(() => {});
@@ -11315,10 +12816,24 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    fetch(`${API_BASE_URL}/api/v1/access-logs/?limit=300`)
+    const token = session?.token || localStorage.getItem("campus_token") || "";
+    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+    fetch(`${API_BASE_URL}/api/v1/access-logs/?limit=300`, { headers })
       .then(res => res.ok ? res.json() : [])
       .then((data: any[]) => {
         if (!active || !Array.isArray(data)) return;
+        const mappedLogs = data.map(mapBackendAccessLogToRecord);
+        setLogs(prevLogs => {
+          const prevByKey = new Map(prevLogs.map(local => [recordKey(local), local]));
+          const hydratedMapped = mappedLogs.map(item => {
+            if (item.photo) return item;
+            const fallbackPhoto = prevByKey.get(recordKey(item))?.photo;
+            return fallbackPhoto ? { ...item, photo: fallbackPhoto } : item;
+          });
+          const apiKeys = new Set(hydratedMapped.map(recordKey));
+          const preservedLocal = prevLogs.filter(local => !apiKeys.has(recordKey(local)));
+          return [...hydratedMapped, ...preservedLocal];
+        });
         setReviews(prevReviews => {
           const next = { ...prevReviews };
           data.forEach(item => {
@@ -11335,7 +12850,7 @@ export default function App() {
       })
       .catch(() => {});
     return () => { active = false; };
-  }, []);
+  }, [session?.token, role]);
   const [stack, setStack] = useState<Screen[]>([]);
   const go = (next: Screen) => {
     if (next === screen) return;
@@ -11705,9 +13220,10 @@ export default function App() {
     else if (screen === "assignments") content = <Assignments go={go} onAddAuditLog={addAuditLog} editorName={roleMeta.cso.name} editorRole="CSO" />;
     else if (screen === "create-guard") content = <CreateGuard accountType="security" backScreen="home" go={go} onAddAuditLog={addAuditLog} editorName={roleMeta.cso.name} editorRole="CSO" />;
     else if (screen === "create-supervisor") content = <CreateGuard accountType="supervisor" backScreen="home" go={go} onAddAuditLog={addAuditLog} editorName={roleMeta.cso.name} editorRole="CSO" />;
-    else if (screen === "audit" || screen === "logs" || screen === "campus-entries" || screen === "manager-students" || screen === "add-student") content = <AccessDenied role={role} go={go} />;
+    else if (screen === "campus-entries") content = <CsoEntries reviews={reviews} logs={logs} />;
+    else if (screen === "audit" || screen === "logs" || screen === "manager-students" || screen === "add-student") content = <AccessDenied role={role} go={go} />;
     else if (screen === "login-logs") content = <Worklog go={go} scope="cso" session={session} />;
-    else content = <OversightHome role="cso" go={go} logs={logs} />;
+    else content = <OversightHome role="cso" go={go} logs={logs} reviews={reviews} />;
   } else if (role === "welfare") {
     if (screen === "welfare-logs") content = <WelfareBlockLogs reviews={reviews} />;
     else if (screen === "accommodation-details") content = (
@@ -11763,15 +13279,69 @@ export default function App() {
   }
 
   const isWebPortal = screen !== "login" && screen !== "forgot" && isWebPortalRole(role);
-  const webAlertCount = useMemo(
-    () =>
-      logs.filter(
-        row =>
-          row.accessCategory === "Unauthorized" &&
-          reviewFor(reviews, row).status === "Pending Verification",
-      ).length,
-    [logs, reviews],
-  );
+  const [webReports, setWebReports] = useState<SecurityReport[]>([]);
+  useEffect(() => {
+    if (!isWebPortal || !session?.token) return;
+    let active = true;
+    fetchReports()
+      .then(data => {
+        if (active && Array.isArray(data)) {
+          setWebReports(data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isWebPortal, session?.token, role, screen]);
+
+  const webNotifications = useMemo<WebAlertNotification[]>(() => {
+    const reportItems: WebAlertNotification[] = webReports
+      .filter(r => r.status !== "ACTION TAKEN" && r.status !== "REVOKED")
+      .map(r => ({
+        id: `rpt-${r.report_id}`,
+        kind: r.classification === "UNAUTHORISED" ? "unauthorised" : "misbehave",
+        title: r.person_name || "Incident Alert",
+        subtitle:
+          r.classification === "UNAUTHORISED"
+            ? r.security_comments || "Unauthorised entry escalated for review"
+            : r.security_comments || "Misbehaviour report awaiting CSO review",
+        location: r.location_block || "Main Gate",
+        time: formatUnauthorizedDateTime(backendTimestampToLocal(r.created_at).dateTime),
+        status: r.status,
+        tone: r.classification === "UNAUTHORISED" ? "red" : "amber",
+      }));
+    const accessItems: WebAlertNotification[] = logs
+      .filter(row => row.accessCategory === "Unauthorized")
+      .slice(0, 12)
+      .map(row => {
+        const rev = reviewFor(reviews, row);
+        const pending = rev.status === "Pending Verification";
+        return {
+          id: `acc-${recordKey(row)}`,
+          kind: "unauthorised",
+          title: getUnauthorizedName(row, reviews),
+          subtitle: getUnauthorizedAction(reviews, row),
+          location: getUnauthorizedLocation(row, reviews),
+          time: getUnauthorizedDateTime(row, reviews),
+          status: pending ? "Pending Verification" : rev.status,
+          tone: pending ? "red" : reviewTone(rev.status),
+        };
+      });
+    return [...reportItems, ...accessItems].slice(0, 15);
+  }, [webReports, logs, reviews]);
+
+  const webAlertCount = useMemo(() => {
+    const openReports = webReports.filter(
+      r => r.status !== "ACTION TAKEN" && r.status !== "REVOKED"
+    ).length;
+    const pendingLogs = logs.filter(
+      row =>
+        row.accessCategory === "Unauthorized" &&
+        reviewFor(reviews, row).status === "Pending Verification"
+    ).length;
+    return openReports + pendingLogs;
+  }, [webReports, logs, reviews]);
   const navScreens: Screen[] = ["home", "scan", "logs", "workload", "assignments", "audit", "users", "institution-users", "campus-entries", "login-logs", "visitor-pass", "pass-records", "welfare-logs", "manager-students", "admin-audit-logs", "admin-access-settings", "admin-bulk-students", "admin-securities", "accommodation-details"];
   const showNav = !isWebPortal && screen !== "login" && (navScreens.includes(screen) || (role === "manager" && screen === "profile"));
   return (
@@ -11786,6 +13356,7 @@ export default function App() {
           session={session}
           onLogout={() => { void handleLogout(); }}
           alertCount={webAlertCount}
+          notifications={webNotifications}
         >
           {content}
         </Page>

@@ -184,10 +184,10 @@ def test_direct_restrict_without_comments_supervisor_routing_and_cso_isolation(c
     assert r2["security_comments"] == ""
     assert r2["status"] == "PENDING REVIEW"
 
-    # Supervisor sees only AUTHORISED reports (NOT UNAUTHORISED)
+    # Supervisor sees BOTH AUTHORISED (Misbehave) and UNAUTHORISED reports
     sup_list = client.get("/api/v1/reports/", headers=_auth(tokens["supervisor"])).json()
-    assert [r["report_id"] for r in sup_list] == [r1["report_id"]]
-    assert client.get(f"/api/v1/reports/{r2['report_id']}", headers=_auth(tokens["supervisor"])).status_code == 403
+    assert {r["report_id"] for r in sup_list} == {r1["report_id"], r2["report_id"]}
+    assert client.get(f"/api/v1/reports/{r2['report_id']}", headers=_auth(tokens["supervisor"])).status_code == 200
 
     # Manager sees only AUTHORISED reports (NOT UNAUTHORISED)
     mgr_list = client.get("/api/v1/reports/", headers=_auth(tokens["manager"])).json()
@@ -353,12 +353,12 @@ def test_cso_and_supervisor_direct_action_report(client_and_tokens):
     assert cso_body["status"] == "ACTION TAKEN"
     assert cso_body["cso_comments"] == "Escorted person off campus and logged incident."
 
-    # CSO feed sees both; Supervisor feed sees only AUTHORISED (UNAUTHORISED is CSO-only)
+    # CSO & Supervisor feeds see both AUTHORISED and UNAUTHORISED; Manager sees only AUTHORISED
     cso_feed = client.get("/api/v1/reports/", headers=_auth(tokens["cso"])).json()
     sup_feed = client.get("/api/v1/reports/", headers=_auth(tokens["supervisor"])).json()
     mgr_feed = client.get("/api/v1/reports/", headers=_auth(tokens["manager"])).json()
     assert {r["report_id"] for r in cso_feed} == {sup_body["report_id"], cso_body["report_id"]}
-    assert {r["report_id"] for r in sup_feed} == {sup_body["report_id"]}
+    assert {r["report_id"] for r in sup_feed} == {sup_body["report_id"], cso_body["report_id"]}
     assert {r["report_id"] for r in mgr_feed} == {sup_body["report_id"]}
 
 

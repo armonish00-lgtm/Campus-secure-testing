@@ -244,11 +244,11 @@ def create_report(db: Session, payload: ReportCreate, current_user: User) -> Rep
 
     # Route notifications per business rules:
     # - Authorised person misbehaviour -> CSO, Manager, and Supervisor
-    # - Unauthorised -> CSO only
+    # - Unauthorised -> CSO and Supervisor
     target_roles = (
         ("cso", "manager", "supervisor")
         if payload.classification == CLASSIFICATION_AUTHORISED
-        else ("cso",)
+        else ("cso", "supervisor")
     )
     for target_role in target_roles:
         create_notification(
@@ -276,8 +276,8 @@ def list_reports(
         query = query.filter(
             or_(Report.escalated_at.isnot(None), Report.classification == CLASSIFICATION_UNAUTHORISED)
         )
-    elif viewer_role in ("supervisor", "manager"):
-        # Supervisor & Manager only see Authorised person misbehaviour (Unauthorised is CSO-only)
+    elif viewer_role == "manager":
+        # Manager only sees Authorised person misbehaviour (Unauthorised is CSO/Supervisor)
         query = query.filter(Report.classification == CLASSIFICATION_AUTHORISED)
     if status_filter:
         query = query.filter(Report.status == status_filter.strip())
@@ -288,10 +288,10 @@ def list_reports(
 
 def get_report(db: Session, report_id: str, viewer_role: Optional[str] = None) -> Report:
     report = _fetch_report_or_404(db, report_id)
-    if viewer_role in ("supervisor", "manager") and report.classification != CLASSIFICATION_AUTHORISED:
+    if viewer_role == "manager" and report.classification != CLASSIFICATION_AUTHORISED:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Unauthorised records are visible to CSO only.",
+            detail="Unauthorised records are not visible in the Manager Portal.",
         )
     if viewer_role == "cso" and report.escalated_at is None and report.classification != CLASSIFICATION_UNAUTHORISED:
         raise HTTPException(
