@@ -5677,14 +5677,13 @@ function CreateGuard({
 
   const CSO_BULK_TEMPLATE_HEADERS = [
     "Name",
-    "Employee ID",
+    "ID/No",
     "Employment Type",
     "Date of Joining",
     "Emergency Contact Number",
     "Official Phone Number",
     "Institution",
     "Block",
-    "Shift Timing",
     "Address",
   ] as const;
 
@@ -5694,52 +5693,48 @@ function CreateGuard({
         ? [
             {
               Name: "K. Karthik",
-              "Employee ID": "SUP-201",
+              "ID/No": "SUP-201",
               "Employment Type": "Full-time",
               "Date of Joining": "2024-01-10",
               "Emergency Contact Number": "9876501234",
               "Official Phone Number": "9876543215",
               Institution: "Institution A",
               Block: "Main Gate & North Campus",
-              "Shift Timing": "Morning Shift",
               Address: "Chennai Address",
             },
             {
               Name: "S. Priya",
-              "Employee ID": "SUP-202",
+              "ID/No": "SUP-202",
               "Employment Type": "Full-time",
               "Date of Joining": "2024-02-15",
               "Emergency Contact Number": "9876501235",
               "Official Phone Number": "9876543216",
               Institution: "Institution A",
               Block: "Academic & Hostel Blocks",
-              "Shift Timing": "Evening Shift",
               Address: "Chennai Address",
             },
           ]
         : [
             {
               Name: "R. Karthick",
-              "Employee ID": "SG-201",
+              "ID/No": "SG-201",
               "Employment Type": "Full-time",
               "Date of Joining": "2024-01-10",
               "Emergency Contact Number": "9876501234",
               "Official Phone Number": "9876543210",
               Institution: "Institution A",
               Block: "Gate 1 Main",
-              "Shift Timing": "Morning Shift",
               Address: "Chennai Address",
             },
             {
               Name: "M. Deepak",
-              "Employee ID": "SG-202",
+              "ID/No": "SG-202",
               "Employment Type": "Full-time",
               "Date of Joining": "2024-02-15",
               "Emergency Contact Number": "9876501235",
               "Official Phone Number": "9876543211",
               Institution: "Institution A",
               Block: "Hostel Gate",
-              "Shift Timing": "Evening Shift",
               Address: "Chennai Address",
             },
           ]
@@ -5849,7 +5844,7 @@ function CreateGuard({
         const existingCodes = new Set(supervisors.map(s => s.supervisorCode.trim().toLowerCase()));
         const parsed: BulkParsedSupervisorRow[] = rawRows.map((row, idx) => {
           const name = pickSheetCell(row, ["fullname", "name", "supervisorname"]);
-          const supervisorCode = pickSheetCell(row, ["supervisorid", "supervisorcode", "employeeid", "empid", "id", "code"]);
+          const supervisorCode = pickSheetCell(row, ["idno", "supervisorid", "supervisorcode", "employeeid", "empid", "id", "code"]);
           const phone = pickSheetCell(row, ["officialphonenumber", "phone", "phonenumber", "mobile", "mobilenumber", "contact"]);
           const institution = pickSheetCell(row, ["institution", "campus", "institute"]) || (isCsoScope ? "Institution A" : "Institution B");
           const department = pickSheetCell(row, ["department", "dept"]) || "Campus Security & Safety";
@@ -5885,7 +5880,7 @@ function CreateGuard({
         const existingCodes = new Set(securities.map(s => s.guardCode.trim().toLowerCase()));
         const parsed: BulkParsedSecurityRow[] = rawRows.map((row, idx) => {
           const name = pickSheetCell(row, ["fullname", "name", "securityname", "guardname"]);
-          const guardCode = pickSheetCell(row, ["securityid", "guardcode", "guardid", "employeeid", "empid", "id", "code"]);
+          const guardCode = pickSheetCell(row, ["idno", "securityid", "guardcode", "guardid", "employeeid", "empid", "id", "code"]);
           const phone = pickSheetCell(row, ["officialphonenumber", "phone", "phonenumber", "mobile", "mobilenumber", "contact"]);
           const institution = pickSheetCell(row, ["institution", "campus", "institute"]) || (isCsoScope ? "Institution A" : "Institution B");
           const currentGate = pickSheetCell(row, ["block", "location", "assignedpost", "currentgate", "gate", "assignedgate", "post"]) || "Gate 1 Main Entrance";
@@ -7143,7 +7138,7 @@ function CreateGuard({
             </div>
             <div className="form-stack guard-form">
               <label className="field"><span>{tr("Name", "பெயர்")} <b>*</b></span><input required placeholder={tr("Enter full name", "முழுப் பெயரை உள்ளிடவும்")} value={guardName} onChange={e => setGuardName(e.target.value)} /></label>
-              <label className="field"><span>{tr("Employee ID", "பணியாளர் எண்")} <b>*</b></span><input required placeholder={isSupervisor ? "e.g. SUP-02" : "e.g. SG-105"} value={guardId} onChange={e => setGuardId(e.target.value)} /></label>
+              <label className="field"><span>{tr("ID/No", "அடையாள எண்")} <b>*</b></span><input required placeholder={isSupervisor ? "e.g. SUP-02" : "e.g. SG-105"} value={guardId} onChange={e => setGuardId(e.target.value)} /></label>
               <label className="field"><span>{tr("Date of Joining", "சேர்ந்த தேதி")} <b>*</b></span><input required type="date" defaultValue="2025-06-16" /></label>
               <label className="field">
                 <span>{tr("Employment Type", "வேலை வகை")} <b>*</b></span>
@@ -7165,10 +7160,6 @@ function CreateGuard({
                 </select>
               </label>
               <label className="field"><span>{tr("Block", "தொகுதி")} ({tr("Block / Gate", "தொகுதி / வாயில்")}) <b>*</b></span><select required value={assignedPost} onChange={e => setAssignedPost(e.target.value)}>{postOptions.map(opt => <option key={opt}>{opt}</option>)}</select></label>
-              <div className="two-fields" style={{ gridColumn: "1 / -1" }}>
-                <label className="field"><span>{tr("Shift Timing (Start)", "ஷிப்ட் தொடக்கம்")} <b>*</b></span><input required type="time" value={shiftStart} onChange={e => setShiftStart(e.target.value)} /></label>
-                <label className="field"><span>{tr("Shift Timing (End)", "ஷிப்ட் முடிவு")} <b>*</b></span><input required type="time" value={shiftEnd} onChange={e => setShiftEnd(e.target.value)} /></label>
-              </div>
               <label className="field" style={{ gridColumn: "1 / -1" }}><span>{tr("Address", "முகவரி")}</span><textarea rows={2} placeholder={tr("Enter residential address", "வீட்டு முகவரியை உள்ளிடவும்")} value={guardAddress} onChange={e => setGuardAddress(e.target.value)} /></label>
             </div>
             {createError && <div className="login-error" style={{ marginBottom: "10px" }}><AlertTriangle size={14} />{createError}</div>}
@@ -7547,10 +7538,12 @@ function UnauthorizedEntryDetailModal({
   row,
   reviews,
   onClose,
+  isCsoEntries = false,
 }: {
   row: LogRecord;
   reviews: Record<string, ReviewRecord>;
   onClose: () => void;
+  isCsoEntries?: boolean;
 }) {
   const { isTamil, tr } = useLanguage();
   const rev = reviewFor(reviews, row);
@@ -7563,16 +7556,35 @@ function UnauthorizedEntryDetailModal({
     actionNote !== "Not Available"
       ? actionNote
       : row.guardNotes?.trim() || "";
+  const resolveMediaSrc = (raw?: string | null) => {
+    const src = (raw || "").trim();
+    if (!src) return "";
+    if (src.startsWith("data:") || src.startsWith("http://") || src.startsWith("https://")) return src;
+    if (src.startsWith("/media/")) {
+      const host = typeof window !== "undefined" ? window.location.hostname : "";
+      if (host === "localhost" || host === "127.0.0.1") {
+        return `http://127.0.0.1:8000${src}`;
+      }
+      return `${API_BASE_URL}${src}`;
+    }
+    return src;
+  };
+  const actionMedia = Array.isArray(row.reviewActions)
+    ? [...row.reviewActions].reverse().find((a: any) => a?.proof_photo || a?.voice_note)
+    : undefined;
+  const resolvedPhoto = resolveMediaSrc(row.photo);
+  const resolvedProof = resolveMediaSrc(row.proofPhoto || (actionMedia as any)?.proof_photo);
+  const resolvedVoiceNote = resolveMediaSrc(row.voiceNote || (actionMedia as any)?.voice_note);
   const attachedImages = [
-    row.photo ? { src: row.photo, label: tr("Captured Scan Image", "ஸ்கேன் புகைப்படம்") } : null,
-    row.proofPhoto && row.proofPhoto !== row.photo
-      ? { src: row.proofPhoto, label: tr("Proof Photograph", "ஆதாரப் புகைப்படம்") }
+    resolvedPhoto ? { src: resolvedPhoto, label: tr("Captured Scan Image", "ஸ்கேன் புகைப்படம்") } : null,
+    resolvedProof && resolvedProof !== resolvedPhoto
+      ? { src: resolvedProof, label: tr("Proof Photograph", "ஆதாரப் புகைப்படம்") }
       : null,
   ].filter(Boolean) as Array<{ src: string; label: string }>;
   const hasPrimaryEvidence = Boolean(
     notesText ||
     (purposeVal !== "Not Available" && purposeVal) ||
-    row.voiceNote ||
+    resolvedVoiceNote ||
     attachedImages.length > 0 ||
     dec
   );
@@ -7592,6 +7604,16 @@ function UnauthorizedEntryDetailModal({
   if (row.vehicleNumber) {
     personDetailRows.push({ label: tr("Vehicle Number", "வாகன எண்"), value: row.vehicleNumber });
   }
+  if (isCsoEntries) {
+    const supervisorNote =
+      actionNote !== "Not Available"
+        ? actionNote
+        : row.actionTaken?.trim() || "";
+    personDetailRows.push({
+      label: tr("Notes Given By Supervisor", "மேற்பார்வையாளர் வழங்கிய குறிப்புகள்"),
+      value: supervisorNote || tr("No notes given", "குறிப்புகள் எதுவும் இல்லை"),
+    });
+  }
 
   return (
     <div className="dialog-backdrop report-modal-backdrop" role="presentation" onClick={onClose}>
@@ -7600,6 +7622,7 @@ function UnauthorizedEntryDetailModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="unauth-entry-detail-title"
+        style={isCsoEntries ? { maxWidth: "740px", width: "92vw", maxHeight: "92vh" } : undefined}
         onClick={e => e.stopPropagation()}
       >
         <div className="report-modal-header">
@@ -7648,46 +7671,86 @@ function UnauthorizedEntryDetailModal({
               </div>
             )}
 
-            {row.voiceNote && (
+            {isCsoEntries ? (
               <div className="report-sub-block report-voice-note-box">
                 <strong>
                   <Mic size={13} />
-                  {tr("Voice Note", "குரல் குறிப்பு")}
+                  {tr("Voice Message", "குரல் செய்தி")}
                 </strong>
-                <audio controls preload="metadata" src={row.voiceNote} className="report-voice-audio" />
+                {resolvedVoiceNote ? (
+                  <audio controls preload="metadata" src={resolvedVoiceNote} className="report-voice-audio" />
+                ) : (
+                  <p className="report-empty-note" style={{ margin: "4px 0 0" }}>{tr("No voice message", "குரல் செய்தி இல்லை")}</p>
+                )}
               </div>
+            ) : (
+              resolvedVoiceNote && (
+                <div className="report-sub-block report-voice-note-box">
+                  <strong>
+                    <Mic size={13} />
+                    {tr("Voice Note", "குரல் குறிப்பு")}
+                  </strong>
+                  <audio controls preload="metadata" src={resolvedVoiceNote} className="report-voice-audio" />
+                </div>
+              )
             )}
 
-            {attachedImages.length > 0 && (
+            {isCsoEntries ? (
               <div className="report-sub-block">
                 <span className="report-sub-label">{tr("Captured / Proof Images", "புகைப்படங்கள்")}</span>
-                <div className="report-media-grid">
-                  {attachedImages.map((imgItem, idx) => (
-                    <div key={`${imgItem.label}-${idx}`} className="report-media-item">
-                      <img
-                        src={imgItem.src}
-                        alt={imgItem.label}
-                        className="report-media-img photo-ring-unauthorised"
-                        onError={e => {
-                          const tile = e.currentTarget.closest(".report-media-item") as HTMLElement | null;
-                          if (tile) tile.style.display = "none";
-                        }}
-                      />
-                      <span className="report-media-caption">{imgItem.label}</span>
-                    </div>
-                  ))}
-                </div>
+                {attachedImages.length > 0 ? (
+                  <div className="report-media-grid">
+                    {attachedImages.map((imgItem, idx) => (
+                      <div key={`${imgItem.label}-${idx}`} className="report-media-item">
+                        <img
+                          src={imgItem.src}
+                          alt={imgItem.label}
+                          className="report-media-img photo-ring-unauthorised"
+                          onError={e => {
+                            const tile = e.currentTarget.closest(".report-media-item") as HTMLElement | null;
+                            if (tile) tile.style.display = "none";
+                          }}
+                        />
+                        <span className="report-media-caption">{imgItem.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="report-empty-note" style={{ margin: "4px 0 0" }}>{tr("No proof image", "ஆதாரப் படம் இல்லை")}</p>
+                )}
               </div>
+            ) : (
+              attachedImages.length > 0 && (
+                <div className="report-sub-block">
+                  <span className="report-sub-label">{tr("Captured / Proof Images", "புகைப்படங்கள்")}</span>
+                  <div className="report-media-grid">
+                    {attachedImages.map((imgItem, idx) => (
+                      <div key={`${imgItem.label}-${idx}`} className="report-media-item">
+                        <img
+                          src={imgItem.src}
+                          alt={imgItem.label}
+                          className="report-media-img photo-ring-unauthorised"
+                          onError={e => {
+                            const tile = e.currentTarget.closest(".report-media-item") as HTMLElement | null;
+                            if (tile) tile.style.display = "none";
+                          }}
+                        />
+                        <span className="report-media-caption">{imgItem.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
             )}
 
-            {!hasPrimaryEvidence && (
+            {!isCsoEntries && !hasPrimaryEvidence && (
               <p className="report-empty-note">{tr("No notes, voice note, or image attached.", "குறிப்புகள், குரல் குறிப்பு அல்லது படம் எதுவும் இணைக்கப்படவில்லை.")}</p>
             )}
           </div>
 
           {dec && (
             <div className="report-section-box report-box-blue">
-              <h4>{tr("Decision Details", "முடிவு விவரங்கள்")}</h4>
+              <h4>{isCsoEntries ? tr("SUBMITTED BY", "சமர்ப்பித்தவர்") : tr("Decision Details", "முடிவு விவரங்கள்")}</h4>
               <p className="report-comment-text">{dec.actor} ({dec.role} · {dec.level})</p>
               <small>{dec.timestamp}</small>
             </div>
@@ -9289,6 +9352,7 @@ function OverviewAnalyticsBoard({
   selectedDayIso,
   onSelectDayIso,
   alwaysShowDrilldown = false,
+  hideTrendRangeSelect = false,
 }: {
   pieTitle: string;
   pieAriaLabel: string;
@@ -9311,6 +9375,7 @@ function OverviewAnalyticsBoard({
   selectedDayIso?: string | null;
   onSelectDayIso?: (iso: string | null) => void;
   alwaysShowDrilldown?: boolean;
+  hideTrendRangeSelect?: boolean;
 }) {
   const [selectedSector, setSelectedSector] = useState<"primary" | "secondary" | null>(null);
   const [hoveredSector, setHoveredSector] = useState<"primary" | "secondary" | null>(null);
@@ -9679,21 +9744,23 @@ function OverviewAnalyticsBoard({
               <h3>{trendTitle}</h3>
             </div>
             <div className="cso-trend-controls">
-              <select
-                className="cso-trend-select"
-                value={trendRangeDays}
-                onChange={e => {
-                  setTrendRangeDays(Number(e.target.value) as 7 | 14 | 30);
-                  setTrendFromDate("");
-                  setTrendToDate("");
-                  clearSelectedDay();
-                }}
-                aria-label="Select trend window"
-              >
-                <option value={7}>Last 7 Days</option>
-                <option value={14}>Last 14 Days</option>
-                <option value={30}>Last 30 Days</option>
-              </select>
+              {!hideTrendRangeSelect && (
+                <select
+                  className="cso-trend-select"
+                  value={trendRangeDays}
+                  onChange={e => {
+                    setTrendRangeDays(Number(e.target.value) as 7 | 14 | 30);
+                    setTrendFromDate("");
+                    setTrendToDate("");
+                    clearSelectedDay();
+                  }}
+                  aria-label="Select trend window"
+                >
+                  <option value={7}>Last 7 Days</option>
+                  <option value={14}>Last 14 Days</option>
+                  <option value={30}>Last 30 Days</option>
+                </select>
+              )}
               {enableTrendDateFilters && (
                 <>
                   <CalendarDateButton
@@ -10045,8 +10112,7 @@ function CsoOverviewDashboard({
   );
 
   const todayIso = getLocalIsoDate();
-  const matchesGlobalFilter = (dateIso: string) => {
-    if (distributionMode === "today" && dateIso !== todayIso) return false;
+  const matchesDateRange = (dateIso: string) => {
     let from = fromDate;
     let to = toDate;
     if (from && to && from > to) [from, to] = [to, from];
@@ -10054,17 +10120,38 @@ function CsoOverviewDashboard({
     if (to && (!dateIso || dateIso > to)) return false;
     return true;
   };
+  const matchesDistributionFilter = (dateIso: string) => {
+    if (distributionMode === "today" && dateIso !== todayIso) return false;
+    return matchesDateRange(dateIso);
+  };
+
+  const trendUnauthRows = useMemo(
+    () => unauthRows.filter(r => matchesDateRange(r.dateIso)),
+    [unauthRows, fromDate, toDate],
+  );
+  const trendMisbehaveRows = useMemo(
+    () => misbehaveRows.filter(r => matchesDateRange(r.dateIso)),
+    [misbehaveRows, fromDate, toDate],
+  );
+
+  const pieOverrideCounts = useMemo(
+    () => ({
+      primary: unauthRows.filter(r => matchesDistributionFilter(r.dateIso)).length,
+      secondary: misbehaveRows.filter(r => matchesDistributionFilter(r.dateIso)).length,
+    }),
+    [unauthRows, misbehaveRows, distributionMode, fromDate, toDate, todayIso],
+  );
 
   const filteredUnauthRows = useMemo(
-    () => unauthRows.filter(r => matchesGlobalFilter(r.dateIso)),
+    () => unauthRows.filter(r => matchesDistributionFilter(r.dateIso)),
     [unauthRows, distributionMode, fromDate, toDate, todayIso],
   );
   const filteredMisbehaveRows = useMemo(
-    () => misbehaveRows.filter(r => matchesGlobalFilter(r.dateIso)),
+    () => misbehaveRows.filter(r => matchesDistributionFilter(r.dateIso)),
     [misbehaveRows, distributionMode, fromDate, toDate, todayIso],
   );
   const filteredAllRows = useMemo(
-    () => allIncidentRows.filter(r => matchesGlobalFilter(r.dateIso)),
+    () => allIncidentRows.filter(r => matchesDistributionFilter(r.dateIso)),
     [allIncidentRows, distributionMode, fromDate, toDate, todayIso],
   );
 
@@ -10077,8 +10164,9 @@ function CsoOverviewDashboard({
         trendAriaLabel="Daily Unauthorised and Misbehave trend"
         trendChartType="bar"
         enableTrendDateFilters
+        hideTrendRangeSelect
         alwaysShowDrilldown
-        forceTodayTrend={distributionMode === "today"}
+        pieOverrideCounts={pieOverrideCounts}
         externalFromDate={fromDate}
         externalToDate={toDate}
         onExternalFromDateChange={val => {
@@ -10113,7 +10201,6 @@ function CsoOverviewDashboard({
                     className={`cso-dist-filter-option ${distributionMode === "cumulative" ? "selected" : ""}`}
                     onClick={() => {
                       setDistributionMode("cumulative");
-                      setSelectedDayIso(null);
                       setDistFilterOpen(false);
                     }}
                   >
@@ -10127,7 +10214,6 @@ function CsoOverviewDashboard({
                     className={`cso-dist-filter-option ${distributionMode === "today" ? "selected" : ""}`}
                     onClick={() => {
                       setDistributionMode("today");
-                      setSelectedDayIso(null);
                       setDistFilterOpen(false);
                     }}
                   >
@@ -10141,14 +10227,14 @@ function CsoOverviewDashboard({
         }
         primary={{
           label: "Unauthorised",
-          count: filteredUnauthRows.length,
-          dateIsos: filteredUnauthRows.map(r => r.dateIso),
+          count: trendUnauthRows.length,
+          dateIsos: trendUnauthRows.map(r => r.dateIso),
           color: "#0b5ed7",
         }}
         secondary={{
           label: "Misbehave",
-          count: filteredMisbehaveRows.length,
-          dateIsos: filteredMisbehaveRows.map(r => r.dateIso),
+          count: trendMisbehaveRows.length,
+          dateIsos: trendMisbehaveRows.map(r => r.dateIso),
           color: "#f59e0b",
         }}
         loading={loading}
@@ -10166,15 +10252,18 @@ function CsoOverviewDashboard({
           </div>
         }
         renderDrilldown={(selectedSector, clearAll) => {
+          const hasSelection = Boolean(selectedSector || selectedDayIso);
           const sectorRows =
             selectedSector === "primary"
               ? filteredUnauthRows
               : selectedSector === "secondary"
               ? filteredMisbehaveRows
               : filteredAllRows;
-          const selectedRows = selectedDayIso
-            ? sectorRows.filter(r => r.dateIso === selectedDayIso)
-            : sectorRows;
+          const selectedRows = hasSelection
+            ? selectedDayIso
+              ? sectorRows.filter(r => r.dateIso === selectedDayIso)
+              : sectorRows
+            : [];
           const tableTitle =
             selectedSector === "primary"
               ? "Unauthorised Records"
@@ -10233,7 +10322,12 @@ function CsoOverviewDashboard({
                 </div>
               </div>
 
-              {selectedRows.length > 0 ? (
+              {!hasSelection ? (
+                <div className="empty-state">
+                  <FileClock size={24} />
+                  <strong>Click a slice in the Pie Chart or a bar in Incident Trend to view records</strong>
+                </div>
+              ) : selectedRows.length > 0 ? (
                 <UnifiedIncidentTable
                   rows={selectedRows}
                   tableClassName="audit-table supervisor-records-table cso-entries-table"
@@ -11476,6 +11570,7 @@ function CsoEntries({
         <UnauthorizedEntryDetailModal
           row={selectedAccessRow}
           reviews={reviews}
+          isCsoEntries
           onClose={() => setSelectedAccessRow(null)}
         />
       )}
