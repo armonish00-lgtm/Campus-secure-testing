@@ -60,6 +60,7 @@ import {
   LogOut,
   MapPin,
   Mail,
+  Mic,
   MoreVertical,
   Pencil,
   PieChart,
@@ -2450,7 +2451,15 @@ function UnrecognizedResult({
   role: "security" | "warden" | "staff" | "supervisor" | "cso";
   capturedPhoto: string | null;
   biometricScores: Record<string, number> | null;
-  onRecordEvent?: (photo: string | null, notes?: string, phoneNumber?: string, fullName?: string) => void;
+  onRecordEvent?: (
+    photo: string | null,
+    notes?: string,
+    phoneNumber?: string,
+    fullName?: string,
+    purpose?: string,
+    voiceNote?: string | null,
+    proofPhoto?: string | null,
+  ) => void;
   onAddAuditLog?: (log: AuditLogItem) => void;
 }) {
   const { tr } = useLanguage();
@@ -2462,6 +2471,7 @@ function UnrecognizedResult({
   const [restrictName, setRestrictName] = useState("");
   const [restrictMobile, setRestrictMobile] = useState("");
   const [unauthComment, setUnauthComment] = useState("");
+  const [unauthVoiceNote, setUnauthVoiceNote] = useState<string | null>(null);
   const [unauthProofPhoto, setUnauthProofPhoto] = useState<string | null>(null);
   const [restrictError, setRestrictError] = useState("");
   const [pendingConfirmUnauthorized, setPendingConfirmUnauthorized] = useState(false);
@@ -2504,10 +2514,13 @@ function UnrecognizedResult({
 
       if (onRecordEvent) {
         onRecordEvent(
-          unauthProofPhoto || capturedPhoto,
+          capturedPhoto,
           defaultNotes,
           restrictMobile.trim() || undefined,
           restrictName.trim() || "Unrecognized person",
+          undefined,
+          unauthVoiceNote || undefined,
+          unauthProofPhoto || undefined,
         );
       }
       setIsRecording(false);
@@ -2661,6 +2674,11 @@ function UnrecognizedResult({
                   placeholder={tr("Speak or type security observation (English or தமிழ்)...", "பாதுகாப்புக் கருத்தைப் பேசவும் அல்லது தட்டச்சு செய்யவும்...")}
                 />
               </label>
+              <VoiceNoteRecorder
+                value={unauthVoiceNote}
+                onChangeValue={setUnauthVoiceNote}
+                disabled={isRecording}
+              />
               <ProofPhotoPicker photo={unauthProofPhoto} onChangePhoto={setUnauthProofPhoto} />
             </div>
             {restrictError && (
@@ -2750,7 +2768,15 @@ function UnauthorizedForm({
   go: (screen: Screen) => void;
   role: "security" | "warden" | "staff" | "supervisor" | "cso";
   capturedPhoto: string | null;
-  onRecordEvent?: (photo: string | null, notes?: string, phoneNumber?: string, fullName?: string, purpose?: string) => void;
+  onRecordEvent?: (
+    photo: string | null,
+    notes?: string,
+    phoneNumber?: string,
+    fullName?: string,
+    purpose?: string,
+    voiceNote?: string | null,
+    proofPhoto?: string | null,
+  ) => void;
 }) {
   const { tr } = useLanguage();
   const [submitted, setSubmitted] = useState(false);
@@ -2759,6 +2785,7 @@ function UnauthorizedForm({
   const [phoneError, setPhoneError] = useState("");
   const [purposeOfVisit, setPurposeOfVisit] = useState("");
   const [notes, setNotes] = useState("");
+  const [unauthVoiceNote, setUnauthVoiceNote] = useState<string | null>(null);
 
   const handleSubmit = () => {
     const trimmedPhone = phoneNumber.trim();
@@ -2776,7 +2803,16 @@ function UnauthorizedForm({
       return;
     }
     setPhoneError("");
-    if (onRecordEvent) onRecordEvent(capturedPhoto, notes.trim() || undefined, trimmedPhone, fullName.trim() || undefined, purposeOfVisit.trim() || undefined);
+    if (onRecordEvent) {
+      onRecordEvent(
+        capturedPhoto,
+        notes.trim() || undefined,
+        trimmedPhone,
+        fullName.trim() || undefined,
+        purposeOfVisit.trim() || undefined,
+        unauthVoiceNote || undefined,
+      );
+    }
     setSubmitted(true);
   };
 
@@ -2841,6 +2877,12 @@ function UnauthorizedForm({
             placeholder={tr("Optional operational notes", "விருப்ப செயல்பாட்டு குறிப்புகள்")}
           />
         </label>
+        {(role === "security" || role === "supervisor") && (
+          <VoiceNoteRecorder
+            value={unauthVoiceNote}
+            onChangeValue={setUnauthVoiceNote}
+          />
+        )}
       </div>
       <Button onClick={handleSubmit} icon={<ShieldAlert size={17} />}>{(role === "supervisor" || role === "cso") ? tr("Unauthorized", "அனுமதியற்றது") : tr("Record & notify CSO", "பதிவு செய்து CSO-க்கு அனுப்பு")}</Button>
     </div>
@@ -3626,6 +3668,8 @@ type LogRecord = {
   entries?: number;
   decision: "Authorised" | "Denied" | "Pending review";
   photo?: string;
+  proofPhoto?: string;
+  voiceNote?: string;
   actionTaken?: string;
   reviewActions?: ReviewAction[];
   reviewStatus?: ReviewStatus;
@@ -3829,6 +3873,8 @@ function mapBackendAccessLogToRecord(item: any): LogRecord {
     entries: 1,
     decision: isDenied ? "Denied" : "Authorised",
     photo: item.snapshot_url || matchedStudent?.photo || undefined,
+    proofPhoto: item.proof_photo || undefined,
+    voiceNote: item.voice_note || undefined,
     reviewActions: item.review_actions,
     reviewStatus: item.review_status,
     actionTaken,
@@ -7268,6 +7314,42 @@ function UnauthorizedEntryDetailModal({
   const dec = getDecisionDetails(reviews, row);
   const purposeVal = getUnauthorizedPurpose(row, reviews);
   const addrVal = getUnauthorizedAddress(row, reviews);
+  const contactVal = getUnauthorizedContact(row, reviews);
+  const actionNote = getUnauthorizedAction(reviews, row);
+  const notesText =
+    actionNote !== "Not Available"
+      ? actionNote
+      : row.guardNotes?.trim() || "";
+  const attachedImages = [
+    row.photo ? { src: row.photo, label: tr("Captured Scan Image", "ஸ்கேன் புகைப்படம்") } : null,
+    row.proofPhoto && row.proofPhoto !== row.photo
+      ? { src: row.proofPhoto, label: tr("Proof Photograph", "ஆதாரப் புகைப்படம்") }
+      : null,
+  ].filter(Boolean) as Array<{ src: string; label: string }>;
+  const hasPrimaryEvidence = Boolean(
+    notesText ||
+    (purposeVal !== "Not Available" && purposeVal) ||
+    row.voiceNote ||
+    attachedImages.length > 0 ||
+    dec
+  );
+
+  const personDetailRows: Array<{ label: string; value: string; bold?: boolean }> = [
+    { label: tr("Person's Name", "நபரின் பெயர்"), value: getUnauthorizedName(row, reviews), bold: true },
+  ];
+  if (contactVal && contactVal !== "Not Available") {
+    personDetailRows.push({ label: tr("Mobile Number", "கைபேசி எண்"), value: contactVal });
+  }
+  if (purposeVal && purposeVal !== "Not Available") {
+    personDetailRows.push({ label: tr("Purpose of Visit", "வருகைக்கான நோக்கம்"), value: purposeVal });
+  }
+  if (addrVal && addrVal !== "Not Available") {
+    personDetailRows.push({ label: tr("Address", "முகவரி"), value: addrVal });
+  }
+  if (row.vehicleNumber) {
+    personDetailRows.push({ label: tr("Vehicle Number", "வாகன எண்"), value: row.vehicleNumber });
+  }
+
   return (
     <div className="dialog-backdrop report-modal-backdrop" role="presentation" onClick={onClose}>
       <section
@@ -7283,8 +7365,8 @@ function UnauthorizedEntryDetailModal({
               <ShieldAlert size={18} />
             </span>
             <div>
-              <h3 id="unauth-entry-detail-title">{row.logId || tr("Unauthorised Entry", "அனுமதியற்ற நுழைவு")}</h3>
-              <p>UNAUTHORISED ENTRY · {getUnauthorizedDateTime(row, reviews)}</p>
+              <h3 id="unauth-entry-detail-title">{tr("Unauthorised", "அனுமதியற்றது")}</h3>
+              <p>{row.logId ? `${row.logId} · ` : ""}{getUnauthorizedDateTime(row, reviews)}</p>
             </div>
           </div>
           <button type="button" className="report-modal-close" onClick={onClose} aria-label={tr("Close", "மூடு")}>
@@ -7296,40 +7378,70 @@ function UnauthorizedEntryDetailModal({
             <Status tone={rev.status === "Pending Verification" ? "red" : reviewTone(rev.status)}>
               {translateStatusText(isTamil, rev.status)}
             </Status>
-            <span className="report-class-tag unauth">{tr("UNAUTHORISED ENTRY", "அனுமதியற்ற நுழைவு")}</span>
+            <span className="report-class-tag unauth">{tr("UNAUTHORISED", "அனுமதியற்றது")}</span>
           </div>
-          {row.photo && (
-            <div className="report-section-box">
-              <h4>{tr("Captured Photograph", "பதிவு செய்யப்பட்ட புகைப்படம்")}</h4>
-              <img
-                src={row.photo}
-                alt="Captured Intruder"
-                className="photo-ring-unauthorised"
-                style={{ width: "120px", height: "120px", objectFit: "cover", borderRadius: "10px", marginTop: "6px" }}
-                onError={e => {
-                  const box = e.currentTarget.closest(".report-section-box") as HTMLElement | null;
-                  if (box) box.style.display = "none";
-                }}
-              />
-            </div>
-          )}
-          <dl className="report-kv-grid">
-            <div><dt>{tr("Person's Name", "நபரின் பெயர்")}</dt><dd><strong>{getUnauthorizedName(row, reviews)}</strong></dd></div>
-            <div><dt>{tr("Contact Number", "தொலைபேசி எண்")}</dt><dd>{getUnauthorizedContact(row, reviews)}</dd></div>
-            <div><dt>{tr("Location", "இடம்")}</dt><dd>{getUnauthorizedLocation(row, reviews)}</dd></div>
-            {addrVal !== "Not Available" && <div><dt>{tr("Address", "முகவரி")}</dt><dd>{addrVal}</dd></div>}
-            {purposeVal !== "Not Available" && <div><dt>{tr("Purpose", "நோக்கம்")}</dt><dd>{purposeVal}</dd></div>}
-            <div><dt>{tr("Reported By", "அறிக்கை அளித்தவர்")}</dt><dd>{row.guard} ({getDecisionLevel("security", row.guardNumber, row.guard)})</dd></div>
-            <div><dt>{tr("Date & Time", "தேதி & நேரம்")}</dt><dd>{getUnauthorizedDateTime(row, reviews)}</dd></div>
-          </dl>
-          <div className="report-section-box">
-            <h4>{tr("Report / Notes", "அறிக்கை / குறிப்புகள்")}</h4>
-            <p className="report-comment-text">
-              {getUnauthorizedAction(reviews, row) !== "Not Available"
-                ? getUnauthorizedAction(reviews, row)
-                : row.guardNotes || tr("Unauthorised entry logged at gate.", "வாயிலில் அனுமதியற்ற நுழைவு பதிவு செய்யப்பட்டது.")}
-            </p>
+
+          <div className="report-section-box report-primary-box">
+            <h4>{tr("Reported Details & Evidence", "புகார் விவரங்கள் & ஆதாரங்கள்")}</h4>
+            <dl className="report-kv-grid">
+              <div>
+                <dt>{tr("Location", "இடம்")}</dt>
+                <dd>{getUnauthorizedLocation(row, reviews)}</dd>
+              </div>
+              <div>
+                <dt>{tr("Date & Time", "தேதி & நேரம்")}</dt>
+                <dd>{getUnauthorizedDateTime(row, reviews)}</dd>
+              </div>
+              <div className="full-span">
+                <dt>{tr("Reported By", "அறிக்கை அளித்தவர்")}</dt>
+                <dd>{row.guard} ({getDecisionLevel("security", row.guardNumber, row.guard)})</dd>
+              </div>
+            </dl>
+
+            {notesText && (
+              <div className="report-sub-block">
+                <span className="report-sub-label">{tr("Notes / Report", "குறிப்புகள் / அறிக்கை")}</span>
+                <p className="report-comment-text">{notesText}</p>
+              </div>
+            )}
+
+            {row.voiceNote && (
+              <div className="report-sub-block report-voice-note-box">
+                <strong>
+                  <Mic size={13} />
+                  {tr("Voice Note", "குரல் குறிப்பு")}
+                </strong>
+                <audio controls preload="metadata" src={row.voiceNote} className="report-voice-audio" />
+              </div>
+            )}
+
+            {attachedImages.length > 0 && (
+              <div className="report-sub-block">
+                <span className="report-sub-label">{tr("Captured / Proof Images", "புகைப்படங்கள்")}</span>
+                <div className="report-media-grid">
+                  {attachedImages.map((imgItem, idx) => (
+                    <div key={`${imgItem.label}-${idx}`} className="report-media-item">
+                      <img
+                        src={imgItem.src}
+                        alt={imgItem.label}
+                        className="report-media-img photo-ring-unauthorised"
+                        onError={e => {
+                          const tile = e.currentTarget.closest(".report-media-item") as HTMLElement | null;
+                          if (tile) tile.style.display = "none";
+                        }}
+                      />
+                      <span className="report-media-caption">{imgItem.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {!hasPrimaryEvidence && (
+              <p className="report-empty-note">{tr("No notes, voice note, or image attached.", "குறிப்புகள், குரல் குறிப்பு அல்லது படம் எதுவும் இணைக்கப்படவில்லை.")}</p>
+            )}
           </div>
+
           {dec && (
             <div className="report-section-box report-box-blue">
               <h4>{tr("Decision Details", "முடிவு விவரங்கள்")}</h4>
@@ -7337,6 +7449,18 @@ function UnauthorizedEntryDetailModal({
               <small>{dec.timestamp}</small>
             </div>
           )}
+
+          <div className="report-section-box">
+            <h4>{tr("Person Details", "நபர் விவரங்கள்")}</h4>
+            <dl className="report-kv-grid">
+              {personDetailRows.map(item => (
+                <div key={item.label}>
+                  <dt>{item.label}</dt>
+                  <dd>{item.bold ? <strong>{item.value}</strong> : item.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </div>
         <div className="dialog-actions">
           <button type="button" className="btn btn-secondary" onClick={onClose}>
@@ -8162,6 +8286,22 @@ function Alerts({
                 <small>{tr("Associated Event ID", "தொடர்புடைய நிகழ்வு எண்")}: {selected.logId || "DEN-•••-4039"}</small>
               </div>
             </div>
+          </section>
+        )}
+        {(selected.proofPhoto && selected.proofPhoto !== selected.photo) && (
+          <section className="info-card alert-intruder-card">
+            <div className="card-kicker"><Camera size={15} />{tr("PROOF PHOTOGRAPH", "ஆதாரப் புகைப்படம்")}</div>
+            <div className="report-media-grid">
+              <div className="report-media-item">
+                <img src={selected.proofPhoto} alt="Proof Photograph" className="report-media-img photo-ring-unauthorised" />
+              </div>
+            </div>
+          </section>
+        )}
+        {selected.voiceNote && (
+          <section className="info-card report-voice-note-box">
+            <div className="card-kicker"><Mic size={15} />{tr("SECURITY VOICE NOTE", "பாதுகாப்பு குரல் குறிப்பு")}</div>
+            <audio controls preload="metadata" src={selected.voiceNote} className="report-voice-audio" />
           </section>
         )}
         {(() => {
@@ -12735,7 +12875,15 @@ export default function App() {
     });
   };
 
-  const recordUnauthorizedEvent = (photo: string | null, notes?: string, phoneNumber?: string, fullName?: string, purpose?: string) => {
+  const recordUnauthorizedEvent = (
+    photo: string | null,
+    notes?: string,
+    phoneNumber?: string,
+    fullName?: string,
+    purpose?: string,
+    voiceNote?: string | null,
+    proofPhoto?: string | null,
+  ) => {
     const now = new Date();
     const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
     const dateStr = getLocalIsoDate(now);
@@ -12770,7 +12918,9 @@ export default function App() {
       guardNotes: combinedNotes || (role === "warden" ? "Identity could not be verified by Warden at Bharathi Hostel." : "Identity could not be verified at the Main Gate."),
       entries: 1,
       decision: "Denied",
-      photo: photo || undefined,
+      photo: photo || proofPhoto || undefined,
+      proofPhoto: proofPhoto || undefined,
+      voiceNote: voiceNote || undefined,
     };
 
     setLogs(current => {
@@ -12790,6 +12940,8 @@ export default function App() {
       guard_name: role === "warden" ? roleMeta.warden.name : role === "cso" ? roleMeta.cso.name : role === "supervisor" ? roleMeta.supervisor.name : "G. Selvam",
       notes: combinedNotes || (role === "warden" ? "Identity could not be verified by Warden at Bharathi Hostel." : "Identity could not be verified at the Main Gate."),
       image_base64: photo || null,
+      proof_photo: proofPhoto || null,
+      voice_note: voiceNote || null,
       log_id: logId,
     };
 

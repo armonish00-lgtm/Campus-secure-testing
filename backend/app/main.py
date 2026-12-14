@@ -61,6 +61,14 @@ def ensure_accommodation_columns():
                     if rpt_cols and col_name not in rpt_cols:
                         conn.exec_driver_sql(f"ALTER TABLE reports ADD COLUMN {col_name} {col_type}")
 
+                al_cols = {r[1] for r in conn.exec_driver_sql("PRAGMA table_info(access_logs)").fetchall()}
+                for col_name, col_type in [
+                    ("proof_photo", "TEXT"),
+                    ("voice_note", "TEXT"),
+                ]:
+                    if al_cols and col_name not in al_cols:
+                        conn.exec_driver_sql(f"ALTER TABLE access_logs ADD COLUMN {col_name} {col_type}")
+
                 guard_cols = {r[1] for r in conn.exec_driver_sql("PRAGMA table_info(security_guards)").fetchall()}
                 for col_name, col_type in [
                     ("institution", "VARCHAR(150) DEFAULT 'Institution B'"),
@@ -97,6 +105,26 @@ def ensure_accommodation_columns():
                 for col_name, col_type in new_cols:
                     try:
                         conn.exec_driver_sql(f"ALTER TABLE students ADD COLUMN IF NOT EXISTS {col_name} {col_type}")
+                    except Exception:
+                        pass
+                for col_name, col_type in [
+                    ("maintenance_comments", "TEXT"),
+                    ("maintenance_by_name", "VARCHAR(150)"),
+                    ("maintenance_by_id", "VARCHAR(100)"),
+                    ("maintenance_at", "TIMESTAMP"),
+                    ("proof_photo", "TEXT"),
+                    ("voice_note", "TEXT"),
+                ]:
+                    try:
+                        conn.exec_driver_sql(f"ALTER TABLE reports ADD COLUMN IF NOT EXISTS {col_name} {col_type}")
+                    except Exception:
+                        pass
+                for col_name, col_type in [
+                    ("proof_photo", "TEXT"),
+                    ("voice_note", "TEXT"),
+                ]:
+                    try:
+                        conn.exec_driver_sql(f"ALTER TABLE access_logs ADD COLUMN IF NOT EXISTS {col_name} {col_type}")
                     except Exception:
                         pass
                 phone_seeds = {

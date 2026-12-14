@@ -21,6 +21,7 @@ from app.services.access_log_service import (
     list_access_logs,
     review_access_log,
 )
+from app.services.report_service import _persist_proof_photo, _persist_voice_note
 from app.api.deps import get_current_user, get_current_user_optional, require_roles
 from app.models.user import User
 
@@ -348,6 +349,8 @@ class UnauthorizedReportRequest(BaseModel):
     guard_name: str = "G. Selvam"
     notes: Optional[str] = None
     image_base64: Optional[str] = None
+    proof_photo: Optional[str] = None
+    voice_note: Optional[str] = None
     log_id: Optional[str] = None
 
 
@@ -383,6 +386,9 @@ def record_unauthorized_report(
         except Exception as e:
             print(f"Error saving intruder image: {e}")
 
+    saved_proof_photo = _persist_proof_photo(req.proof_photo) if req.proof_photo else None
+    saved_voice_note = _persist_voice_note(req.voice_note)
+
     flag_notes = []
     if req.phone_number:
         flag_notes.append(f"Phone: {req.phone_number}")
@@ -410,7 +416,9 @@ def record_unauthorized_report(
             verification_status="Unauthorized",
             review_status="Pending Verification",
             flag_reason=flag_reason_str,
-            snapshot_url=snapshot_url,
+            snapshot_url=snapshot_url or saved_proof_photo,
+            proof_photo=saved_proof_photo,
+            voice_note=saved_voice_note,
         ),
     )
     for target_role in ("cso", "supervisor"):

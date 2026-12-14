@@ -248,6 +248,14 @@ function formatAuthDetailLabel(key: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+function hasRealDetailValue(val: unknown): boolean {
+  if (val === null || val === undefined) return false;
+  const text = String(val).trim();
+  if (!text) return false;
+  const lower = text.toLowerCase();
+  return !["not on record", "not available", "n/a", "none", "null", "—", "-"].includes(lower);
+}
+
 export function ReportFormModal({
   isOpen,
   onClose,
@@ -723,6 +731,52 @@ export function ReportDetailModal({
     }
   };
 
+  const isMisbehave = report.classification === "AUTHORISED";
+  const isStaffRecord = isMisbehave && report.authorisation_details?.person_type === "Staff";
+  const authDetails = report.authorisation_details || {};
+
+  const primaryNotesAvailable = Boolean(
+    report.security_comments.trim() ||
+    report.voice_note ||
+    report.proof_photo ||
+    report.maintenance_comments ||
+    report.supervisor_comments ||
+    report.cso_comments ||
+    report.revocation_reason
+  );
+
+  const personDetailRows: Array<{ label: string; value: string; bold?: boolean }> = [];
+  if (isStaffRecord) {
+    if (hasRealDetailValue(report.person_name)) personDetailRows.push({ label: tr("Name", "பெயர்"), value: report.person_name, bold: true });
+    if (hasRealDetailValue(report.register_number || authDetails.employee_id)) personDetailRows.push({ label: tr("Employee ID", "பணியாளர் எண்"), value: String(report.register_number || authDetails.employee_id) });
+    if (hasRealDetailValue(authDetails.designation)) personDetailRows.push({ label: tr("Designation", "பதவி"), value: String(authDetails.designation) });
+    if (hasRealDetailValue(authDetails.department)) personDetailRows.push({ label: tr("Department", "துறை"), value: String(authDetails.department) });
+    if (hasRealDetailValue(report.mobile_number)) personDetailRows.push({ label: tr("Mobile Number", "கைபேசி எண்"), value: report.mobile_number });
+  } else if (isMisbehave) {
+    if (hasRealDetailValue(report.person_name)) personDetailRows.push({ label: tr("Name", "பெயர்"), value: report.person_name, bold: true });
+    if (hasRealDetailValue(report.register_number)) personDetailRows.push({ label: tr("Register Number", "பதிவு எண்"), value: String(report.register_number) });
+    if (hasRealDetailValue(report.mobile_number)) personDetailRows.push({ label: tr("Mobile Number", "கைபேசி எண்"), value: report.mobile_number });
+    if (hasRealDetailValue(authDetails.department)) personDetailRows.push({ label: tr("Department", "துறை"), value: String(authDetails.department) });
+    if (hasRealDetailValue(authDetails.year)) personDetailRows.push({ label: tr("Year", "ஆண்டு"), value: String(authDetails.year) });
+    if (hasRealDetailValue(authDetails.batch)) personDetailRows.push({ label: tr("Batch", "தொகுதி"), value: String(authDetails.batch) });
+    if (hasRealDetailValue(authDetails.residence_type)) {
+      const normalizedAccomm =
+        String(authDetails.residence_type).trim() === "Hostel"
+          ? "Hosteller"
+          : String(authDetails.residence_type);
+      personDetailRows.push({ label: tr("Accommodation Type", "தங்குமிட வகை"), value: normalizedAccomm });
+    }
+    if (hasRealDetailValue(authDetails.hostel_name)) personDetailRows.push({ label: tr("Hostel Name", "விடுதி பெயர்"), value: String(authDetails.hostel_name) });
+    if (hasRealDetailValue(authDetails.room_number)) personDetailRows.push({ label: tr("Room Number", "அறை எண்"), value: String(authDetails.room_number) });
+    if (hasRealDetailValue(authDetails.bus_route)) personDetailRows.push({ label: tr("Bus Route", "பேருந்து வழி"), value: String(authDetails.bus_route) });
+    if (hasRealDetailValue(authDetails.bus_boarding_point)) personDetailRows.push({ label: tr("Boarding Point", "ஏறும் இடம்"), value: String(authDetails.bus_boarding_point) });
+    if (hasRealDetailValue(authDetails.vehicle_number)) personDetailRows.push({ label: tr("Vehicle Number", "வாகன எண்"), value: String(authDetails.vehicle_number) });
+  } else {
+    if (hasRealDetailValue(report.person_name)) personDetailRows.push({ label: tr("Person's Name", "நபரின் பெயர்"), value: report.person_name, bold: true });
+    if (hasRealDetailValue(report.mobile_number)) personDetailRows.push({ label: tr("Mobile Number", "கைபேசி எண்"), value: report.mobile_number });
+    if (hasRealDetailValue(report.register_number)) personDetailRows.push({ label: tr("Register Number", "பதிவு எண்"), value: String(report.register_number) });
+  }
+
   return (
     <div className="dialog-backdrop report-modal-backdrop" role="presentation" onClick={() => !isSubmitting && onClose()}>
       <section
@@ -738,9 +792,11 @@ export function ReportDetailModal({
               <FileText size={18} />
             </span>
             <div>
-              <h3 id="report-detail-title">{report.report_id}</h3>
+              <h3 id="report-detail-title">
+                {isMisbehave ? tr("Misbehave", "தவறான நடத்தை") : tr("Unauthorised", "அனுமதியற்றது")}
+              </h3>
               <p>
-                {report.classification} · {formatReportTimestamp(report.created_at)}
+                {report.report_id} · {formatReportTimestamp(report.created_at)}
               </p>
             </div>
           </div>
@@ -752,98 +808,74 @@ export function ReportDetailModal({
         <div className="report-detail-scroll">
           <div className="report-status-bar">
             <span className={`status ${reportStatusTone(report.status)}`}>{report.status}</span>
-            <span className={`report-class-tag ${report.classification === "AUTHORISED" ? "auth" : "unauth"}`}>
-              {report.classification}
+            <span className={`report-class-tag ${isMisbehave ? "misbehave" : "unauth"}`}>
+              {isMisbehave ? tr("MISBEHAVE", "தவறான நடத்தை") : tr("UNAUTHORISED", "அனுமதியற்றது")}
             </span>
           </div>
 
-          <dl className="report-kv-grid">
-            <div>
-              <dt>{tr("Person's Name", "நபரின் பெயர்")}</dt>
-              <dd><strong>{report.person_name}</strong></dd>
-            </div>
-            <div>
-              <dt>{tr("Mobile Number", "கைபேசி எண்")}</dt>
-              <dd>{report.mobile_number}</dd>
-            </div>
-            {report.register_number && (
+          <div className="report-section-box report-primary-box">
+            <h4>{tr("Reported Details & Evidence", "புகார் விவரங்கள் & ஆதாரங்கள்")}</h4>
+            <dl className="report-kv-grid">
               <div>
-                <dt>{tr("Register Number / ID", "பதிவு எண் / ID")}</dt>
-                <dd>{report.register_number}</dd>
+                <dt>{tr("Location", "இடம்")}</dt>
+                <dd>{report.location_block}</dd>
+              </div>
+              <div>
+                <dt>{tr("Date & Time", "தேதி & நேரம்")}</dt>
+                <dd>{formatReportTimestamp(report.created_at)}</dd>
+              </div>
+              <div className="full-span">
+                <dt>{tr("Reported By", "அறிக்கை அளித்தவர்")}</dt>
+                <dd>{report.reported_by_name}</dd>
+              </div>
+            </dl>
+
+            {report.security_comments.trim() && (
+              <div className="report-sub-block">
+                <span className="report-sub-label">{tr("Notes / Observation", "குறிப்புகள் / விளக்கம்")}</span>
+                <p className="report-comment-text">{report.security_comments}</p>
               </div>
             )}
-            <div>
-              <dt>{tr("Location", "இடம்")}</dt>
-              <dd>{report.location_block}</dd>
-            </div>
-            <div>
-              <dt>{tr("Reported By", "அறிக்கை அளித்தவர்")}</dt>
-              <dd>{report.reported_by_name} ({report.reported_by_identifier || report.reported_by_username})</dd>
-            </div>
-            <div>
-              <dt>{tr("Date & Time", "தேதி & நேரம்")}</dt>
-              <dd>{formatReportTimestamp(report.created_at)}</dd>
-            </div>
-          </dl>
 
-          {report.classification === "AUTHORISED" && report.authorisation_details && Object.keys(report.authorisation_details).length > 0 && (
-            <div className="report-section-box">
-              <h4>{tr("Authorisation Details", "அங்கீகார விவரங்கள்")}</h4>
-              <dl className="report-kv-grid">
-                {Object.entries(report.authorisation_details).map(([k, v]) => {
-                  if (v === null || v === undefined || v === "" || k === "register_number" || k === "authorisation_status") return null;
-                  return (
-                    <div key={k}>
-                      <dt>{formatAuthDetailLabel(k)}</dt>
-                      <dd>{String(v)}</dd>
-                    </div>
-                  );
-                })}
-              </dl>
-            </div>
-          )}
+            {report.voice_note && (
+              <div className="report-sub-block report-voice-note-box">
+                <strong>
+                  <Mic size={13} />
+                  {tr("Voice Note", "குரல் குறிப்பு")}
+                </strong>
+                <audio
+                  controls
+                  preload="metadata"
+                  src={report.voice_note}
+                  className="report-voice-audio"
+                />
+              </div>
+            )}
 
-          {report.security_comments.trim() && (
-            <div className="report-section-box">
-              <h4>{tr("Security Personnel Comments", "பாதுகாப்புப் பணியாளர் கருத்துகள்")}</h4>
-              <p className="report-comment-text">{report.security_comments}</p>
-            </div>
-          )}
+            {report.proof_photo && (
+              <div className="report-sub-block">
+                <span className="report-sub-label">{tr("Attached Image", "இணைக்கப்பட்ட படம்")}</span>
+                <div className="report-media-grid">
+                  <div className="report-media-item">
+                    <img
+                      src={report.proof_photo}
+                      alt="Reported proof"
+                      className={`report-media-img ${getPhotoDeviationClass({
+                        isUnauthorized: report.classification === "UNAUTHORISED",
+                        accommodationType: authDetails.residence_type,
+                        routeNumber: authDetails.bus_route,
+                        transportationType: authDetails.bus_route ? "College Bus" : undefined,
+                      })}`}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
-          {report.voice_note && (
-            <div className="report-section-box report-voice-note-box">
-              <h4>{tr("Security Voice Note", "பாதுகாப்பு குரல் குறிப்பு")}</h4>
-              <audio
-                controls
-                preload="metadata"
-                src={report.voice_note}
-                className="report-voice-audio"
-              />
-            </div>
-          )}
-
-          {report.proof_photo && (
-            <div className="report-section-box">
-              <h4>{tr("Proof Photograph", "ஆதாரப் புகைப்படம்")}</h4>
-              <img
-                src={report.proof_photo}
-                alt="Proof"
-                className={getPhotoDeviationClass({
-                  isUnauthorized: report.classification === "UNAUTHORISED",
-                  accommodationType: report.authorisation_details?.residence_type,
-                  routeNumber: report.authorisation_details?.bus_route,
-                  transportationType: report.authorisation_details?.bus_route ? "College Bus" : undefined,
-                })}
-                style={{
-                  width: "120px",
-                  height: "120px",
-                  objectFit: "cover",
-                  borderRadius: "10px",
-                  marginTop: "6px",
-                }}
-              />
-            </div>
-          )}
+            {!primaryNotesAvailable && (
+              <p className="report-empty-note">{tr("No notes, voice note, or image attached.", "குறிப்புகள், குரல் குறிப்பு அல்லது படம் எதுவும் இணைக்கப்படவில்லை.")}</p>
+            )}
+          </div>
 
           {report.maintenance_comments && (
             <div className="report-section-box report-box-blue">
@@ -886,6 +918,26 @@ export function ReportDetailModal({
               <small>
                 {report.revoked_by_name} ({report.revoked_by_role?.toUpperCase()}) · {formatReportTimestamp(report.revoked_at)}
               </small>
+            </div>
+          )}
+
+          {personDetailRows.length > 0 && (
+            <div className="report-section-box">
+              <h4>
+                {isStaffRecord
+                  ? tr("Staff Details", "பணியாளர் விவரங்கள்")
+                  : isMisbehave
+                  ? tr("Student Details", "மாணவர் விவரங்கள்")
+                  : tr("Person Details", "நபர் விவரங்கள்")}
+              </h4>
+              <dl className="report-kv-grid">
+                {personDetailRows.map((item) => (
+                  <div key={item.label}>
+                    <dt>{item.label}</dt>
+                    <dd>{item.bold ? <strong>{item.value}</strong> : item.value}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           )}
 
@@ -1067,7 +1119,12 @@ export function ReportAlertCard({
       </div>
       <div className="alert-card-body">
         <div className="alert-heading-row">
-          <span>{report.report_id} · {tr("MISBEHAVE ALERT", "தவறான நடத்தை எச்சரிக்கை")} · {report.classification}</span>
+          <span>
+            {report.report_id} ·{" "}
+            {report.classification === "AUTHORISED"
+              ? tr("MISBEHAVE", "தவறான நடத்தை")
+              : tr("UNAUTHORISED", "அனுமதியற்றது")}
+          </span>
         </div>
         <h3>{report.person_name}{report.register_number ? ` (${report.register_number})` : ""}</h3>
         <p>

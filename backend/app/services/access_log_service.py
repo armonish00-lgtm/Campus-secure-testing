@@ -51,6 +51,8 @@ def log_access_event(
         review_actions=initial_actions,
         flag_reason=log_data.flag_reason,
         snapshot_url=log_data.snapshot_url,
+        proof_photo=log_data.proof_photo,
+        voice_note=log_data.voice_note,
         student_id=log_data.student_id,
         staff_id=log_data.staff_id,
         visitor_pass_id=log_data.visitor_pass_id,

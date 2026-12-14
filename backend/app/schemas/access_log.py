@@ -45,6 +45,8 @@ class AccessLogCreate(BaseModel):
     review_status: str = "Verified"
     flag_reason: Optional[str] = None
     snapshot_url: Optional[str] = None
+    proof_photo: Optional[str] = None
+    voice_note: Optional[str] = None
     student_id: Optional[int] = None
     staff_id: Optional[int] = None
     visitor_pass_id: Optional[int] = None
@@ -91,6 +93,8 @@ class AccessLogOut(BaseModel):
     review_actions: List[Dict[str, Any]]
     flag_reason: Optional[str] = None
     snapshot_url: Optional[str] = None
+    proof_photo: Optional[str] = None
+    voice_note: Optional[str] = None
     timestamp: datetime
 
     class Config:

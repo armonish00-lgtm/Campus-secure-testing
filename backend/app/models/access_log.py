@@ -28,6 +28,8 @@ class AccessLog(Base):
     review_actions = Column(JSON, nullable=False, default=list)  # List of {type, actor, actorNumber, timestamp, reason}
     flag_reason = Column(Text, nullable=True)
     snapshot_url = Column(String(500), nullable=True)
+    proof_photo = Column(Text, nullable=True)
+    voice_note = Column(Text, nullable=True)
 
     # References
     student_id = Column(Integer, ForeignKey("students.id", ondelete="SET NULL"), nullable=True)

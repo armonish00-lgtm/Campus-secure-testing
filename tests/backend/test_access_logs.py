@@ -446,3 +446,25 @@ def test_tamil_unicode_notes_and_review_roundtrip(supervisor_token, security_tok
     assert len(matched) == 1
     assert matched[0]["flag_reason"] == tamil_security_note
     assert matched[0]["review_actions"][-1]["reason"] == tamil_supervisor_reason
+
+
+def test_unauthorized_report_persists_voice_note_and_proof_photo():
+    sample_audio = "data:audio/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZwH/////////"
+    res = client.post(
+        "/api/v1/access-logs/unauthorized",
+        json={
+            "name": "Gate Visitor X",
+            "phone_number": "9876501234",
+            "location_block": "Main Gate",
+            "guard_name": "G. Selvam",
+            "notes": "Visitor declined to show pass",
+            "proof_photo": "https://example.com/unauth-proof.jpg",
+            "voice_note": sample_audio,
+            "log_id": "DEN-VOICE-001",
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["name"] == "Gate Visitor X"
+    assert body["proof_photo"] == "https://example.com/unauth-proof.jpg"
+    assert body["voice_note"] == sample_audio
