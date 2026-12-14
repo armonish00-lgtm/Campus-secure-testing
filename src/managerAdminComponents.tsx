@@ -2928,7 +2928,7 @@ export function AdminBulkStudentImport({
 // -------------------------------------------------------------
 // 4. AUDIT LOGS TABLE & DETAIL INSPECTION (Admin & Manager)
 // -------------------------------------------------------------
-type HideableAuditColumn = "editedBy" | "institution" | "actionDetails" | "comments";
+type HideableAuditColumn = "editedBy" | "actionDetails" | "comments";
 
 function formatAuditDateParts(timestamp?: string, dateTime?: string): { date: string; time: string; full: string } {
   const dtRaw = (dateTime || "").trim();
@@ -2968,14 +2968,12 @@ function formatAuditDateParts(timestamp?: string, dateTime?: string): { date: st
 
 const DEFAULT_AUDIT_VISIBLE_COLUMNS: Record<HideableAuditColumn, boolean> = {
   editedBy: true,
-  institution: true,
   actionDetails: true,
   comments: true,
 };
 
 const AUDIT_COLUMN_LABELS: { key: HideableAuditColumn; label: string }[] = [
   { key: "editedBy", label: "Edited by" },
-  { key: "institution", label: "Institution" },
   { key: "actionDetails", label: "Action details" },
   { key: "comments", label: "Comments" },
 ];
@@ -3014,12 +3012,8 @@ export function AuditLogsTable({
     });
   };
 
-  const showInstitutionColumn = scope !== "admin";
-  const availableColumnLabels = showInstitutionColumn
-    ? AUDIT_COLUMN_LABELS
-    : AUDIT_COLUMN_LABELS.filter(c => c.key !== "institution");
-  const hiddenColumnList = availableColumnLabels.filter(c => !visibleColumns[c.key]);
-  const visibleOptionalCount = availableColumnLabels.length - hiddenColumnList.length;
+  const hiddenColumnList = AUDIT_COLUMN_LABELS.filter(c => !visibleColumns[c.key]);
+  const visibleOptionalCount = AUDIT_COLUMN_LABELS.length - hiddenColumnList.length;
 
   const renderMovableHeader = (col: HideableAuditColumn, label: string, className: string) => {
     if (!visibleColumns[col]) return null;
@@ -3184,7 +3178,6 @@ export function AuditLogsTable({
                 <th className="sticky-col-sno">S.No</th>
                 <th className="sticky-col-action">Action</th>
                 {renderMovableHeader("editedBy", "Edited by", "audit-col-edited-by")}
-                {showInstitutionColumn && renderMovableHeader("institution", "Institution", "audit-col-institution")}
                 {renderMovableHeader("actionDetails", "Action details", "audit-col-details")}
                 {renderMovableHeader("comments", "Comments", "audit-col-comments")}
                 <th className="audit-col-time">Date &amp; Time</th>
@@ -3220,11 +3213,6 @@ export function AuditLogsTable({
                       <td className="audit-col-edited-by">
                         <strong>{log.editedBy}</strong>
                         <small style={{ color: "#64748b", display: "block" }}>{log.editorRole}</small>
-                      </td>
-                    )}
-                    {showInstitutionColumn && visibleColumns.institution && (
-                      <td className="audit-col-institution">
-                        {log.institution.replace("SRM GROUP OF INSTITUTIONS ", "")}
                       </td>
                     )}
                     {visibleColumns.actionDetails && (

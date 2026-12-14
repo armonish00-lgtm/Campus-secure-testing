@@ -4162,6 +4162,7 @@ function AuditTable({
   plainNames = false,
   fieldVisibility = DEFAULT_LOG_FIELD_VISIBILITY,
   isUnauthorizedOnly = false,
+  hideInstituteColumn = false,
 }: {
   rows: LogRecord[];
   reviews: Record<string, ReviewRecord>;
@@ -4170,6 +4171,7 @@ function AuditTable({
   plainNames?: boolean;
   fieldVisibility?: LogFieldVisibility;
   isUnauthorizedOnly?: boolean;
+  hideInstituteColumn?: boolean;
 }) {
   const { isTamil, tr } = useLanguage();
   const [selected, setSelected] = useState<LogRecord | null>(null);
@@ -4262,7 +4264,7 @@ function AuditTable({
               <th>{tr("Name", "பெயர்")}</th>
               <th>{tr("Reg No", "பதிவு எண்")}</th>
               <th>{tr("Dept", "துறை")}</th>
-              <th>{tr("Institute", "நிறுவனம்")}</th>
+              {!hideInstituteColumn && <th>{tr("Institute", "நிறுவனம்")}</th>}
               <th>{tr("Year", "ஆண்டு")}</th>
               <th>{tr("Category", "வகை")}</th>
               <th>{tr("Accommodation", "தங்குமிடம்")}</th>
@@ -4306,7 +4308,7 @@ function AuditTable({
                   </td>
                   <td>{isUnauthRow ? "" : logValue(row.id)}</td>
                   <td>{isUnauthRow ? "" : logValue(row.department)}</td>
-                  <td>{isUnauthRow ? "" : logValue(row.institution)}</td>
+                  {!hideInstituteColumn && <td>{isUnauthRow ? "" : logValue(row.institution)}</td>}
                   <td>{isUnauthRow ? "" : logValue(row.year?.replace("Year ", ""))}</td>
                   <td>{isUnauthRow ? tr("Unauthorized", "அனுமதியற்றது") : translateStatusText(isTamil, category)}</td>
                   <td>{isUnauthRow ? "" : logValue(accommodationOf(row))}</td>
@@ -12465,6 +12467,7 @@ function CampusEntries({
               plainNames
               fieldVisibility={fieldVisibility}
               isUnauthorizedOnly={!isManagerScope && category === "Unauthorized"}
+              hideInstituteColumn={isManagerScope}
             />
           ) : (
             <div className="empty-state">
