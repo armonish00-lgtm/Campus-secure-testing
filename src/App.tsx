@@ -2536,9 +2536,15 @@ function UnrecognizedResult({
         <div className="success-symbol warning-symbol">
           <ShieldAlert size={38} />
         </div>
-        <Status tone="amber">{tr("CSO NOTIFIED", "CSO-க்குத் தெரிவிக்கப்பட்டது")}</Status>
+        <Status tone="amber">{tr("CSO & SUPERVISOR NOTIFIED", "CSO & மேற்பார்வையாளருக்குத் தெரிவிக்கப்பட்டது")}</Status>
         <h1>{tr("Unauthorized Event Recorded", "அனுமதியற்ற நிகழ்வு பதிவு செய்யப்பட்டது")}</h1>
-        <p>{tr("Chief Security Officer (CSO) has been notified.", "தலைமைப் பாதுகாப்பு அதிகாரிக்கு (CSO) தகவல் அனுப்பப்பட்டது.")}</p>
+        <p>{tr("Chief Security Officer (CSO) and Campus Supervisor have been notified.", "தலைமைப் பாதுகாப்பு அதிகாரி (CSO) மற்றும் வளாக மேற்பார்வையாளருக்கு தகவல் அனுப்பப்பட்டது.")}</p>
+        {unauthVoiceNote && (
+          <div className="misbehave-receipt-audio">
+            <span>{tr("Shared Voice Note", "பகிரப்பட்ட குரல் குறிப்பு")}</span>
+            <audio controls preload="metadata" src={unauthVoiceNote} className="voice-note-audio-player" />
+          </div>
+        )}
         <Button onClick={() => { setRecordedSuccess(false); go("scan"); }}>
           {tr("Scan next person", "அடுத்த நபரை ஸ்கேன் செய்")}
         </Button>
