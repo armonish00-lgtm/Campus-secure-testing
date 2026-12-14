@@ -248,7 +248,7 @@ const roleMeta: Record<Role, { label: string; name: string; initials: string; sc
   students: { label: "Student Affairs", name: "Daniel Thomas", initials: "DT", scope: "Institution B · Students", phoneNumber: "1234567898" },
   welfare: { label: "Student Welfare", name: "Dr. Kavitha Rao", initials: "KR", scope: "Institution B · Blockwise student logs", phoneNumber: "1234567899" },
   admin: { label: "Super admin", name: "Avery Williams", initials: "AW", scope: "All campus institutions", phoneNumber: "1234567894" },
-  cso: { label: "Chief Security Officer", name: "Rohan Mehta", initials: "RM", scope: "All institutions", supervisorNumber: "CSO-0001", phoneNumber: "1234567892" },
+  cso: { label: "Chief Security Officer", name: "Rohan Mehta", initials: "RM", scope: "Institution A", supervisorNumber: "CSO-0001", phoneNumber: "1234567892" },
   manager: { label: "Institute Manager", name: "Priya Raman", initials: "PR", scope: "Institution B · Assigned institution", phoneNumber: "1234567893" },
 };
 
@@ -1290,7 +1290,7 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
                 id: item.identifier_value || "Not available",
                 institution: "SRM GROUP OF INSTITUTIONS TRICHY",
                 department: item.department || "Not available",
-                block: item.location_block || (role === "warden" ? "Bharathi Hostel" : role === "staff" ? "Block A" : role === "cso" ? "All Institutions" : role === "supervisor" ? "Institution B Campus" : "Main Gate"),
+                block: item.location_block || (role === "warden" ? "Bharathi Hostel" : role === "staff" ? "Block A" : role === "cso" ? "Institution A" : role === "supervisor" ? "Institution B Campus" : "Main Gate"),
                 time: timePart,
                 dateTime: dt,
                 event: "Denied",
@@ -1329,7 +1329,7 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
     : role === "staff"
     ? "Block A · SRM GROUP OF INSTITUTIONS TRICHY"
     : role === "cso"
-    ? tr("All Institutions · Central Security Office", "அனைத்து நிறுவனங்கள் · தலைமை பாதுகாப்பு அலுவலகம்")
+    ? tr("Institution A · Central Security Office", "நிறுவனம் A · தலைமை பாதுகாப்பு அலுவலகம்")
     : role === "supervisor"
     ? tr("Institution B Campus · SRM GROUP OF INSTITUTIONS TRICHY", "நிறுவனம் B வளாகம் · எஸ்.ஆர்.எம் கல்வி நிறுவனக் குழுமம், திருச்சி")
     : tr("Main Gate · SRM GROUP OF INSTITUTIONS TRICHY", "முதன்மை வாயில் · எஸ்.ஆர்.எம் கல்வி நிறுவனக் குழுமம், திருச்சி");
@@ -1412,7 +1412,7 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                   image_base64: capturedDataUrl,
-                  location_block: role === "cso" ? "All Institutions" : role === "supervisor" ? "Institution B Campus" : role === "warden" ? "Bharathi Hostel" : "Gate 1 Main Entrance",
+                  location_block: role === "cso" ? "Institution A" : role === "supervisor" ? "Institution B Campus" : role === "warden" ? "Bharathi Hostel" : "Gate 1 Main Entrance",
                   guard_name: role === "warden" ? roleMeta.warden.name : role === "cso" ? roleMeta.cso.name : role === "supervisor" ? (roleMeta.supervisor.name || "Meera Nair") : "G. Selvam",
                 }),
               });
@@ -1536,7 +1536,7 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 image_base64: dataUrl,
-                location_block: role === "cso" ? "All Institutions" : role === "supervisor" ? "Institution B Campus" : role === "warden" ? "Bharathi Hostel" : "Gate 1 Main Entrance",
+                location_block: role === "cso" ? "Institution A" : role === "supervisor" ? "Institution B Campus" : role === "warden" ? "Bharathi Hostel" : "Gate 1 Main Entrance",
                 guard_name: role === "warden" ? roleMeta.warden.name : role === "cso" ? roleMeta.cso.name : role === "supervisor" ? (roleMeta.supervisor.name || "Meera Nair") : "G. Selvam",
               }),
             });
@@ -1984,7 +1984,7 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
   const [restrictAuthExpired, setRestrictAuthExpired] = useState(false);
   const [restrictSubmissionId] = useState(generateClientSubmissionId);
   const [confirmMisbehaveOpen, setConfirmMisbehaveOpen] = useState(false);
-  const [misbehaveLocation, setMisbehaveLocation] = useState(role === "warden" ? "Bharathi Hostel" : role === "cso" ? "All Institutions" : role === "supervisor" ? "Institution B Campus" : "Main Gate");
+  const [misbehaveLocation, setMisbehaveLocation] = useState(role === "warden" ? "Bharathi Hostel" : role === "cso" ? "Institution A" : role === "supervisor" ? "Institution B Campus" : "Main Gate");
   const [misbehaveComment, setMisbehaveComment] = useState("");
   const [misbehaveVoiceNote, setMisbehaveVoiceNote] = useState<string | null>(null);
   const [misbehaveProofPhoto, setMisbehaveProofPhoto] = useState<string | null>(null);
@@ -2039,7 +2039,7 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
   const personName = staff ? staffMember.name : activeStudent.name;
   const institute = staff ? staffMember.institute : activeStudent.institute;
   const isTrichySRM = institute.toLowerCase().includes("trichy");
-  const location = role === "warden" ? "Bharathi Hostel" : role === "staff" ? "Block A" : role === "cso" ? "All Institutions" : role === "supervisor" ? "Institution B Campus" : "Main Gate";
+  const location = role === "warden" ? "Bharathi Hostel" : role === "staff" ? "Block A" : role === "cso" ? "Institution A" : role === "supervisor" ? "Institution B Campus" : "Main Gate";
 
   const { displayYear, displayBatch } = formatYearBatch(activeStudent.year, activeStudent.batch);
   const profileYear = formatRomanYearWithSuffix(activeStudent.year);
@@ -4620,7 +4620,7 @@ function buildLiveSessionWorklogEntry(
     officerId,
     email: session.email || `${session.username}@srmtrichy.edu.in`,
     designation: ROLE_TO_DESIGNATION[session.role] || "Security",
-    institution: session.role === "cso" || session.role === "admin" ? "All institutions" : "Institution B",
+    institution: session.role === "cso" ? "Institution A" : session.role === "admin" ? "All institutions" : "Institution B",
     entry: formatLoginClockTime(loginTs),
     exit: "—",
     durationMinutes,
@@ -4673,7 +4673,7 @@ function mergeWorklogWithDevices(
       officerId: meta?.guardNumber || meta?.supervisorNumber || `${dc.role.slice(0, 3).toUpperCase()}-${dc.user_id}`,
       email: `${dc.username}@srmtrichy.edu.in`,
       designation: ROLE_TO_DESIGNATION[roleKey] || "Security",
-      institution: dc.role === "cso" || dc.role === "admin" ? "All institutions" : "Institution B",
+      institution: dc.role === "cso" ? "Institution A" : dc.role === "admin" ? "All institutions" : "Institution B",
       entry: formatLoginClockTime(loginTs),
       exit: "—",
       durationMinutes,
@@ -5075,7 +5075,42 @@ function Assignments({
   const [officerNames, setOfficerNames] = useState<string[]>(() =>
     Array.from(new Set([...defaultSecurityDirectory.map(s => s.name), "Vikram Das", "Sarah John", "Ravi Menon"])),
   );
+  type CsoAssignmentRow = {
+    id?: number;
+    name: string;
+    phone: string;
+    institution: string;
+    block: string;
+    shift: string;
+    shiftTiming: string;
+    status: "Active" | "Inactive";
+  };
+
+  const inferShiftFromTime = (startStr: string) => {
+    const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec((startStr || "").trim());
+    if (!m) return "General Shift";
+    let hour = Number(m[1]);
+    const meridiem = (m[3] || "").toUpperCase();
+    if (meridiem === "PM" && hour < 12) hour += 12;
+    if (meridiem === "AM" && hour === 12) hour = 0;
+    if (hour >= 5 && hour < 12) return "Morning";
+    if (hour >= 12 && hour < 18) return "Evening";
+    return "Night";
+  };
+
   const [guards, setGuards] = useState([["Main Gate", "Arun Kumar", "08:00–16:00"], ["Block A", "Kavya Rao", "08:00–16:00"], ["Block B", "Joseph Mathew", "12:00–20:00"], ["Library Block", "Imran Ali", "08:00–16:00"], ["Hostel Gate", "Neha Singh", "16:00–00:00"]]);
+  const [csoAssignments, setCsoAssignments] = useState<CsoAssignmentRow[]>(() =>
+    defaultSecurityDirectory.map(s => ({
+      id: s.id,
+      name: s.name,
+      phone: s.phone || "—",
+      institution: "Institution A",
+      block: s.currentGate || "Main Gate",
+      shift: s.shiftName && s.shiftName !== "General Shift" ? s.shiftName : inferShiftFromTime(s.shiftStart || "08:00 AM"),
+      shiftTiming: `${s.shiftStart || "08:00 AM"} - ${s.shiftEnd || "04:00 PM"}`,
+      status: s.isActive ? "Active" : "Inactive",
+    })),
+  );
 
   useEffect(() => {
     if (!isCsoScope) return;
@@ -5094,6 +5129,23 @@ function Assignments({
           if (names.length > 0) {
             setOfficerNames(Array.from(new Set([...names, "Vikram Das", "Sarah John", "Ravi Menon"])));
           }
+          const mapped: CsoAssignmentRow[] = rows.map((r: any) => {
+            const start = String(r?.shift_start || "08:00 AM").trim();
+            const end = String(r?.shift_end || "04:00 PM").trim();
+            const shiftName = String(r?.shift_name || "").trim();
+            const activeFlag = r?.is_active !== false && String(r?.status || "Active").toLowerCase() !== "inactive";
+            return {
+              id: typeof r?.id === "number" ? r.id : undefined,
+              name: String(r?.name || "Security Officer").trim(),
+              phone: String(r?.phone || "—").trim() || "—",
+              institution: "Institution A",
+              block: String(r?.current_gate || "Main Gate").trim(),
+              shift: shiftName && shiftName !== "General Shift" ? shiftName : inferShiftFromTime(start),
+              shiftTiming: `${start} - ${end}`,
+              status: activeFlag ? "Active" : "Inactive",
+            };
+          });
+          setCsoAssignments(mapped);
         }
       } catch {
         // retain fallback officer list when offline
@@ -5109,27 +5161,58 @@ function Assignments({
       setReasonError(tr("Please enter a comment or reason for reassignment.", "மறு ஒதுக்கீட்டிற்கான கருத்து அல்லது காரணத்தை உள்ளிடவும்."));
       return;
     }
-    const prev = guards[index];
-    const nextShift = `${startTime}–${endTime}`;
-    setGuards(current => current.map((guard, guardIndex) => guardIndex === index ? [guard[0], selectedOfficer, nextShift] : guard));
-    if (onAddAuditLog) {
-      const { timestamp, dateTime } = nowLocalAuditTimestamps();
-      onAddAuditLog({
-        id: `AUD-ASG-${Date.now()}`,
-        timestamp,
-        dateTime,
-        editedBy: editorName,
-        editorRole,
-        action: "Security Assignment Updated",
-        institution: isCsoScope ? "All institutions" : "Institution B",
-        block: prev[0],
-        actionDetails: `Reassigned ${prev[0]} from ${prev[1]} to ${selectedOfficer} (${nextShift})`,
-        comments: reassignReason.trim(),
-        changes: [
-          { field: "Assigned Officer", oldVal: prev[1], newVal: selectedOfficer },
-          { field: "Shift Timing", oldVal: prev[2], newVal: nextShift },
-        ],
-      });
+    const nextShiftTiming = `${startTime}–${endTime}`;
+    if (isCsoScope) {
+      const prevRow = csoAssignments[index];
+      const nextShift = inferShiftFromTime(startTime);
+      setCsoAssignments(current =>
+        current.map((row, idx) =>
+          idx === index
+            ? { ...row, name: selectedOfficer, shift: nextShift, shiftTiming: nextShiftTiming }
+            : row,
+        ),
+      );
+      if (onAddAuditLog && prevRow) {
+        const { timestamp, dateTime } = nowLocalAuditTimestamps();
+        onAddAuditLog({
+          id: `AUD-ASG-${Date.now()}`,
+          timestamp,
+          dateTime,
+          editedBy: editorName,
+          editorRole,
+          action: "Security Assignment Updated",
+          institution: "Institution A",
+          block: prevRow.block,
+          actionDetails: `Reassigned ${prevRow.block} from ${prevRow.name} to ${selectedOfficer} (${nextShiftTiming})`,
+          comments: reassignReason.trim(),
+          changes: [
+            { field: "Assigned Officer", oldVal: prevRow.name, newVal: selectedOfficer },
+            { field: "Shift Timing", oldVal: prevRow.shiftTiming, newVal: nextShiftTiming },
+          ],
+        });
+      }
+    } else {
+      const prev = guards[index];
+      setGuards(current => current.map((guard, guardIndex) => guardIndex === index ? [guard[0], selectedOfficer, nextShiftTiming] : guard));
+      if (onAddAuditLog) {
+        const { timestamp, dateTime } = nowLocalAuditTimestamps();
+        onAddAuditLog({
+          id: `AUD-ASG-${Date.now()}`,
+          timestamp,
+          dateTime,
+          editedBy: editorName,
+          editorRole,
+          action: "Security Assignment Updated",
+          institution: "Institution B",
+          block: prev[0],
+          actionDetails: `Reassigned ${prev[0]} from ${prev[1]} to ${selectedOfficer} (${nextShiftTiming})`,
+          comments: reassignReason.trim(),
+          changes: [
+            { field: "Assigned Officer", oldVal: prev[1], newVal: selectedOfficer },
+            { field: "Shift Timing", oldVal: prev[2], newVal: nextShiftTiming },
+          ],
+        });
+      }
     }
     setEditing(null);
     setReassignReason("");
@@ -5142,8 +5225,9 @@ function Assignments({
       setReasonError("");
       return;
     }
-    const [currentStart = "08:00", currentEnd = "16:00"] = guards[index][2].split("–");
-    setSelectedOfficer(officerNames[0] || "Vikram Das");
+    const rawTiming = isCsoScope ? (csoAssignments[index]?.shiftTiming || "08:00–16:00") : guards[index][2];
+    const [currentStart = "08:00", currentEnd = "16:00"] = rawTiming.split(/[–-]/).map(s => s.trim());
+    setSelectedOfficer((isCsoScope ? csoAssignments[index]?.name : officerNames[0]) || officerNames[0] || "Vikram Das");
     setStartTime(currentStart);
     setEndTime(currentEnd);
     setReassignReason("");
@@ -5164,7 +5248,7 @@ function Assignments({
           <div className="cso-web-toolbar-card">
             <div className="cso-toolbar-copy">
               <strong>{tr("Gate & Block Shift Coverage", "வாயில் & தொகுதி ஷிப்ட் ஒதுக்கீடு")}</strong>
-              <span>{tr(`All institutions · ${guards.length} active security posts`, `அனைத்து நிறுவனங்கள் · ${guards.length} செயலில் உள்ள பாதுகாப்பு பணிகள்`)}</span>
+              <span>{tr(`Institution A · ${csoAssignments.length} active security posts`, `நிறுவனம் A · ${csoAssignments.length} செயலில் உள்ள பாதுகாப்பு பணிகள்`)}</span>
             </div>
             <div className="cso-toolbar-actions">
               <Button variant="secondary" onClick={() => go("create-guard")} icon={<UserPlus size={16} />}>
@@ -5177,21 +5261,31 @@ function Assignments({
               <thead>
                 <tr>
                   <th>{tr("S.No", "வ.எண்")}</th>
-                  <th>{tr("Block / Gate", "தொகுதி / வாயில்")}</th>
-                  <th>{tr("Assigned Officer", "ஒதுக்கப்பட்ட அதிகாரி")}</th>
+                  <th>{tr("Name", "பெயர்")}</th>
+                  <th>{tr("Contact Number", "தொலைபேசி எண்")}</th>
+                  <th>{tr("Institution", "நிறுவனம்")}</th>
+                  <th>{tr("Block", "தொகுதி")}</th>
+                  <th>{tr("Shift", "ஷிப்ட்")}</th>
                   <th>{tr("Shift Timing", "ஷிப்ட் நேரம்")}</th>
                   <th>{tr("Status", "நிலை")}</th>
                   <th className="cso-action-col">{tr("Action", "செயல்")}</th>
                 </tr>
               </thead>
               <tbody>
-                {guards.map((guard, index) => (
-                  <tr key={guard[0]}>
+                {csoAssignments.map((row, index) => (
+                  <tr key={`${row.name}-${row.block}-${index}`}>
                     <td style={{ textAlign: "center", width: "54px", fontWeight: 700, color: "#64748b" }}>{index + 1}</td>
-                    <td className="cso-emp-id">{guard[0]}</td>
-                    <td><strong>{guard[1]}</strong></td>
-                    <td>{guard[2]}</td>
-                    <td><Status tone="green">{tr("On duty", "பணியில்")}</Status></td>
+                    <td><strong>{row.name}</strong></td>
+                    <td>{row.phone}</td>
+                    <td>{row.institution}</td>
+                    <td className="cso-emp-id">{row.block}</td>
+                    <td>{row.shift}</td>
+                    <td>{row.shiftTiming}</td>
+                    <td>
+                      <Status tone={row.status === "Active" ? "green" : "red"}>
+                        {row.status}
+                      </Status>
+                    </td>
                     <td className="cso-action-col">
                       <button
                         type="button"
@@ -5213,7 +5307,7 @@ function Assignments({
       )}
     </div>
 
-    {isCsoScope && editing !== null && guards[editing] && (
+    {isCsoScope && editing !== null && csoAssignments[editing] && (
       <div className="dialog-backdrop" role="presentation" onClick={() => setEditing(null)}>
         <section
           className="confirm-dialog cso-detail-modal"
@@ -5225,7 +5319,7 @@ function Assignments({
           <div className="cso-modal-head">
             <div>
               <span className="overline">{tr("BLOCK REASSIGNMENT", "தொகுதி மறு ஒதுக்கீடு")}</span>
-              <h2 id="cso-reassign-title">{guards[editing][0]}</h2>
+              <h2 id="cso-reassign-title">{csoAssignments[editing].block}</h2>
             </div>
             <button type="button" className="icon-btn" aria-label={tr("Close", "மூடு")} onClick={() => setEditing(null)}>
               <X size={17} />
@@ -5360,6 +5454,22 @@ function parseActiveCell(value: string): boolean {
   return !["false", "0", "no", "inactive", "disabled", "n"].includes(lowered);
 }
 
+const csoDummySecurities: SecurityDirectoryItem[] = [
+  { id: 101, guardCode: "SG-A101", name: "V. Anbarasu", phone: "9876543223", institution: "Institution A", currentGate: "Library & Admin Gate", shiftName: "General Shift", shiftStart: "09:00 AM", shiftEnd: "05:00 PM", status: "On Duty", isActive: true },
+  { id: 102, guardCode: "SG-A102", name: "R. Karthikeyan", phone: "9876543231", institution: "Institution A", currentGate: "Main Gate", shiftName: "Morning Shift", shiftStart: "06:00 AM", shiftEnd: "02:00 PM", status: "On Duty", isActive: true },
+  { id: 103, guardCode: "SG-A103", name: "S. Deepika", phone: "9876543232", institution: "Institution A", currentGate: "Block A Entrance", shiftName: "Morning Shift", shiftStart: "08:00 AM", shiftEnd: "04:00 PM", status: "On Duty", isActive: true },
+  { id: 104, guardCode: "SG-A104", name: "M. Prakash", phone: "9876543233", institution: "Institution A", currentGate: "Hostel Gate", shiftName: "Evening Shift", shiftStart: "02:00 PM", shiftEnd: "10:00 PM", status: "On Duty", isActive: true },
+  { id: 105, guardCode: "SG-A105", name: "A. Vignesh", phone: "9876543234", institution: "Institution A", currentGate: "Block B Gate", shiftName: "Night Shift", shiftStart: "10:00 PM", shiftEnd: "06:00 AM", status: "Off Duty", isActive: false },
+  { id: 106, guardCode: "SG-A106", name: "K. Nithya", phone: "9876543235", institution: "Institution A", currentGate: "Auditorium Gate", shiftName: "Evening Shift", shiftStart: "04:00 PM", shiftEnd: "12:00 AM", status: "On Duty", isActive: true },
+];
+
+const csoDummySupervisors: SupervisorDirectoryItem[] = [
+  { id: 201, supervisorCode: "SUP-A01", name: "Karthik Rao", department: "Campus Security & Safety", assignedZone: "Zone A - Main Gate & Admin Block", institution: "Institution A", phone: "9876543101", isActive: true },
+  { id: 202, supervisorCode: "SUP-A02", name: "S. Meenakshi", department: "Academic Block Patrol", assignedZone: "Zone B - Block A & Library", institution: "Institution A", phone: "9876543102", isActive: true },
+  { id: 203, supervisorCode: "SUP-A03", name: "R. Balaji", department: "Hostel & Perimeter Security", assignedZone: "Zone C - Hostel & Rear Gate", institution: "Institution A", phone: "9876543103", isActive: true },
+  { id: 204, supervisorCode: "SUP-A04", name: "P. Nandhini", department: "Night Shift Operations", assignedZone: "Zone D - Night Perimeter", institution: "Institution A", phone: "9876543104", isActive: false },
+];
+
 function CreateGuard({
   go,
   onAddAuditLog,
@@ -5377,21 +5487,29 @@ function CreateGuard({
 }) {
   const { isTamil, tr } = useLanguage();
   const isCsoScope = editorRole === "CSO";
-  const institutionChoices = isCsoScope ? [...institutions, "All institutions"] : institutions;
+  const institutionChoices = isCsoScope ? ["Institution A"] : institutions;
   const [selectedType, setSelectedType] = useState<"security" | "supervisor">(accountType);
   const isSupervisor = selectedType === "supervisor";
   const [creating, setCreating] = useState(false);
   const [createMode, setCreateMode] = useState<"single" | "bulk">("single");
   const [created, setCreated] = useState(false);
   const [dirQuery, setDirQuery] = useState("");
-  const [dirInstitution, setDirInstitution] = useState("All institutions");
-  const [securities, setSecurities] = useState<SecurityDirectoryItem[]>(defaultSecurityDirectory);
-  const [supervisors, setSupervisors] = useState<SupervisorDirectoryItem[]>(defaultSupervisorDirectory);
+  const [dirInstitution, setDirInstitution] = useState(isCsoScope ? "Institution A" : "All institutions");
+  const [securities, setSecurities] = useState<SecurityDirectoryItem[]>(() =>
+    isCsoScope ? csoDummySecurities : defaultSecurityDirectory,
+  );
+  const [supervisors, setSupervisors] = useState<SupervisorDirectoryItem[]>(() =>
+    isCsoScope ? csoDummySupervisors : defaultSupervisorDirectory,
+  );
   const [viewingSecurity, setViewingSecurity] = useState<SecurityDirectoryItem | null>(null);
   const [viewingSupervisor, setViewingSupervisor] = useState<SupervisorDirectoryItem | null>(null);
   const [editingKey, setEditingKey] = useState<string | null>(null);
-  const [secDraft, setSecDraft] = useState<SecurityDirectoryItem>(defaultSecurityDirectory[0]);
-  const [supDraft, setSupDraft] = useState<SupervisorDirectoryItem>(defaultSupervisorDirectory[0]);
+  const [secDraft, setSecDraft] = useState<SecurityDirectoryItem>(() =>
+    isCsoScope ? csoDummySecurities[0] : defaultSecurityDirectory[0],
+  );
+  const [supDraft, setSupDraft] = useState<SupervisorDirectoryItem>(() =>
+    isCsoScope ? csoDummySupervisors[0] : defaultSupervisorDirectory[0],
+  );
   const [editComment, setEditComment] = useState("");
   const [editError, setEditError] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
@@ -5410,8 +5528,9 @@ function CreateGuard({
   const [guardName, setGuardName] = useState(accountType === "supervisor" ? "Sanjay Kumar" : "Vikram Das");
   const [guardId, setGuardId] = useState(accountType === "supervisor" ? "SUP-02" : "SG-105");
   const [mobileNumber, setMobileNumber] = useState("9876543210");
-  const [guardInstitution, setGuardInstitution] = useState("Institution B");
+  const [guardInstitution, setGuardInstitution] = useState(isCsoScope ? "Institution A" : "Institution B");
   const [employmentType, setEmploymentType] = useState("Full-time");
+  const [guardAddress, setGuardAddress] = useState("");
   const [assignedPost, setAssignedPost] = useState(
     accountType === "supervisor" ? "Main Gate & Perimeter" : "Block A · Relief duty",
   );
@@ -5464,13 +5583,27 @@ function CreateGuard({
         if (guardRes.ok) {
           const guardRows = await guardRes.json();
           if (Array.isArray(guardRows) && guardRows.length > 0) {
-            setSecurities(guardRows.map(mapGuardRecord));
+            const mapped = guardRows.map(mapGuardRecord);
+            if (isCsoScope) {
+              const instA = mapped.filter(g => g.institution === "Institution A");
+              const seen = new Set(instA.map(g => g.guardCode));
+              setSecurities([...instA, ...csoDummySecurities.filter(d => !seen.has(d.guardCode))]);
+            } else {
+              setSecurities(mapped);
+            }
           }
         }
         if (supRes.ok) {
           const supRows = await supRes.json();
           if (Array.isArray(supRows) && supRows.length > 0) {
-            setSupervisors(supRows.map(mapSupervisorRecord));
+            const mapped = supRows.map(mapSupervisorRecord);
+            if (isCsoScope) {
+              const instA = mapped.filter(s => s.institution === "Institution A");
+              const seen = new Set(instA.map(s => s.supervisorCode));
+              setSupervisors([...instA, ...csoDummySupervisors.filter(d => !seen.has(d.supervisorCode))]);
+            } else {
+              setSupervisors(mapped);
+            }
           }
         }
       } catch {
@@ -5542,9 +5675,75 @@ function CreateGuard({
     prepareCreateDefaults(nextType);
   };
 
+  const CSO_BULK_TEMPLATE_HEADERS = [
+    "Name",
+    "Employee ID",
+    "Employment Type",
+    "Date of Joining",
+    "Emergency Contact Number",
+    "Official Phone Number",
+    "Institution",
+    "Block",
+    "Shift Timing",
+    "Address",
+  ] as const;
+
   const handleDownloadBulkTemplate = async (targetType: "security" | "supervisor") => {
-    const sampleRows =
-      targetType === "supervisor"
+    const sampleRows = isCsoScope
+      ? targetType === "supervisor"
+        ? [
+            {
+              Name: "K. Karthik",
+              "Employee ID": "SUP-201",
+              "Employment Type": "Full-time",
+              "Date of Joining": "2024-01-10",
+              "Emergency Contact Number": "9876501234",
+              "Official Phone Number": "9876543215",
+              Institution: "Institution A",
+              Block: "Main Gate & North Campus",
+              "Shift Timing": "Morning Shift",
+              Address: "Chennai Address",
+            },
+            {
+              Name: "S. Priya",
+              "Employee ID": "SUP-202",
+              "Employment Type": "Full-time",
+              "Date of Joining": "2024-02-15",
+              "Emergency Contact Number": "9876501235",
+              "Official Phone Number": "9876543216",
+              Institution: "Institution A",
+              Block: "Academic & Hostel Blocks",
+              "Shift Timing": "Evening Shift",
+              Address: "Chennai Address",
+            },
+          ]
+        : [
+            {
+              Name: "R. Karthick",
+              "Employee ID": "SG-201",
+              "Employment Type": "Full-time",
+              "Date of Joining": "2024-01-10",
+              "Emergency Contact Number": "9876501234",
+              "Official Phone Number": "9876543210",
+              Institution: "Institution A",
+              Block: "Gate 1 Main",
+              "Shift Timing": "Morning Shift",
+              Address: "Chennai Address",
+            },
+            {
+              Name: "M. Deepak",
+              "Employee ID": "SG-202",
+              "Employment Type": "Full-time",
+              "Date of Joining": "2024-02-15",
+              "Emergency Contact Number": "9876501235",
+              "Official Phone Number": "9876543211",
+              Institution: "Institution A",
+              Block: "Hostel Gate",
+              "Shift Timing": "Evening Shift",
+              Address: "Chennai Address",
+            },
+          ]
+      : targetType === "supervisor"
         ? [
             {
               "Full Name": "K. Karthik",
@@ -5588,7 +5787,9 @@ function CreateGuard({
             },
           ];
 
-    const worksheet = XLSX.utils.json_to_sheet(sampleRows);
+    const worksheet = isCsoScope
+      ? XLSX.utils.json_to_sheet(sampleRows, { header: [...CSO_BULK_TEMPLATE_HEADERS] })
+      : XLSX.utils.json_to_sheet(sampleRows);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(
       workbook,
@@ -5617,6 +5818,24 @@ function CreateGuard({
       const buffer = await file.arrayBuffer();
       const workbook = XLSX.read(buffer, { type: "array" });
       const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      if (isCsoScope) {
+        const headerMatrix = XLSX.utils.sheet_to_json<unknown[]>(firstSheet, { header: 1, defval: "" });
+        const actualHeaders = Array.isArray(headerMatrix[0])
+          ? headerMatrix[0].map(h => String(h ?? "").trim())
+          : [];
+        const expectedHeaders = [...CSO_BULK_TEMPLATE_HEADERS];
+        const headersMatch =
+          actualHeaders.length === expectedHeaders.length &&
+          expectedHeaders.every((h, idx) => actualHeaders[idx] === h);
+        if (!headersMatch) {
+          setBulkError(
+            `Invalid template headings. Expected exact order: ${expectedHeaders.join(", ")}`,
+          );
+          setBulkSecRows([]);
+          setBulkSupRows([]);
+          return;
+        }
+      }
       const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, { defval: "" });
       if (!rawRows || rawRows.length === 0) {
         setBulkError(tr("The uploaded spreadsheet is empty.", "பதிவேற்றப்பட்ட அட்டவணையில் தரவு இல்லை."));
@@ -5631,10 +5850,10 @@ function CreateGuard({
         const parsed: BulkParsedSupervisorRow[] = rawRows.map((row, idx) => {
           const name = pickSheetCell(row, ["fullname", "name", "supervisorname"]);
           const supervisorCode = pickSheetCell(row, ["supervisorid", "supervisorcode", "employeeid", "empid", "id", "code"]);
-          const phone = pickSheetCell(row, ["phone", "phonenumber", "mobile", "mobilenumber", "contact"]);
-          const institution = pickSheetCell(row, ["institution", "campus", "institute"]) || "Institution B";
+          const phone = pickSheetCell(row, ["officialphonenumber", "phone", "phonenumber", "mobile", "mobilenumber", "contact"]);
+          const institution = pickSheetCell(row, ["institution", "campus", "institute"]) || (isCsoScope ? "Institution A" : "Institution B");
           const department = pickSheetCell(row, ["department", "dept"]) || "Campus Security & Safety";
-          const assignedZone = pickSheetCell(row, ["assignedzone", "zone", "assignedcampus", "scope", "assignedpost"]) || "Main Campus Zone";
+          const assignedZone = pickSheetCell(row, ["block", "assignedzone", "zone", "assignedcampus", "scope", "assignedpost"]) || "Main Campus Zone";
           const isActive = parseActiveCell(pickSheetCell(row, ["active", "isactive", "accountstatus", "status"]));
 
           const codeLower = supervisorCode.toLowerCase();
@@ -5667,10 +5886,10 @@ function CreateGuard({
         const parsed: BulkParsedSecurityRow[] = rawRows.map((row, idx) => {
           const name = pickSheetCell(row, ["fullname", "name", "securityname", "guardname"]);
           const guardCode = pickSheetCell(row, ["securityid", "guardcode", "guardid", "employeeid", "empid", "id", "code"]);
-          const phone = pickSheetCell(row, ["phone", "phonenumber", "mobile", "mobilenumber", "contact"]);
-          const institution = pickSheetCell(row, ["institution", "campus", "institute"]) || "Institution B";
-          const currentGate = pickSheetCell(row, ["location", "assignedpost", "currentgate", "gate", "assignedgate", "post", "block"]) || "Gate 1 Main Entrance";
-          const shiftName = pickSheetCell(row, ["shift", "shiftname", "employmenttype"]) || "Morning Shift";
+          const phone = pickSheetCell(row, ["officialphonenumber", "phone", "phonenumber", "mobile", "mobilenumber", "contact"]);
+          const institution = pickSheetCell(row, ["institution", "campus", "institute"]) || (isCsoScope ? "Institution A" : "Institution B");
+          const currentGate = pickSheetCell(row, ["block", "location", "assignedpost", "currentgate", "gate", "assignedgate", "post"]) || "Gate 1 Main Entrance";
+          const shiftName = pickSheetCell(row, ["shifttiming", "shift", "shiftname", "employmenttype"]) || "Morning Shift";
           const shiftLower = shiftName.toLowerCase();
           const defaultShiftStart = shiftLower.includes("evening")
             ? "04:00 PM"
@@ -6404,7 +6623,11 @@ function CreateGuard({
                   onChange={e => setDirInstitution(e.target.value)}
                   aria-label={tr("Filter by institution", "நிறுவனம் வடிகட்டு")}
                 >
-                  <option value="All institutions">{tr("All institutions", "அனைத்து நிறுவனங்கள்")}</option>
+                  {isCsoScope ? (
+                <option value="Institution A">Institution A</option>
+              ) : (
+                <option value="All institutions">{tr("All institutions", "அனைத்து நிறுவனங்கள்")}</option>
+              )}
                   {institutions.map(inst => (
                     <option key={inst} value={inst}>{inst}</option>
                   ))}
@@ -6831,8 +7054,14 @@ function CreateGuard({
             {tr("Back to Directory", "பட்டியலுக்குத் திரும்பு")}
           </button>
           <div className="cso-toolbar-copy">
-            <strong>{createMode === "bulk" ? tr("Bulk Import Officers", "மொத்த பணியாளர் இறக்குமதி") : tr("Create New Officer", "புதிய பணியாளரை உருவாக்கு")}</strong>
-            <span>{tr("All institutions · CSO directory", "அனைத்து நிறுவனங்கள் · CSO பட்டியல்")}</span>
+            <strong>
+              {createMode === "bulk"
+                ? tr("Bulk Import Officers", "மொத்த பணியாளர் இறக்குமதி")
+                : isSupervisor
+                ? tr("Add Supervisor", "மேற்பார்வையாளரைச் சேர்")
+                : tr("Add Security", "பாதுகாப்பு அதிகாரியைச் சேர்")}
+            </strong>
+            <span>{tr("Institution A · CSO directory", "நிறுவனம் A · CSO பட்டியல்")}</span>
           </div>
         </div>
         <button
@@ -6906,42 +7135,84 @@ function CreateGuard({
       </div>
 
       {createMode === "single" ? (
-        <form onSubmit={handleCreateGuard}>
-          <div className="form-section-title"><span>2</span><div><strong>{isSupervisor ? tr("Supervisor identity", "மேற்பார்வையாளர் அடையாளம்") : tr("Security identity", "பாதுகாப்பு அடையாளம்")}</strong></div></div>
-          <div className="form-stack guard-form">
-            <label className="field"><span>{tr("Full name", "முழுப் பெயர்")} <b>*</b></span><input required placeholder={tr("Enter the officer's legal name", "அதிகாரியின் முழுப் பெயரை உள்ளிடவும்")} value={guardName} onChange={e => setGuardName(e.target.value)} /></label>
-            <label className="field"><span>{isSupervisor ? tr("Supervisor employee ID", "மேற்பார்வையாளர் பணியாளர் எண்") : tr("Security employee ID", "பாதுகாப்பு பணியாளர் எண்")} <b>*</b></span><input required placeholder={isSupervisor ? "e.g. SUP-02" : "e.g. SG-105"} value={guardId} onChange={e => setGuardId(e.target.value)} /></label>
-            <label className="field"><span>{tr("Employment type", "வேலை வகை")} <b>*</b></span><select required value={employmentType} onChange={e => setEmploymentType(e.target.value)}><option value="Full-time">{translateEmploymentType(isTamil, "Full-time")}</option><option value="Contract">{translateEmploymentType(isTamil, "Contract")}</option>{!isSupervisor && <option value="Relief security">{translateEmploymentType(isTamil, "Relief security")}</option>}</select></label>
-            <label className="field"><span>{tr("Date of joining", "சேர்ந்த தேதி")} <b>*</b></span><input required type="date" defaultValue="2025-06-16" /></label>
-          </div>
-          <div className="form-section-title"><span>3</span><div><strong>{tr("Contact and sign-in", "தொடர்பு & உள்நுழைவு")}</strong></div></div>
-          <div className="form-stack guard-form">
-            <label className="field"><span>{tr("Official mobile number", "அதிகாரப்பூர்வ கைபேசி எண்")} <b>*</b></span><input required type="tel" placeholder={tr("Enter 10-digit mobile number", "10 இலக்க கைபேசி எண்ணை உள்ளிடவும்")} value={mobileNumber} onChange={e => setMobileNumber(e.target.value)} /></label>
-            <label className="field"><span>{tr("Emergency contact", "அவசர தொடர்பு")} <b>*</b></span><input required type="tel" placeholder={tr("Enter emergency contact number", "அவசர தொடர்பு எண்ணை உள்ளிடவும்")} defaultValue="9876501234" /></label>
-          </div>
-          <div className="form-section-title"><span>4</span><div><strong>{isSupervisor ? tr("Supervisor scope & shift", "மேற்பார்வையாளர் வரம்பு & ஷிப்ட்") : tr("Duty assignment", "பணி ஒதுக்கீடு")}</strong></div></div>
-          <div className="form-stack guard-form">
-            <label className="field">
-              <span>{tr("Institution", "நிறுவனம்")} <b>*</b></span>
-              {isCsoScope ? (
-                <select required value={guardInstitution} onChange={e => setGuardInstitution(e.target.value)}>
-                  {institutionChoices.map(inst => <option key={inst} value={inst}>{inst}</option>)}
-                </select>
-              ) : (
-                <input required value="Institution B" readOnly />
-              )}
-            </label>
-            <label className="field"><span>{isSupervisor ? tr("Assigned campus / block", "ஒதுக்கப்பட்ட வளாகம் / தொகுதி") : tr("Assigned block or gate", "ஒதுக்கப்பட்ட தொகுதி அல்லது வாயில்")} <b>*</b></span><select required value={assignedPost} onChange={e => setAssignedPost(e.target.value)}>{postOptions.map(opt => <option key={opt}>{opt}</option>)}</select></label>
-            <div className="two-fields">
-              <label className="field"><span>{tr("Shift starts", "ஷிப்ட் தொடக்கம்")} <b>*</b></span><input required type="time" value={shiftStart} onChange={e => setShiftStart(e.target.value)} /></label>
-              <label className="field"><span>{tr("Shift ends", "ஷிப்ட் முடிவு")} <b>*</b></span><input required type="time" value={shiftEnd} onChange={e => setShiftEnd(e.target.value)} /></label>
+        isCsoScope ? (
+          <form onSubmit={handleCreateGuard}>
+            <div className="form-section-title">
+              <span>2</span>
+              <div><strong>{isSupervisor ? tr("Add Supervisor", "மேற்பார்வையாளரைச் சேர்") : tr("Add Security", "பாதுகாப்பு அதிகாரியைச் சேர்")}</strong></div>
             </div>
-            <label className="field"><span>{tr("Comments / Reason", "கருத்துகள் / காரணம்")}</span><textarea rows={3} placeholder={tr("Optional onboarding or assignment notes", "விருப்ப பணி ஒதுக்கீட்டு குறிப்புகள்")} value={supervisorNotes} onChange={e => setSupervisorNotes(e.target.value)} /></label>
-          </div>
-          {createError && <div className="login-error" style={{ marginBottom: "10px" }}><AlertTriangle size={14} />{createError}</div>}
-          <label className="confirmation-check"><input required type="checkbox" defaultChecked /><span>{tr("I confirm that the employment details and initial duty assignment are correct.", "பணி விவரங்கள் மற்றும் ஆரம்பப் பணி ஒதுக்கீடு சரியானவை என உறுதிப்படுத்துகிறேன்.")} <b>*</b></span></label>
-          <Button type="submit" disabled={submittingCreate} icon={<UserPlus size={17} />}>{submittingCreate ? tr("Creating...", "உருவாக்கப்படுகிறது...") : isSupervisor ? tr("Create supervisor account", "மேற்பார்வையாளர் கணக்கை உருவாக்கு") : tr("Create security account", "பாதுகாப்பு கணக்கை உருவாக்கு")}</Button>
-        </form>
+            <div className="form-stack guard-form">
+              <label className="field"><span>{tr("Name", "பெயர்")} <b>*</b></span><input required placeholder={tr("Enter full name", "முழுப் பெயரை உள்ளிடவும்")} value={guardName} onChange={e => setGuardName(e.target.value)} /></label>
+              <label className="field"><span>{tr("Employee ID", "பணியாளர் எண்")} <b>*</b></span><input required placeholder={isSupervisor ? "e.g. SUP-02" : "e.g. SG-105"} value={guardId} onChange={e => setGuardId(e.target.value)} /></label>
+              <label className="field"><span>{tr("Date of Joining", "சேர்ந்த தேதி")} <b>*</b></span><input required type="date" defaultValue="2025-06-16" /></label>
+              <label className="field">
+                <span>{tr("Employment Type", "வேலை வகை")} <b>*</b></span>
+                <select required value={employmentType} onChange={e => setEmploymentType(e.target.value)}>
+                  <option value="Full-time">{tr("Full-time", "முழு நேரம்")}</option>
+                  <option value="Part-time">{tr("Part-time", "பகுதி நேரம்")}</option>
+                  <option value="Contract">{tr("Contract", "ஒப்பந்தம்")}</option>
+                </select>
+              </label>
+              <label className="field"><span>{tr("Emergency Contact Number", "அவசர தொடர்பு எண்")} <b>*</b></span><input required type="tel" placeholder={tr("Enter emergency contact number", "அவசர தொடர்பு எண்ணை உள்ளிடவும்")} defaultValue="9876501234" /></label>
+              <label className="field"><span>{tr("Official Phone Number", "அதிகாரப்பூர்வ கைபேசி எண்")} <b>*</b></span><input required type="tel" placeholder={tr("Enter 10-digit mobile number", "10 இலக்க கைபேசி எண்ணை உள்ளிடவும்")} value={mobileNumber} onChange={e => setMobileNumber(e.target.value)} /></label>
+            </div>
+            <div className="form-section-title"><span>3</span><div><strong>{tr("Duty & Assignments", "பணி & ஒதுக்கீடுகள்")}</strong></div></div>
+            <div className="form-stack guard-form">
+              <label className="field">
+                <span>{tr("Institution", "நிறுவனம்")} <b>*</b></span>
+                <select required value={guardInstitution} onChange={e => setGuardInstitution(e.target.value)}>
+                  <option value="Institution A">Institution A</option>
+                </select>
+              </label>
+              <label className="field"><span>{tr("Block", "தொகுதி")} ({tr("Block / Gate", "தொகுதி / வாயில்")}) <b>*</b></span><select required value={assignedPost} onChange={e => setAssignedPost(e.target.value)}>{postOptions.map(opt => <option key={opt}>{opt}</option>)}</select></label>
+              <div className="two-fields" style={{ gridColumn: "1 / -1" }}>
+                <label className="field"><span>{tr("Shift Timing (Start)", "ஷிப்ட் தொடக்கம்")} <b>*</b></span><input required type="time" value={shiftStart} onChange={e => setShiftStart(e.target.value)} /></label>
+                <label className="field"><span>{tr("Shift Timing (End)", "ஷிப்ட் முடிவு")} <b>*</b></span><input required type="time" value={shiftEnd} onChange={e => setShiftEnd(e.target.value)} /></label>
+              </div>
+              <label className="field" style={{ gridColumn: "1 / -1" }}><span>{tr("Address", "முகவரி")}</span><textarea rows={2} placeholder={tr("Enter residential address", "வீட்டு முகவரியை உள்ளிடவும்")} value={guardAddress} onChange={e => setGuardAddress(e.target.value)} /></label>
+            </div>
+            {createError && <div className="login-error" style={{ marginBottom: "10px" }}><AlertTriangle size={14} />{createError}</div>}
+            <div className="dialog-actions" style={{ marginTop: "14px", justifyContent: "flex-end" }}>
+              <Button variant="secondary" type="button" onClick={() => setCreating(false)} disabled={submittingCreate}>
+                {tr("Cancel", "ரத்து செய்")}
+              </Button>
+              <Button type="submit" disabled={submittingCreate} icon={<UserPlus size={17} />}>
+                {submittingCreate ? tr("Saving...", "சேமிக்கிறது...") : tr("Save Personnel", "பணியாளரைச் சேமி")}
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <form onSubmit={handleCreateGuard}>
+            <div className="form-section-title"><span>2</span><div><strong>{isSupervisor ? tr("Supervisor identity", "மேற்பார்வையாளர் அடையாளம்") : tr("Security identity", "பாதுகாப்பு அடையாளம்")}</strong></div></div>
+            <div className="form-stack guard-form">
+              <label className="field"><span>{tr("Full name", "முழுப் பெயர்")} <b>*</b></span><input required placeholder={tr("Enter the officer's legal name", "அதிகாரியின் முழுப் பெயரை உள்ளிடவும்")} value={guardName} onChange={e => setGuardName(e.target.value)} /></label>
+              <label className="field"><span>{isSupervisor ? tr("Supervisor employee ID", "மேற்பார்வையாளர் பணியாளர் எண்") : tr("Security employee ID", "பாதுகாப்பு பணியாளர் எண்")} <b>*</b></span><input required placeholder={isSupervisor ? "e.g. SUP-02" : "e.g. SG-105"} value={guardId} onChange={e => setGuardId(e.target.value)} /></label>
+              <label className="field"><span>{tr("Employment type", "வேலை வகை")} <b>*</b></span><select required value={employmentType} onChange={e => setEmploymentType(e.target.value)}><option value="Full-time">{translateEmploymentType(isTamil, "Full-time")}</option><option value="Contract">{translateEmploymentType(isTamil, "Contract")}</option>{!isSupervisor && <option value="Relief security">{translateEmploymentType(isTamil, "Relief security")}</option>}</select></label>
+              <label className="field"><span>{tr("Date of joining", "சேர்ந்த தேதி")} <b>*</b></span><input required type="date" defaultValue="2025-06-16" /></label>
+            </div>
+            <div className="form-section-title"><span>3</span><div><strong>{tr("Contact and sign-in", "தொடர்பு & உள்நுழைவு")}</strong></div></div>
+            <div className="form-stack guard-form">
+              <label className="field"><span>{tr("Official mobile number", "அதிகாரப்பூர்வ கைபேசி எண்")} <b>*</b></span><input required type="tel" placeholder={tr("Enter 10-digit mobile number", "10 இலக்க கைபேசி எண்ணை உள்ளிடவும்")} value={mobileNumber} onChange={e => setMobileNumber(e.target.value)} /></label>
+              <label className="field"><span>{tr("Emergency contact", "அவசர தொடர்பு")} <b>*</b></span><input required type="tel" placeholder={tr("Enter emergency contact number", "அவசர தொடர்பு எண்ணை உள்ளிடவும்")} defaultValue="9876501234" /></label>
+            </div>
+            <div className="form-section-title"><span>4</span><div><strong>{isSupervisor ? tr("Supervisor scope & shift", "மேற்பார்வையாளர் வரம்பு & ஷிப்ட்") : tr("Duty assignment", "பணி ஒதுக்கீடு")}</strong></div></div>
+            <div className="form-stack guard-form">
+              <label className="field">
+                <span>{tr("Institution", "நிறுவனம்")} <b>*</b></span>
+                <input required value="Institution B" readOnly />
+              </label>
+              <label className="field"><span>{isSupervisor ? tr("Assigned campus / block", "ஒதுக்கப்பட்ட வளாகம் / தொகுதி") : tr("Assigned block or gate", "ஒதுக்கப்பட்ட தொகுதி அல்லது வாயில்")} <b>*</b></span><select required value={assignedPost} onChange={e => setAssignedPost(e.target.value)}>{postOptions.map(opt => <option key={opt}>{opt}</option>)}</select></label>
+              <div className="two-fields">
+                <label className="field"><span>{tr("Shift starts", "ஷிப்ட் தொடக்கம்")} <b>*</b></span><input required type="time" value={shiftStart} onChange={e => setShiftStart(e.target.value)} /></label>
+                <label className="field"><span>{tr("Shift ends", "ஷிப்ட் முடிவு")} <b>*</b></span><input required type="time" value={shiftEnd} onChange={e => setShiftEnd(e.target.value)} /></label>
+              </div>
+              <label className="field"><span>{tr("Comments / Reason", "கருத்துகள் / காரணம்")}</span><textarea rows={3} placeholder={tr("Optional onboarding or assignment notes", "விருப்ப பணி ஒதுக்கீட்டு குறிப்புகள்")} value={supervisorNotes} onChange={e => setSupervisorNotes(e.target.value)} /></label>
+            </div>
+            {createError && <div className="login-error" style={{ marginBottom: "10px" }}><AlertTriangle size={14} />{createError}</div>}
+            <label className="confirmation-check"><input required type="checkbox" defaultChecked /><span>{tr("I confirm that the employment details and initial duty assignment are correct.", "பணி விவரங்கள் மற்றும் ஆரம்பப் பணி ஒதுக்கீடு சரியானவை என உறுதிப்படுத்துகிறேன்.")} <b>*</b></span></label>
+            <Button type="submit" disabled={submittingCreate} icon={<UserPlus size={17} />}>{submittingCreate ? tr("Creating...", "உருவாக்கப்படுகிறது...") : isSupervisor ? tr("Create supervisor account", "மேற்பார்வையாளர் கணக்கை உருவாக்கு") : tr("Create security account", "பாதுகாப்பு கணக்கை உருவாக்கு")}</Button>
+          </form>
+        )
       ) : (
         <div className="cso-bulk-panel">
           <div className="form-section-title">
@@ -6966,7 +7237,13 @@ function CreateGuard({
               onClick={() => void handleDownloadBulkTemplate(selectedType)}
             >
               <Download size={15} />
-              {isSupervisor ? tr("Supervisor template (.xlsx)", "மேற்பார்வையாளர் மாதிரி (.xlsx)") : tr("Security template (.xlsx)", "பாதுகாப்பு மாதிரி (.xlsx)")}
+              {isCsoScope
+                ? isSupervisor
+                  ? tr("Download Supervisor template (.xlsx)", "மேற்பார்வையாளர் மாதிரியைப் பதிவிறக்கு (.xlsx)")
+                  : tr("Download Security template (.xlsx)", "பாதுகாப்பு மாதிரியைப் பதிவிறக்கு (.xlsx)")
+                : isSupervisor
+                ? tr("Supervisor template (.xlsx)", "மேற்பார்வையாளர் மாதிரி (.xlsx)")
+                : tr("Security template (.xlsx)", "பாதுகாப்பு மாதிரி (.xlsx)")}
             </button>
             <label className="btn primary cso-upload-label">
               <Upload size={15} />
@@ -7616,7 +7893,7 @@ function Audit({
     <>
       <TopBar
         title={tr("Campus records", "வளாகப் பதிவுகள்")}
-        subtitle={scope === "cso" ? "All institutions · CSO scope" : tr("Institution B · Campus Supervisor scope", "நிறுவனம் B · வளாக மேற்பார்வையாளர் வரம்பு")}
+        subtitle={scope === "cso" ? "Institution A · CSO scope" : tr("Institution B · Campus Supervisor scope", "நிறுவனம் B · வளாக மேற்பார்வையாளர் வரம்பு")}
         back={() => go("home")}
       />
       <div className="page-content">
@@ -11221,7 +11498,7 @@ function CampusEntries({
 }) {
   const isCsoScope = scope === "cso";
   const isManagerScope = scope === "institution";
-  const [institution, setInstitution] = useState(isManagerScope ? "Institution B" : "All institutions");
+  const [institution, setInstitution] = useState(isCsoScope ? "Institution A" : isManagerScope ? "Institution B" : "All institutions");
   const [block, setBlock] = useState("All Locations");
   const [category, setCategory] = useState("All Categories");
   const [query, setQuery] = useState("");
@@ -11450,7 +11727,7 @@ function CampusEntries({
   return <>
     <TopBar
       title={isCsoScope ? "Campus entries" : "Campus records"}
-      subtitle={isCsoScope ? "All institutions · Misbehaviour & Unauthorised" : "All institutions · Read-only"}
+      subtitle={isCsoScope ? "Institution A · Misbehaviour & Unauthorised" : "All institutions · Read-only"}
       back={() => go("home")}
       action={
         <div className="header-actions">
@@ -11476,8 +11753,14 @@ function CampusEntries({
                 setBlock("All Locations");
               }}
             >
-              <option>All institutions</option>
-              {institutions.map(item => <option key={item}>{item}</option>)}
+              {isCsoScope ? (
+                <option value="Institution A">Institution A</option>
+              ) : (
+                <>
+                  <option>All institutions</option>
+                  {institutions.map(item => <option key={item}>{item}</option>)}
+                </>
+              )}
             </select>
           </Field>
           <Field label="Location">
@@ -13426,7 +13709,7 @@ export default function App() {
       id: "Not available",
       institution: "SRM GROUP OF INSTITUTIONS TRICHY",
       department: "Not available",
-      block: role === "warden" ? "Bharathi Hostel" : role === "staff" ? "Block A" : role === "cso" ? "All Institutions" : role === "supervisor" ? "Institution B Campus" : "Main Gate",
+      block: role === "warden" ? "Bharathi Hostel" : role === "staff" ? "Block A" : role === "cso" ? "Institution A" : role === "supervisor" ? "Institution B Campus" : "Main Gate",
       time: timeStr,
       dateTime: dateTimeStr,
       event: "Denied",
@@ -13459,7 +13742,7 @@ export default function App() {
     const postPayload = {
       name: personName,
       phone_number: phoneNumber,
-      location_block: role === "warden" ? "Bharathi Hostel" : role === "staff" ? "Block A" : role === "cso" ? "All Institutions" : role === "supervisor" ? "Institution B Campus" : "Main Gate",
+      location_block: role === "warden" ? "Bharathi Hostel" : role === "staff" ? "Block A" : role === "cso" ? "Institution A" : role === "supervisor" ? "Institution B Campus" : "Main Gate",
       guard_name: role === "warden" ? roleMeta.warden.name : role === "cso" ? roleMeta.cso.name : role === "supervisor" ? roleMeta.supervisor.name : "G. Selvam",
       notes: combinedNotes || (role === "warden" ? "Identity could not be verified by Warden at Bharathi Hostel." : "Identity could not be verified at the Main Gate."),
       image_base64: photo || null,
@@ -13614,7 +13897,7 @@ export default function App() {
         id: "Not available",
         institution: "SRM GROUP OF INSTITUTIONS TRICHY",
         department: "Not available",
-        block: role === "warden" ? "Bharathi Hostel" : role === "staff" ? "Block A" : role === "cso" ? "All Institutions" : role === "supervisor" ? "Institution B Campus" : "Main Gate",
+        block: role === "warden" ? "Bharathi Hostel" : role === "staff" ? "Block A" : role === "cso" ? "Institution A" : role === "supervisor" ? "Institution B Campus" : "Main Gate",
         time: timeStr,
         dateTime: dateTimeStr,
         event: "Denied",
@@ -13654,7 +13937,7 @@ export default function App() {
           body: JSON.stringify({
             register_number: regTrimmed,
             image_base64: capturedPhoto,
-            location_block: role === "cso" ? "All Institutions" : role === "supervisor" ? "Institution B Campus" : role === "warden" ? "Bharathi Hostel" : "Gate 1 Main Entrance",
+            location_block: role === "cso" ? "Institution A" : role === "supervisor" ? "Institution B Campus" : role === "warden" ? "Bharathi Hostel" : "Gate 1 Main Entrance",
             guard_name: role === "warden" ? roleMeta.warden.name : role === "cso" ? roleMeta.cso.name : role === "supervisor" ? roleMeta.supervisor.name : "G. Selvam",
           }),
         });

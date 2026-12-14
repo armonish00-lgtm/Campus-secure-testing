@@ -1173,7 +1173,7 @@ export function ActionReportModal({
   initialPersonName = "",
   initialRegisterNumber = "",
   initialMobileNumber = "",
-  defaultLocation = role === "cso" ? "All Institutions" : "Institution B Campus",
+  defaultLocation = role === "cso" ? "Institution A" : "Institution B Campus",
   capturedPhoto,
   onSubmitted,
 }: {
@@ -1355,7 +1355,12 @@ export function ActionReportModal({
                   </select>
                 </label>
                 <label className="field">
-                  <span>{tr("Report", "அறிக்கை")} *</span>
+                  <span>
+                    {role === "cso"
+                      ? tr("Action Taken", "எடுக்கப்பட்ட நடவடிக்கை")
+                      : tr("Report", "அறிக்கை")}{" "}
+                    *
+                  </span>
                   <VoiceCommentField
                     fieldId={`action-report-taken-${role}`}
                     rows={3}
@@ -1368,11 +1373,13 @@ export function ActionReportModal({
                     required
                   />
                 </label>
-                <VoiceNoteRecorder
-                  value={voiceNote}
-                  onChangeValue={setVoiceNote}
-                  disabled={isSubmitting}
-                />
+                {role !== "cso" && (
+                  <VoiceNoteRecorder
+                    value={voiceNote}
+                    onChangeValue={setVoiceNote}
+                    disabled={isSubmitting}
+                  />
+                )}
                 <ProofPhotoPicker photo={proofPhoto} onChangePhoto={setProofPhoto} />
               </div>
 

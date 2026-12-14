@@ -53,7 +53,7 @@ const WEB_ROLE_META: Record<WebPortalRole, { label: string; name: string; initia
     label: "Chief Security Officer",
     name: "Rohan Mehta",
     initials: "RM",
-    scope: "All institutions",
+    scope: "Institution A",
   },
   manager: {
     label: "Institute Manager",
@@ -106,7 +106,7 @@ function getWebScreenHeading(role: WebPortalRole, active: Screen): { title: stri
   const scope =
     role === "manager"
       ? "Institution B · SRM Trichy"
-      : role === "cso" && active === "login-logs"
+      : role === "cso"
       ? "Institution A"
       : "All Institutions";
   const titles: Partial<Record<Screen, string>> = {
