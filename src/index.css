@@ -5363,7 +5363,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 
 .cso-entries-filter-grid {
   display: grid !important;
-  grid-template-columns: minmax(180px, 1fr) minmax(170px, 220px) minmax(170px, 220px) !important;
+  grid-template-columns: minmax(160px, 1fr) minmax(160px, 1fr) minmax(160px, 210px) minmax(160px, 210px) !important;
   gap: 12px !important;
 }
 
@@ -5609,35 +5609,35 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   gap: 8px;
 }
 
-.incident-legend-line {
-  width: 22px;
-  height: 3.5px;
-  border-radius: 99px;
+.incident-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
   display: inline-block;
+  flex-shrink: 0;
 }
 
-.incident-legend-line.misbehave,
-.incident-type-line.misbehave {
+.incident-legend-dot.misbehave {
   background: #dc2626;
 }
 
-.incident-legend-line.unauthorised,
-.incident-type-line.unauthorised {
+.incident-legend-dot.unauthorised {
   background: #eab308;
 }
 
-.incident-name-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+.incident-name-text,
+.audit-table td:nth-child(n) strong.incident-name-text {
+  font-weight: 700;
 }
 
-.incident-type-line {
-  width: 36px;
-  height: 3px;
-  border-radius: 99px;
-  display: block;
+.incident-name-text.misbehave,
+.audit-table td:nth-child(n) strong.incident-name-text.misbehave {
+  color: #dc2626;
+}
+
+.incident-name-text.unauthorised,
+.audit-table td:nth-child(n) strong.incident-name-text.unauthorised {
+  color: #ca8a04;
 }
 
 /* Entries Table: fit all 9 columns cleanly inside desktop viewport without clipping */

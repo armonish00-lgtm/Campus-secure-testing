@@ -7150,12 +7150,12 @@ function UnifiedIncidentTable({
     <div className="unified-incident-table-section">
       <div className="incident-type-legend" role="note" aria-label={tr("Incident type legend", "பதிவு வகை நிறக் குறிப்பு")}>
         <span className="incident-legend-item">
-          <i className="incident-legend-line misbehave" aria-hidden="true" />
-          <span>{tr("Red - Misbehave", "சிவப்பு - தவறான நடத்தை")}</span>
+          <i className="incident-legend-dot misbehave" aria-hidden="true" />
+          <span>{tr("Misbehave", "தவறான நடத்தை")}</span>
         </span>
         <span className="incident-legend-item">
-          <i className="incident-legend-line unauthorised" aria-hidden="true" />
-          <span>{tr("Yellow - Unauthorised", "மஞ்சள் - அனுமதியற்றது")}</span>
+          <i className="incident-legend-dot unauthorised" aria-hidden="true" />
+          <span>{tr("Unauthorised", "அனுமதியற்றது")}</span>
         </span>
       </div>
       <div className="audit-table-wrap supervisor-audit-table-wrap">
@@ -7185,13 +7185,12 @@ function UnifiedIncidentTable({
               >
                 <td>{idx + 1}</td>
                 <td>
-                  <div className="incident-name-cell">
-                    <strong>{item.name}</strong>
-                    <span
-                      className={`incident-type-line ${item.recordType === "misbehave" ? "misbehave" : "unauthorised"}`}
-                      title={item.recordType === "misbehave" ? tr("Misbehave", "தவறான நடத்தை") : tr("Unauthorised", "அனுமதியற்றது")}
-                    />
-                  </div>
+                  <strong
+                    className={`incident-name-text ${item.recordType === "misbehave" ? "misbehave" : "unauthorised"}`}
+                    title={item.recordType === "misbehave" ? tr("Misbehave", "தவறான நடத்தை") : tr("Unauthorised", "அனுமதியற்றது")}
+                  >
+                    {item.name}
+                  </strong>
                 </td>
                 <td>{item.contact}</td>
                 <td>{item.location}</td>
@@ -7409,6 +7408,7 @@ function Audit({
   const { tr } = useLanguage();
   const [activeTab, setActiveTab] = useState<"misbehaviour" | "worklog">("misbehaviour");
   const [recordFilter, setRecordFilter] = useState<"all" | "misbehave" | "unauthorised">("all");
+  const [locationFilter, setLocationFilter] = useState("all");
   const [auditFrom, setAuditFrom] = useState("2025-06-16");
   const [auditTo, setAuditTo] = useState(() => getLocalIsoDate());
   const [selectedOfficerName, setSelectedOfficerName] = useState<string | null>(null);
@@ -7476,6 +7476,14 @@ function Audit({
     [misbehaviourReports, mergedUnauthorizedEntries, reviews]
   );
 
+  const locationOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(allIncidentRows.map(item => item.location.trim()).filter(loc => loc && loc !== "—"))
+      ).sort((a, b) => a.localeCompare(b)),
+    [allIncidentRows]
+  );
+
   const dateFilteredIncidents = useMemo(
     () =>
       allIncidentRows.filter(item => {
@@ -7486,10 +7494,18 @@ function Audit({
     [allIncidentRows, auditFrom, auditTo]
   );
 
-  const misbehaveCount = dateFilteredIncidents.filter(i => i.recordType === "misbehave").length;
-  const unauthorisedCount = dateFilteredIncidents.filter(i => i.recordType === "unauthorised").length;
+  const locationFilteredIncidents = useMemo(
+    () =>
+      dateFilteredIncidents.filter(
+        item => locationFilter === "all" || item.location.trim().toLowerCase() === locationFilter.trim().toLowerCase()
+      ),
+    [dateFilteredIncidents, locationFilter]
+  );
 
-  const filteredIncidents = dateFilteredIncidents.filter(item => {
+  const misbehaveCount = locationFilteredIncidents.filter(i => i.recordType === "misbehave").length;
+  const unauthorisedCount = locationFilteredIncidents.filter(i => i.recordType === "unauthorised").length;
+
+  const filteredIncidents = locationFilteredIncidents.filter(item => {
     if (recordFilter === "misbehave") return item.recordType === "misbehave";
     if (recordFilter === "unauthorised") return item.recordType === "unauthorised";
     return true;
@@ -7535,6 +7551,7 @@ function Audit({
     setAuditFrom("2025-06-16");
     setAuditTo(getLocalIsoDate());
     setRecordFilter("all");
+    setLocationFilter("all");
     setSelectedOfficerName(null);
   };
 
@@ -7604,29 +7621,43 @@ function Audit({
             </Field>
           </div>
           {activeTab === "misbehaviour" && (
-            <div className="audit-filter-row" style={{ marginTop: "10px" }}>
-              <button
-                type="button"
-                className={`audit-filter-btn ${recordFilter === "all" ? "active" : ""}`}
-                onClick={() => setRecordFilter("all")}
-              >
-                {tr(`All (${dateFilteredIncidents.length})`, `அனைத்தும் (${dateFilteredIncidents.length})`)}
-              </button>
-              <button
-                type="button"
-                className={`audit-filter-btn ${recordFilter === "misbehave" ? "active" : ""}`}
-                onClick={() => setRecordFilter("misbehave")}
-              >
-                {tr(`Misbehave (${misbehaveCount})`, `தவறான நடத்தை (${misbehaveCount})`)}
-              </button>
-              <button
-                type="button"
-                className={`audit-filter-btn ${recordFilter === "unauthorised" ? "active" : ""}`}
-                onClick={() => setRecordFilter("unauthorised")}
-              >
-                {tr(`Unauthorised (${unauthorisedCount})`, `அனுமதியற்றவை (${unauthorisedCount})`)}
-              </button>
-            </div>
+            <>
+              <div className="filter-fields single-field" style={{ marginBottom: "10px" }}>
+                <Field label={tr("Location", "இடம்")}>
+                  <select value={locationFilter} onChange={event => setLocationFilter(event.target.value)}>
+                    <option value="all">{tr("All Locations", "அனைத்து இடங்கள்")}</option>
+                    {locationOptions.map(loc => (
+                      <option key={loc} value={loc}>
+                        {loc}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              <div className="audit-filter-row" style={{ marginTop: "10px" }}>
+                <button
+                  type="button"
+                  className={`audit-filter-btn ${recordFilter === "all" ? "active" : ""}`}
+                  onClick={() => setRecordFilter("all")}
+                >
+                  {tr(`All (${locationFilteredIncidents.length})`, `அனைத்தும் (${locationFilteredIncidents.length})`)}
+                </button>
+                <button
+                  type="button"
+                  className={`audit-filter-btn ${recordFilter === "misbehave" ? "active" : ""}`}
+                  onClick={() => setRecordFilter("misbehave")}
+                >
+                  {tr(`Misbehave (${misbehaveCount})`, `தவறான நடத்தை (${misbehaveCount})`)}
+                </button>
+                <button
+                  type="button"
+                  className={`audit-filter-btn ${recordFilter === "unauthorised" ? "active" : ""}`}
+                  onClick={() => setRecordFilter("unauthorised")}
+                >
+                  {tr(`Unauthorised (${unauthorisedCount})`, `அனுமதியற்றவை (${unauthorisedCount})`)}
+                </button>
+              </div>
+            </>
           )}
         </section>
 
@@ -10841,6 +10872,7 @@ function CsoEntries({
   const [dbUnauthorizedLogs, setDbUnauthorizedLogs] = useState<LogRecord[]>([]);
   const [typeFilter, setTypeFilter] = useState<"all" | "misbehave" | "unauthorised">("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [locationFilter, setLocationFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [fromDate, setFromDate] = useState("2025-06-16");
   const [toDate, setToDate] = useState(() => getLocalIsoDate());
@@ -10916,6 +10948,22 @@ function CsoEntries({
     [allIncidentRows, fromDate, toDate]
   );
 
+  const locationOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(allIncidentRows.map(item => item.location.trim()).filter(loc => loc && loc !== "—"))
+      ).sort((a, b) => a.localeCompare(b)),
+    [allIncidentRows]
+  );
+
+  const locationFilteredRows = useMemo(
+    () =>
+      dateFilteredRows.filter(
+        item => locationFilter === "all" || item.location.trim().toLowerCase() === locationFilter.trim().toLowerCase()
+      ),
+    [dateFilteredRows, locationFilter]
+  );
+
   const statusOptions = useMemo(
     () => Array.from(new Set(allIncidentRows.map(item => item.statusLabel).filter(Boolean))),
     [allIncidentRows]
@@ -10923,7 +10971,7 @@ function CsoEntries({
 
   const filteredRows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return dateFilteredRows.filter(item => {
+    return locationFilteredRows.filter(item => {
       if (typeFilter !== "all" && item.recordType !== typeFilter) return false;
       if (statusFilter !== "all" && item.statusLabel !== statusFilter) return false;
       if (
@@ -10936,10 +10984,10 @@ function CsoEntries({
       }
       return true;
     });
-  }, [dateFilteredRows, typeFilter, statusFilter, query]);
+  }, [locationFilteredRows, typeFilter, statusFilter, query]);
 
-  const misbehaveCount = dateFilteredRows.filter(item => item.recordType === "misbehave").length;
-  const unauthorisedCount = dateFilteredRows.filter(item => item.recordType === "unauthorised").length;
+  const misbehaveCount = locationFilteredRows.filter(item => item.recordType === "misbehave").length;
+  const unauthorisedCount = locationFilteredRows.filter(item => item.recordType === "unauthorised").length;
 
   const handleFromDateChange = (val: string) => {
     setFromDate(val);
@@ -10954,6 +11002,7 @@ function CsoEntries({
   const resetFilters = () => {
     setTypeFilter("all");
     setStatusFilter("all");
+    setLocationFilter("all");
     setQuery("");
     setFromDate("2025-06-16");
     setToDate(getLocalIsoDate());
@@ -11022,7 +11071,7 @@ function CsoEntries({
               className={`audit-filter-btn ${typeFilter === "all" ? "active" : ""}`}
               onClick={() => setTypeFilter("all")}
             >
-              All ({dateFilteredRows.length})
+              All ({locationFilteredRows.length})
             </button>
             <button
               type="button"
@@ -11057,6 +11106,16 @@ function CsoEntries({
         </div>
 
         <div className="filter-fields cso-entries-filter-grid">
+          <Field label="Location">
+            <select value={locationFilter} onChange={e => setLocationFilter(e.target.value)}>
+              <option value="all">All Locations</option>
+              {locationOptions.map(loc => (
+                <option key={loc} value={loc}>
+                  {loc}
+                </option>
+              ))}
+            </select>
+          </Field>
           <Field label="Status">
             <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
               <option value="all">All Statuses</option>
