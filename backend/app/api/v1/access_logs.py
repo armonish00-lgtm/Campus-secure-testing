@@ -432,3 +432,68 @@ def record_unauthorized_report(
             metadata_json={"record_identifier": created_log.record_identifier, "location": created_log.location_block},
         )
     return created_log
+
+
+class WorklogOfficerScanSummary(BaseModel):
+    officer_name: str
+    authorized: int
+    unauthorized: int
+    misbehaviors: int
+    scans: int
+
+
+@router.get("/worklog-scan-summary", response_model=List[WorklogOfficerScanSummary])
+def get_worklog_scan_summary(
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    """Aggregate per-officer Authorised, Unauthorised, and Misbehavior scan counts.
+
+    `scans` is strictly `authorized + unauthorized + misbehaviors`.
+    """
+    from app.models.report import Report
+
+    buckets: dict[str, dict[str, int | str]] = {}
+
+    def _bucket(name: str) -> dict[str, int | str]:
+        key = name.strip().lower()
+        if key not in buckets:
+            buckets[key] = {
+                "officer_name": name.strip(),
+                "authorized": 0,
+                "unauthorized": 0,
+                "misbehaviors": 0,
+            }
+        return buckets[key]
+
+    for row in db.query(AccessLog).all():
+        guard_name = (row.guard_name or "").strip()
+        if not guard_name:
+            continue
+        is_unauth = row.verification_status == "Unauthorized" or row.review_status == "Unauthorised"
+        is_auth = (
+            row.verification_status == "Authorized"
+            and row.review_status != "Unauthorised"
+            and (row.person_type or "") != "Visitor"
+        )
+        if is_unauth:
+            _bucket(guard_name)["unauthorized"] = int(_bucket(guard_name)["unauthorized"]) + 1
+        elif is_auth:
+            _bucket(guard_name)["authorized"] = int(_bucket(guard_name)["authorized"]) + 1
+
+    for rpt in db.query(Report).filter(Report.classification == "AUTHORISED").all():
+        reporter = (rpt.reported_by_name or "").strip()
+        if not reporter:
+            continue
+        _bucket(reporter)["misbehaviors"] = int(_bucket(reporter)["misbehaviors"]) + 1
+
+    return [
+        WorklogOfficerScanSummary(
+            officer_name=str(b["officer_name"]),
+            authorized=int(b["authorized"]),
+            unauthorized=int(b["unauthorized"]),
+            misbehaviors=int(b["misbehaviors"]),
+            scans=int(b["authorized"]) + int(b["unauthorized"]) + int(b["misbehaviors"]),
+        )
+        for b in buckets.values()
+    ]

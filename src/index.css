@@ -6317,6 +6317,154 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   font-weight: 800;
 }
 
+.cso-donut-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cso-donut-col > .cso-donut-card {
+  flex: 1;
+}
+
+.cso-dist-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.cso-dist-filter-wrap {
+  position: relative;
+}
+
+.cso-dist-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid #dbe2eb;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.cso-dist-filter-btn:hover,
+.cso-dist-filter-btn.active {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #0b5ed7;
+}
+
+.cso-dist-filter-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 210px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+  z-index: 30;
+  display: grid;
+  gap: 4px;
+}
+
+.cso-dist-filter-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: #0f172a;
+}
+
+.cso-dist-filter-option span {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.cso-dist-filter-option small {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.cso-dist-filter-option:hover {
+  background: #f8fafc;
+}
+
+.cso-dist-filter-option.selected {
+  background: #eff6ff;
+  color: #0b5ed7;
+}
+
+.cso-dist-filter-option.selected small {
+  color: #2563eb;
+}
+
+.cso-trend-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cso-cal-btn-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.cso-cal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid #dbe2eb;
+  border-radius: 9px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cso-cal-btn-wrap.active .cso-cal-btn,
+.cso-cal-btn:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #0b5ed7;
+}
+
+.cso-cal-native-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cso-drilldown-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 @keyframes csoFadeIn {
   from {
     opacity: 0;

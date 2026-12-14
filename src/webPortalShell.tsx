@@ -103,7 +103,12 @@ function getWebNavItems(role: WebPortalRole, alertCount: number): WebNavItem[] {
 }
 
 function getWebScreenHeading(role: WebPortalRole, active: Screen): { title: string; scope: string } {
-  const scope = role === "manager" ? "Institution B · SRM Trichy" : "All Institutions";
+  const scope =
+    role === "manager"
+      ? "Institution B · SRM Trichy"
+      : role === "cso" && active === "login-logs"
+      ? "Institution A"
+      : "All Institutions";
   const titles: Partial<Record<Screen, string>> = {
     home: role === "cso" ? "CSO Dashboard" : role === "manager" ? "Overview" : "Super Admin Dashboard",
     scan: "Scan & Verify Access",
@@ -113,7 +118,7 @@ function getWebScreenHeading(role: WebPortalRole, active: Screen): { title: stri
     success: "Entry Confirmed",
     alerts: role === "admin" ? "Admin Notifications" : role === "manager" ? "Manager Notifications & Misbehaviour" : "Security Alerts",
     "campus-entries": role === "manager" ? "Entry Logs" : role === "cso" ? "Entries & Incident Records" : "All Campus Entries",
-    "login-logs": role === "cso" ? "Worklog" : "User Worklog",
+    "login-logs": role === "cso" ? "Worklog - Institution A" : "User Worklog",
     "create-guard": "Securities & Supervisors",
     "create-supervisor": "Create Supervisor",
     assignments: "Assignments",

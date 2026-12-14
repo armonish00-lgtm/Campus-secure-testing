@@ -4747,10 +4747,14 @@ function SecurityWorklogTable({
   rows,
   scans,
   onSelectOfficer,
+  showMisbehaviors = false,
+  scanSummaryByName,
 }: {
   rows: WorklogEntry[];
   scans: LogRecord[];
   onSelectOfficer: (name: string) => void;
+  showMisbehaviors?: boolean;
+  scanSummaryByName?: Record<string, { authorized: number; unauthorized: number; misbehaviors: number; scans: number }>;
 }) {
   const { isTamil, tr } = useLanguage();
   return (
@@ -4765,11 +4769,21 @@ function SecurityWorklogTable({
             <th>{tr("Scans", "ஸ்கேன்கள்")}</th>
             <th>{tr("Authorized", "அங்கீகரிக்கப்பட்டவை")}</th>
             <th>{tr("Unauthorized", "அனுமதியற்றவை")}</th>
+            {showMisbehaviors && <th>{tr("Misbehaviors", "தவறான நடத்தை")}</th>}
           </tr>
         </thead>
         <tbody>
           {rows.map((item, index) => {
             const officerScans = scans.filter(row => row.guard === item.name);
+            const localAuth = officerScans.filter(row => row.accessCategory === "Authorized").length;
+            const localUnauth = officerScans.filter(row => row.accessCategory === "Unauthorized").length;
+            const dbStats = scanSummaryByName?.[item.name.trim().toLowerCase()];
+            const authorizedCount = showMisbehaviors ? localAuth + (dbStats?.authorized ?? 0) : localAuth;
+            const unauthorizedCount = showMisbehaviors ? localUnauth + (dbStats?.unauthorized ?? 0) : localUnauth;
+            const misbehaviorCount = showMisbehaviors ? (dbStats?.misbehaviors ?? 0) : 0;
+            const scansCount = showMisbehaviors
+              ? authorizedCount + unauthorizedCount + misbehaviorCount
+              : officerScans.length;
             return (
               <tr key={`${item.name}${item.day}${index}`}>
                 <td>{index + 1}</td>
@@ -4792,17 +4806,24 @@ function SecurityWorklogTable({
                     </small>
                   </div>
                 </td>
-                <td><strong>{officerScans.length}</strong></td>
+                <td><strong>{scansCount}</strong></td>
                 <td>
                   <span className="worklog-count authorized">
-                    {officerScans.filter(row => row.accessCategory === "Authorized").length}
+                    {authorizedCount}
                   </span>
                 </td>
                 <td>
                   <span className="worklog-count unauthorized">
-                    {officerScans.filter(row => row.accessCategory === "Unauthorized").length}
+                    {unauthorizedCount}
                   </span>
                 </td>
+                {showMisbehaviors && (
+                  <td>
+                    <span className="worklog-count" style={{ background: "#fef3c7", color: "#b45309" }}>
+                      {misbehaviorCount}
+                    </span>
+                  </td>
+                )}
               </tr>
             );
           })}
@@ -8864,6 +8885,63 @@ function AccessDenied({ role, go }: { role: Role; go: (screen: Screen) => void }
   </>;
 }
 
+function CalendarDateButton({
+  label,
+  value,
+  onChange,
+  ariaLabel,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  ariaLabel: string;
+}) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const formatted = value
+    ? (() => {
+        const [y, m, d] = value.split("-").map(Number);
+        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        return y && m && d ? `${months[m - 1]} ${d}` : value;
+      })()
+    : label;
+
+  return (
+    <div className={`cso-cal-btn-wrap ${value ? "active" : ""}`}>
+      <button
+        type="button"
+        className="cso-cal-btn"
+        aria-label={ariaLabel}
+        onClick={() => {
+          const el = inputRef.current;
+          if (!el) return;
+          if (typeof (el as any).showPicker === "function") {
+            try {
+              (el as any).showPicker();
+            } catch {
+              el.focus();
+              el.click();
+            }
+          } else {
+            el.focus();
+            el.click();
+          }
+        }}
+      >
+        <CalendarDays size={14} />
+        <span>{value ? `${label}: ${formatted}` : label}</span>
+      </button>
+      <input
+        ref={inputRef}
+        type="date"
+        className="cso-cal-native-input"
+        value={value}
+        aria-label={ariaLabel}
+        onChange={e => onChange(e.target.value)}
+      />
+    </div>
+  );
+}
+
 function OverviewAnalyticsBoard({
   pieTitle,
   pieAriaLabel,
@@ -8874,6 +8952,18 @@ function OverviewAnalyticsBoard({
   loading,
   topBar,
   renderDrilldown,
+  trendChartType = "line",
+  enableTrendDateFilters = false,
+  pieTopControl,
+  pieOverrideCounts,
+  externalFromDate,
+  externalToDate,
+  onExternalFromDateChange,
+  externalToDateChange,
+  forceTodayTrend = false,
+  selectedDayIso,
+  onSelectDayIso,
+  alwaysShowDrilldown = false,
 }: {
   pieTitle: string;
   pieAriaLabel: string;
@@ -8883,16 +8973,36 @@ function OverviewAnalyticsBoard({
   secondary: { label: string; count: number; dateIsos: string[]; color: string };
   loading: boolean;
   topBar?: ReactNode;
-  renderDrilldown: (selected: "primary" | "secondary", close: () => void) => ReactNode;
+  renderDrilldown: (selected: "primary" | "secondary" | null, close: () => void) => ReactNode;
+  trendChartType?: "line" | "bar";
+  enableTrendDateFilters?: boolean;
+  pieTopControl?: ReactNode;
+  pieOverrideCounts?: { primary: number; secondary: number };
+  externalFromDate?: string;
+  externalToDate?: string;
+  onExternalFromDateChange?: (val: string) => void;
+  externalToDateChange?: (val: string) => void;
+  forceTodayTrend?: boolean;
+  selectedDayIso?: string | null;
+  onSelectDayIso?: (iso: string | null) => void;
+  alwaysShowDrilldown?: boolean;
 }) {
   const [selectedSector, setSelectedSector] = useState<"primary" | "secondary" | null>(null);
   const [hoveredSector, setHoveredSector] = useState<"primary" | "secondary" | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const [trendRangeDays, setTrendRangeDays] = useState<7 | 14 | 30>(7);
+  const [internalFromDate, setInternalFromDate] = useState("");
+  const [internalToDate, setInternalToDate] = useState("");
   const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
+  const [internalSelectedDayIdx, setInternalSelectedDayIdx] = useState<number | null>(null);
 
-  const primaryCount = primary.count;
-  const secondaryCount = secondary.count;
+  const trendFromDate = externalFromDate !== undefined ? externalFromDate : internalFromDate;
+  const trendToDate = externalToDate !== undefined ? externalToDate : internalToDate;
+  const setTrendFromDate = onExternalFromDateChange ?? setInternalFromDate;
+  const setTrendToDate = externalToDateChange ?? setInternalToDate;
+
+  const primaryCount = pieOverrideCounts ? pieOverrideCounts.primary : primary.count;
+  const secondaryCount = pieOverrideCounts ? pieOverrideCounts.secondary : secondary.count;
   const totalRecords = primaryCount + secondaryCount;
   const primaryPct = totalRecords > 0 ? (primaryCount / totalRecords) * 100 : 0;
   const secondaryPct = totalRecords > 0 ? 100 - primaryPct : 0;
@@ -8950,6 +9060,52 @@ function OverviewAnalyticsBoard({
     });
 
     const series: { iso: string; label: string; primary: number; secondary: number }[] = [];
+    if (forceTodayTrend && !(trendFromDate || trendToDate)) {
+      const [ty2, tm2, td2] = todayIso.split("-").map(Number);
+      const dt = new Date(ty2, (tm2 || 1) - 1, td2 || 1);
+      const bucket = countsByDate.get(todayIso) || { primary: 0, secondary: 0 };
+      series.push({
+        iso: todayIso,
+        label: `${months[dt.getMonth()]} ${dt.getDate()}`,
+        primary: bucket.primary,
+        secondary: bucket.secondary,
+      });
+      return series;
+    }
+
+    if (enableTrendDateFilters && (trendFromDate || trendToDate)) {
+      let startIso = trendFromDate;
+      let endIso = trendToDate;
+      if (startIso && endIso && startIso > endIso) {
+        [startIso, endIso] = [endIso, startIso];
+      }
+      if (startIso && !endIso) {
+        endIso = todayIso >= startIso ? todayIso : startIso;
+      } else if (!startIso && endIso) {
+        const [ey, em, ed] = endIso.split("-").map(Number);
+        const startDt = new Date(ey, (em || 1) - 1, (ed || 1) - (trendRangeDays - 1));
+        startIso = `${startDt.getFullYear()}-${String(startDt.getMonth() + 1).padStart(2, "0")}-${String(startDt.getDate()).padStart(2, "0")}`;
+      }
+      const [sy, sm, sd] = startIso.split("-").map(Number);
+      const [ey, em, ed] = endIso.split("-").map(Number);
+      const cursor = new Date(sy, (sm || 1) - 1, sd || 1);
+      const endDt = new Date(ey, (em || 1) - 1, ed || 1);
+      let guard = 0;
+      while (cursor <= endDt && guard < 90) {
+        const iso = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`;
+        const bucket = countsByDate.get(iso) || { primary: 0, secondary: 0 };
+        series.push({
+          iso,
+          label: `${months[cursor.getMonth()]} ${cursor.getDate()}`,
+          primary: bucket.primary,
+          secondary: bucket.secondary,
+        });
+        cursor.setDate(cursor.getDate() + 1);
+        guard += 1;
+      }
+      return series;
+    }
+
     for (let i = trendRangeDays - 1; i >= 0; i -= 1) {
       const dt = new Date(yy, (mm || 1) - 1, (dd || 1) - i);
       const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
@@ -8962,7 +9118,21 @@ function OverviewAnalyticsBoard({
       });
     }
     return series;
-  }, [primary.dateIsos, secondary.dateIsos, trendRangeDays]);
+  }, [primary.dateIsos, secondary.dateIsos, trendRangeDays, enableTrendDateFilters, trendFromDate, trendToDate, forceTodayTrend]);
+
+  const selectedDayIdx = useMemo(() => {
+    if (selectedDayIso !== undefined) {
+      if (!selectedDayIso) return null;
+      const idx = trendData.findIndex(d => d.iso === selectedDayIso);
+      return idx >= 0 ? idx : null;
+    }
+    return internalSelectedDayIdx;
+  }, [selectedDayIso, trendData, internalSelectedDayIdx]);
+
+  const clearSelectedDay = () => {
+    if (onSelectDayIso) onSelectDayIso(null);
+    else setInternalSelectedDayIdx(null);
+  };
 
   const rawMax = Math.max(4, ...trendData.map(d => Math.max(d.primary, d.secondary)));
   const yStep = Math.max(1, Math.ceil(rawMax / 4));
@@ -9006,7 +9176,7 @@ function OverviewAnalyticsBoard({
     ? `${secondaryPath} L ${secondaryPts[secondaryPts.length - 1].x.toFixed(1)} ${plotBottom} L ${secondaryPts[0].x.toFixed(1)} ${plotBottom} Z`
     : "";
 
-  const labelStep = trendRangeDays === 7 ? 1 : trendRangeDays === 14 ? 2 : 5;
+  const labelStep = trendData.length <= 8 ? 1 : trendData.length <= 16 ? 2 : Math.max(2, Math.ceil(trendData.length / 7));
 
   const updateTooltip = (e: { currentTarget: Element; clientX: number; clientY: number }) => {
     const r = e.currentTarget.closest(".cso-donut-svg-wrap")?.getBoundingClientRect();
@@ -9018,7 +9188,9 @@ function OverviewAnalyticsBoard({
       {topBar}
       <div className="cso-overview-charts-grid">
         {/* Left Card: Interactive Pie Chart */}
-        <section className="cso-overview-card cso-donut-card" aria-label={pieAriaLabel}>
+        <div className="cso-donut-col">
+          {pieTopControl}
+          <section className="cso-overview-card cso-donut-card" aria-label={pieAriaLabel}>
           <div className="cso-overview-card-head">
             <div className="cso-trend-title-row">
               <span className="cso-trend-icon">
@@ -9169,138 +9341,286 @@ function OverviewAnalyticsBoard({
               </div>
             </div>
           </div>
-        </section>
+          </section>
+        </div>
 
         {/* Right Card: Trend Graph */}
         <section className="cso-overview-card cso-trend-card" aria-label={trendAriaLabel}>
           <div className="cso-overview-card-head">
             <div className="cso-trend-title-row">
               <span className="cso-trend-icon">
-                <TrendingUp size={18} />
+                {trendChartType === "bar" ? <BarChart3 size={18} /> : <TrendingUp size={18} />}
               </span>
               <h3>{trendTitle}</h3>
             </div>
-            <select
-              className="cso-trend-select"
-              value={trendRangeDays}
-              onChange={e => setTrendRangeDays(Number(e.target.value) as 7 | 14 | 30)}
-              aria-label="Select trend window"
-            >
-              <option value={7}>Last 7 Days</option>
-              <option value={14}>Last 14 Days</option>
-              <option value={30}>Last 30 Days</option>
-            </select>
+            <div className="cso-trend-controls">
+              <select
+                className="cso-trend-select"
+                value={trendRangeDays}
+                onChange={e => {
+                  setTrendRangeDays(Number(e.target.value) as 7 | 14 | 30);
+                  setTrendFromDate("");
+                  setTrendToDate("");
+                  clearSelectedDay();
+                }}
+                aria-label="Select trend window"
+              >
+                <option value={7}>Last 7 Days</option>
+                <option value={14}>Last 14 Days</option>
+                <option value={30}>Last 30 Days</option>
+              </select>
+              {enableTrendDateFilters && (
+                <>
+                  <CalendarDateButton
+                    label="From"
+                    value={trendFromDate}
+                    onChange={val => {
+                      setTrendFromDate(val);
+                      clearSelectedDay();
+                    }}
+                    ariaLabel="Trend from date"
+                  />
+                  <CalendarDateButton
+                    label="To"
+                    value={trendToDate}
+                    onChange={val => {
+                      setTrendToDate(val);
+                      clearSelectedDay();
+                    }}
+                    ariaLabel="Trend to date"
+                  />
+                </>
+              )}
+            </div>
           </div>
 
           <div className="cso-trend-svg-wrap" onMouseLeave={() => setHoveredDayIdx(null)}>
-            <svg viewBox="0 0 540 220" className="cso-trend-svg" role="img" aria-label={trendAriaLabel}>
-              <defs>
-                <linearGradient id="overviewTrendBlueGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={primary.color} stopOpacity="0.20" />
-                  <stop offset="100%" stopColor={primary.color} stopOpacity="0.01" />
-                </linearGradient>
-                <linearGradient id="overviewTrendAmberGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={secondary.color} stopOpacity="0.16" />
-                  <stop offset="100%" stopColor={secondary.color} stopOpacity="0.01" />
-                </linearGradient>
-              </defs>
+            {(() => {
+              const activeDayIdx = hoveredDayIdx ?? selectedDayIdx;
+              const n = Math.max(1, trendData.length);
+              const slotW = plotW / n;
+              const barGap = Math.min(4, Math.max(1.5, slotW * 0.08));
+              const barW = Math.min(20, Math.max(4, (slotW * 0.68 - barGap) / 2));
 
-              {yTicks.map(tick => {
-                const y = plotBottom - (yCeiling > 0 ? (tick / yCeiling) * plotH : 0);
-                return (
-                  <g key={tick}>
-                    <line
-                      x1={plotLeft}
-                      y1={y}
-                      x2={plotRight}
-                      y2={y}
-                      stroke={tick === 0 ? "#cbd5e1" : "#eef2f7"}
-                      strokeWidth="1"
-                    />
-                    <text
-                      x={plotLeft - 10}
-                      y={y}
-                      textAnchor="end"
-                      dominantBaseline="central"
-                      className="cso-trend-axis-label"
-                    >
-                      {tick}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {primaryArea && <path d={primaryArea} fill="url(#overviewTrendBlueGrad)" />}
-              {secondaryArea && <path d={secondaryArea} fill="url(#overviewTrendAmberGrad)" />}
-              {primaryPath && <path d={primaryPath} fill="none" stroke={primary.color} strokeWidth="2.5" strokeLinecap="round" />}
-              {secondaryPath && <path d={secondaryPath} fill="none" stroke={secondary.color} strokeWidth="2.3" strokeLinecap="round" />}
-
-              {trendData.map((d, i) => {
-                const showTick = i % labelStep === 0 || i === trendData.length - 1;
-                const ux = primaryPts[i]?.x ?? plotLeft;
-                const uy = primaryPts[i]?.y ?? plotBottom;
-                const my = secondaryPts[i]?.y ?? plotBottom;
-                const active = hoveredDayIdx === i;
-                return (
-                  <g key={d.iso}>
-                    {active && (
-                      <line
-                        x1={ux}
-                        y1={plotTop}
-                        x2={ux}
-                        y2={plotBottom}
-                        stroke="#cbd5e1"
-                        strokeDasharray="3 3"
-                        strokeWidth="1"
-                      />
+              return (
+                <>
+                  <svg viewBox="0 0 540 220" className="cso-trend-svg" role="img" aria-label={trendAriaLabel}>
+                    {trendChartType === "line" && (
+                      <defs>
+                        <linearGradient id="overviewTrendBlueGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor={primary.color} stopOpacity="0.20" />
+                          <stop offset="100%" stopColor={primary.color} stopOpacity="0.01" />
+                        </linearGradient>
+                        <linearGradient id="overviewTrendAmberGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor={secondary.color} stopOpacity="0.16" />
+                          <stop offset="100%" stopColor={secondary.color} stopOpacity="0.01" />
+                        </linearGradient>
+                      </defs>
                     )}
-                    <circle
-                      cx={ux}
-                      cy={uy}
-                      r={active ? 5 : 3.5}
-                      fill={primary.color}
-                      stroke="#ffffff"
-                      strokeWidth="1.5"
-                    />
-                    <circle
-                      cx={ux}
-                      cy={my}
-                      r={active ? 5 : 3.5}
-                      fill={secondary.color}
-                      stroke="#ffffff"
-                      strokeWidth="1.5"
-                    />
-                    {showTick && (
-                      <text
-                        x={ux}
-                        y={plotBottom + 18}
-                        textAnchor="middle"
-                        className="cso-trend-axis-label"
-                      >
-                        {d.label}
-                      </text>
-                    )}
-                    <rect
-                      x={ux - Math.max(10, plotW / (trendData.length * 2))}
-                      y={plotTop}
-                      width={Math.max(20, plotW / trendData.length)}
-                      height={plotH}
-                      fill="transparent"
-                      style={{ cursor: "pointer" }}
-                      onMouseEnter={() => setHoveredDayIdx(i)}
-                    />
-                  </g>
-                );
-              })}
-            </svg>
 
-            {hoveredDayIdx !== null && trendData[hoveredDayIdx] && (
-              <div className="cso-trend-tooltip">
-                <strong>{trendData[hoveredDayIdx].label}</strong>
-                <span>{primary.label}: <b>{trendData[hoveredDayIdx].primary}</b></span>
-                <span>{secondary.label}: <b>{trendData[hoveredDayIdx].secondary}</b></span>
-              </div>
-            )}
+                    {yTicks.map(tick => {
+                      const y = plotBottom - (yCeiling > 0 ? (tick / yCeiling) * plotH : 0);
+                      return (
+                        <g key={tick}>
+                          <line
+                            x1={plotLeft}
+                            y1={y}
+                            x2={plotRight}
+                            y2={y}
+                            stroke={tick === 0 ? "#cbd5e1" : "#eef2f7"}
+                            strokeWidth="1"
+                          />
+                          <text
+                            x={plotLeft - 10}
+                            y={y}
+                            textAnchor="end"
+                            dominantBaseline="central"
+                            className="cso-trend-axis-label"
+                          >
+                            {tick}
+                          </text>
+                        </g>
+                      );
+                    })}
+
+                    {trendChartType === "bar" ? (
+                      trendData.map((d, i) => {
+                        const showTick = i % labelStep === 0 || i === trendData.length - 1;
+                        const cx = plotLeft + (i + 0.5) * slotW;
+                        const active = activeDayIdx === i;
+                        const pH = yCeiling > 0 ? (d.primary / yCeiling) * plotH : 0;
+                        const sH = yCeiling > 0 ? (d.secondary / yCeiling) * plotH : 0;
+                        const pBarH = d.primary > 0 ? Math.max(3, pH) : 0;
+                        const sBarH = d.secondary > 0 ? Math.max(3, sH) : 0;
+                        const pX = cx - barGap / 2 - barW;
+                        const sX = cx + barGap / 2;
+                        const dimmed = activeDayIdx !== null && !active;
+
+                        return (
+                          <g
+                            key={d.iso}
+                            style={{ cursor: "pointer", opacity: dimmed ? 0.45 : 1, transition: "opacity 0.15s ease" }}
+                            onMouseEnter={() => setHoveredDayIdx(i)}
+                            onClick={() => {
+                              if (onSelectDayIso) {
+                                onSelectDayIso(selectedDayIso === d.iso ? null : d.iso);
+                              } else {
+                                setInternalSelectedDayIdx(prev => (prev === i ? null : i));
+                              }
+                            }}
+                          >
+                            {active && (
+                              <rect
+                                x={plotLeft + i * slotW + 2}
+                                y={plotTop}
+                                width={Math.max(8, slotW - 4)}
+                                height={plotH}
+                                rx="6"
+                                fill="rgba(11, 94, 215, 0.06)"
+                              />
+                            )}
+                            {pBarH > 0 && (
+                              <rect
+                                x={pX}
+                                y={plotBottom - pBarH}
+                                width={barW}
+                                height={pBarH}
+                                rx="3"
+                                fill={primary.color}
+                                stroke={active ? "#083d91" : "none"}
+                                strokeWidth={active ? "1.2" : "0"}
+                              />
+                            )}
+                            {sBarH > 0 && (
+                              <rect
+                                x={sX}
+                                y={plotBottom - sBarH}
+                                width={barW}
+                                height={sBarH}
+                                rx="3"
+                                fill={secondary.color}
+                                stroke={active ? "#b45309" : "none"}
+                                strokeWidth={active ? "1.2" : "0"}
+                              />
+                            )}
+                            {d.primary === 0 && (
+                              <rect
+                                x={pX}
+                                y={plotBottom - 2}
+                                width={barW}
+                                height={2}
+                                rx="1"
+                                fill="#dbeafe"
+                              />
+                            )}
+                            {d.secondary === 0 && (
+                              <rect
+                                x={sX}
+                                y={plotBottom - 2}
+                                width={barW}
+                                height={2}
+                                rx="1"
+                                fill="#fef3c7"
+                              />
+                            )}
+                            {showTick && (
+                              <text
+                                x={cx}
+                                y={plotBottom + 18}
+                                textAnchor="middle"
+                                className="cso-trend-axis-label"
+                              >
+                                {d.label}
+                              </text>
+                            )}
+                            <rect
+                              x={plotLeft + i * slotW}
+                              y={plotTop}
+                              width={slotW}
+                              height={plotH}
+                              fill="transparent"
+                            />
+                          </g>
+                        );
+                      })
+                    ) : (
+                      <>
+                        {primaryArea && <path d={primaryArea} fill="url(#overviewTrendBlueGrad)" />}
+                        {secondaryArea && <path d={secondaryArea} fill="url(#overviewTrendAmberGrad)" />}
+                        {primaryPath && <path d={primaryPath} fill="none" stroke={primary.color} strokeWidth="2.5" strokeLinecap="round" />}
+                        {secondaryPath && <path d={secondaryPath} fill="none" stroke={secondary.color} strokeWidth="2.3" strokeLinecap="round" />}
+
+                        {trendData.map((d, i) => {
+                          const showTick = i % labelStep === 0 || i === trendData.length - 1;
+                          const ux = primaryPts[i]?.x ?? plotLeft;
+                          const uy = primaryPts[i]?.y ?? plotBottom;
+                          const my = secondaryPts[i]?.y ?? plotBottom;
+                          const active = hoveredDayIdx === i;
+                          return (
+                            <g key={d.iso}>
+                              {active && (
+                                <line
+                                  x1={ux}
+                                  y1={plotTop}
+                                  x2={ux}
+                                  y2={plotBottom}
+                                  stroke="#cbd5e1"
+                                  strokeDasharray="3 3"
+                                  strokeWidth="1"
+                                />
+                              )}
+                              <circle
+                                cx={ux}
+                                cy={uy}
+                                r={active ? 5 : 3.5}
+                                fill={primary.color}
+                                stroke="#ffffff"
+                                strokeWidth="1.5"
+                              />
+                              <circle
+                                cx={ux}
+                                cy={my}
+                                r={active ? 5 : 3.5}
+                                fill={secondary.color}
+                                stroke="#ffffff"
+                                strokeWidth="1.5"
+                              />
+                              {showTick && (
+                                <text
+                                  x={ux}
+                                  y={plotBottom + 18}
+                                  textAnchor="middle"
+                                  className="cso-trend-axis-label"
+                                >
+                                  {d.label}
+                                </text>
+                              )}
+                              <rect
+                                x={ux - Math.max(10, plotW / (trendData.length * 2))}
+                                y={plotTop}
+                                width={Math.max(20, plotW / trendData.length)}
+                                height={plotH}
+                                fill="transparent"
+                                style={{ cursor: "pointer" }}
+                                onMouseEnter={() => setHoveredDayIdx(i)}
+                              />
+                            </g>
+                          );
+                        })}
+                      </>
+                    )}
+                  </svg>
+
+                  {activeDayIdx !== null && trendData[activeDayIdx] && (
+                    <div className="cso-trend-tooltip">
+                      <strong>{trendData[activeDayIdx].label}</strong>
+                      <span>{primary.label}: <b>{trendData[activeDayIdx].primary}</b></span>
+                      <span>{secondary.label}: <b>{trendData[activeDayIdx].secondary}</b></span>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
 
           <div className="cso-trend-legend">
@@ -9310,8 +9630,11 @@ function OverviewAnalyticsBoard({
         </section>
       </div>
 
-      {/* Conditional Table Shown ONLY when a Pie Sector is Clicked */}
-      {selectedSector && renderDrilldown(selectedSector, () => setSelectedSector(null))}
+      {/* Conditional Table Shown when a Pie Sector is Clicked or alwaysShowDrilldown is enabled */}
+      {(alwaysShowDrilldown || selectedSector) && renderDrilldown(selectedSector, () => {
+        setSelectedSector(null);
+        clearSelectedDay();
+      })}
     </div>
   );
 }
@@ -9334,6 +9657,23 @@ function CsoOverviewDashboard({
   const [localReports, setLocalReports] = useState<SecurityReport[] | null>(null);
   const [selectedReport, setSelectedReport] = useState<SecurityReport | null>(null);
   const [selectedAccessRow, setSelectedAccessRow] = useState<LogRecord | null>(null);
+  const [distributionMode, setDistributionMode] = useState<"cumulative" | "today">("cumulative");
+  const [distFilterOpen, setDistFilterOpen] = useState(false);
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [selectedDayIso, setSelectedDayIso] = useState<string | null>(null);
+  const distFilterRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!distFilterOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (distFilterRef.current && !distFilterRef.current.contains(e.target as Node)) {
+        setDistFilterOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [distFilterOpen]);
 
   const effectiveReports = localReports ?? reportsList;
 
@@ -9379,6 +9719,30 @@ function CsoOverviewDashboard({
     [allIncidentRows],
   );
 
+  const todayIso = getLocalIsoDate();
+  const matchesGlobalFilter = (dateIso: string) => {
+    if (distributionMode === "today" && dateIso !== todayIso) return false;
+    let from = fromDate;
+    let to = toDate;
+    if (from && to && from > to) [from, to] = [to, from];
+    if (from && (!dateIso || dateIso < from)) return false;
+    if (to && (!dateIso || dateIso > to)) return false;
+    return true;
+  };
+
+  const filteredUnauthRows = useMemo(
+    () => unauthRows.filter(r => matchesGlobalFilter(r.dateIso)),
+    [unauthRows, distributionMode, fromDate, toDate, todayIso],
+  );
+  const filteredMisbehaveRows = useMemo(
+    () => misbehaveRows.filter(r => matchesGlobalFilter(r.dateIso)),
+    [misbehaveRows, distributionMode, fromDate, toDate, todayIso],
+  );
+  const filteredAllRows = useMemo(
+    () => allIncidentRows.filter(r => matchesGlobalFilter(r.dateIso)),
+    [allIncidentRows, distributionMode, fromDate, toDate, todayIso],
+  );
+
   return (
     <>
       <OverviewAnalyticsBoard
@@ -9386,16 +9750,80 @@ function CsoOverviewDashboard({
         pieAriaLabel="Unauthorised vs Misbehave pie chart"
         trendTitle="Incident Trend"
         trendAriaLabel="Daily Unauthorised and Misbehave trend"
+        trendChartType="bar"
+        enableTrendDateFilters
+        alwaysShowDrilldown
+        forceTodayTrend={distributionMode === "today"}
+        externalFromDate={fromDate}
+        externalToDate={toDate}
+        onExternalFromDateChange={val => {
+          setFromDate(val);
+          setSelectedDayIso(null);
+        }}
+        externalToDateChange={val => {
+          setToDate(val);
+          setSelectedDayIso(null);
+        }}
+        selectedDayIso={selectedDayIso}
+        onSelectDayIso={setSelectedDayIso}
+        pieTopControl={
+          <div className="cso-dist-filter-bar" ref={distFilterRef}>
+            <div className="cso-dist-filter-wrap">
+              <button
+                type="button"
+                className={`cso-dist-filter-btn ${distributionMode === "today" ? "active" : ""}`}
+                onClick={() => setDistFilterOpen(prev => !prev)}
+                aria-haspopup="menu"
+                aria-expanded={distFilterOpen}
+              >
+                <Filter size={14} />
+                <span>Filter: {distributionMode === "cumulative" ? "Cumulative" : "Today"}</span>
+              </button>
+              {distFilterOpen && (
+                <div className="cso-dist-filter-menu" role="menu" aria-label="Incident Distribution Filter">
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={distributionMode === "cumulative"}
+                    className={`cso-dist-filter-option ${distributionMode === "cumulative" ? "selected" : ""}`}
+                    onClick={() => {
+                      setDistributionMode("cumulative");
+                      setSelectedDayIso(null);
+                      setDistFilterOpen(false);
+                    }}
+                  >
+                    <span>Cumulative</span>
+                    <small>Total Records</small>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={distributionMode === "today"}
+                    className={`cso-dist-filter-option ${distributionMode === "today" ? "selected" : ""}`}
+                    onClick={() => {
+                      setDistributionMode("today");
+                      setSelectedDayIso(null);
+                      setDistFilterOpen(false);
+                    }}
+                  >
+                    <span>Today</span>
+                    <small>Only Today&apos;s Records</small>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        }
         primary={{
           label: "Unauthorised",
-          count: unauthRows.length,
-          dateIsos: unauthRows.map(r => r.dateIso),
+          count: filteredUnauthRows.length,
+          dateIsos: filteredUnauthRows.map(r => r.dateIso),
           color: "#0b5ed7",
         }}
         secondary={{
           label: "Misbehave",
-          count: misbehaveRows.length,
-          dateIsos: misbehaveRows.map(r => r.dateIso),
+          count: filteredMisbehaveRows.length,
+          dateIsos: filteredMisbehaveRows.map(r => r.dateIso),
           color: "#f59e0b",
         }}
         loading={loading}
@@ -9412,24 +9840,72 @@ function CsoOverviewDashboard({
             </button>
           </div>
         }
-        renderDrilldown={(selectedSector, close) => {
-          const selectedRows = selectedSector === "primary" ? unauthRows : misbehaveRows;
+        renderDrilldown={(selectedSector, clearAll) => {
+          const sectorRows =
+            selectedSector === "primary"
+              ? filteredUnauthRows
+              : selectedSector === "secondary"
+              ? filteredMisbehaveRows
+              : filteredAllRows;
+          const selectedRows = selectedDayIso
+            ? sectorRows.filter(r => r.dateIso === selectedDayIso)
+            : sectorRows;
+          const tableTitle =
+            selectedSector === "primary"
+              ? "Unauthorised Records"
+              : selectedSector === "secondary"
+              ? "Misbehave Records"
+              : "Unauthorised & Incident Records";
+          const statusTone =
+            selectedSector === "secondary" ? "amber" : "red";
+
           return (
             <section className="cso-overview-card cso-overview-drilldown-card" aria-label="Selected Sector Records">
               <div className="cso-drilldown-head">
                 <div className="cso-drilldown-title">
                   <FileText size={17} />
-                  <h3>
-                    {selectedSector === "primary" ? "Unauthorised Records" : "Misbehave Records"}
-                  </h3>
-                  <Status tone={selectedSector === "primary" ? "red" : "amber"}>
+                  <h3>{tableTitle}</h3>
+                  <Status tone={statusTone}>
                     {selectedRows.length} {selectedRows.length === 1 ? "record" : "records"}
                   </Status>
+                  {selectedDayIso && (
+                    <span className="cso-hint-tag">Date: {selectedDayIso}</span>
+                  )}
                 </div>
-                <button type="button" className="cso-bulk-toggle-btn" onClick={close}>
-                  <X size={14} />
-                  Close table
-                </button>
+                <div className="cso-drilldown-actions">
+                  <CalendarDateButton
+                    label="From"
+                    value={fromDate}
+                    onChange={val => {
+                      setFromDate(val);
+                      setSelectedDayIso(null);
+                    }}
+                    ariaLabel="Unauthorised records from date"
+                  />
+                  <CalendarDateButton
+                    label="To"
+                    value={toDate}
+                    onChange={val => {
+                      setToDate(val);
+                      setSelectedDayIso(null);
+                    }}
+                    ariaLabel="Unauthorised records to date"
+                  />
+                  {(selectedSector || selectedDayIso || fromDate || toDate) && (
+                    <button
+                      type="button"
+                      className="cso-bulk-toggle-btn"
+                      onClick={() => {
+                        setFromDate("");
+                        setToDate("");
+                        clearAll();
+                      }}
+                    >
+                      <X size={14} />
+                      Clear
+                    </button>
+                  )}
+                </div>
               </div>
 
               {selectedRows.length > 0 ? (
@@ -10099,16 +10575,53 @@ function Worklog({
   const securityOversightScope = scope === "security-oversight";
   const csoScope = scope === "cso";
   const [roleFilter, setRoleFilter] = useState("All designations");
-  const [institutionFilter, setInstitutionFilter] = useState("All institutions");
+  const [institutionFilter, setInstitutionFilter] = useState(csoScope ? "Institution A" : "All institutions");
   const [fromDate, setFromDate] = useState("2025-06-16");
   const [toDate, setToDate] = useState(() => getLocalIsoDate());
   const [selectedOfficerName, setSelectedOfficerName] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [scanSummaryByName, setScanSummaryByName] = useState<
+    Record<string, { authorized: number; unauthorized: number; misbehaviors: number; scans: number }>
+  >({});
 
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    if (!csoScope) return;
+    let active = true;
+    (async () => {
+      try {
+        const stored = await getStoredSession();
+        const token = stored?.token || localStorage.getItem("campus_token") || "";
+        const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+        const res = await fetch(`${API_BASE_URL}/api/v1/access-logs/worklog-scan-summary`, { headers });
+        if (!active || !res.ok) return;
+        const data = await res.json();
+        if (!Array.isArray(data)) return;
+        const next: Record<string, { authorized: number; unauthorized: number; misbehaviors: number; scans: number }> = {};
+        data.forEach((row: any) => {
+          const key = String(row.officer_name || "").trim().toLowerCase();
+          if (key) {
+            next[key] = {
+              authorized: Number(row.authorized || 0),
+              unauthorized: Number(row.unauthorized || 0),
+              misbehaviors: Number(row.misbehaviors || 0),
+              scans: Number(row.scans || 0),
+            };
+          }
+        });
+        setScanSummaryByName(next);
+      } catch {
+        // Keep local counts on network failure
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [csoScope]);
 
   const todayIso = getLocalIsoDate(new Date(nowMs));
   const deviceCounts = useActiveDeviceCounts();
@@ -10122,7 +10635,7 @@ function Worklog({
 
   const accessibleEntries = combinedEntries.filter(item =>
     csoScope
-      ? ["Campus Supervisor", "Hostel Warden", "Staff", "Security", "CSO"].includes(item.designation)
+      ? ["CSO", "Campus Supervisor", "Security"].includes(item.designation)
       : securityOversightScope
       ? item.institution === "Institution B" && ["Campus Supervisor", "Hostel Warden", "Staff", "Security", "CSO"].includes(item.designation)
       : studentAffairsScope
@@ -10163,7 +10676,7 @@ function Worklog({
     );
   }
 
-  const uniqueCsoOfficers = new Set(rows.map(item => item.officerId || item.name)).size;
+  const activeShiftCount = rows.filter(item => item.exit === "—").length;
 
   return (
     <>
@@ -10191,7 +10704,7 @@ function Worklog({
         {csoScope ? (
           <div className="cso-kpi-grid three">
             <div className="cso-kpi-card">
-              <span className="cso-kpi-label">WORKLOG SESSIONS</span>
+              <span className="cso-kpi-label">TOTAL USERS</span>
               <strong>{rows.length}</strong>
               <small>Filtered shift entries</small>
             </div>
@@ -10201,9 +10714,9 @@ function Worklog({
               <small>Cumulative active hours</small>
             </div>
             <div className="cso-kpi-card pending">
-              <span className="cso-kpi-label">PERSONNEL TRACKED</span>
-              <strong>{uniqueCsoOfficers}</strong>
-              <small>Security, supervisors &amp; staff</small>
+              <span className="cso-kpi-label">ACTIVE SHIFT</span>
+              <strong>{activeShiftCount}</strong>
+              <small>Currently active on shift</small>
             </div>
           </div>
         ) : scope !== "admin" ? (
@@ -10217,7 +10730,13 @@ function Worklog({
             <Field label="Designation">
               <select value={roleFilter} onChange={event => setRoleFilter(event.target.value)}>
                 <option>All designations</option>
-                {(securityOversightScope || csoScope) ? (
+                {csoScope ? (
+                  <>
+                    <option>CSO</option>
+                    <option>Campus Supervisor</option>
+                    <option>Security</option>
+                  </>
+                ) : securityOversightScope ? (
                   <>
                     <option>Campus Supervisor</option>
                     <option>CSO</option>
@@ -10238,8 +10757,14 @@ function Worklog({
             {!securityOversightScope && (
               <Field label="Institution">
                 <select value={institutionFilter} onChange={event => setInstitutionFilter(event.target.value)}>
-                  <option>All institutions</option>
-                  {institutions.map(item => <option key={item}>{item}</option>)}
+                  {csoScope ? (
+                    <option value="Institution A">Institution A</option>
+                  ) : (
+                    <>
+                      <option>All institutions</option>
+                      {institutions.map(item => <option key={item}>{item}</option>)}
+                    </>
+                  )}
                 </select>
               </Field>
             )}
@@ -10257,7 +10782,7 @@ function Worklog({
                     className="cso-bulk-toggle-btn"
                     onClick={() => {
                       setRoleFilter("All designations");
-                      setInstitutionFilter("All institutions");
+                      setInstitutionFilter("Institution A");
                       setFromDate("2025-06-16");
                       setToDate(getLocalIsoDate());
                     }}
@@ -10290,6 +10815,8 @@ function Worklog({
           rows={rows}
           scans={logRows}
           onSelectOfficer={name => setSelectedOfficerName(name)}
+          showMisbehaviors={csoScope}
+          scanSummaryByName={csoScope ? scanSummaryByName : undefined}
         />
         {rows.length === 0 && (
           <div className="empty-state">
