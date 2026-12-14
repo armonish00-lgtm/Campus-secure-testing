@@ -4496,6 +4496,22 @@ function AuditTable({
             </div>
           </div>
         )}
+        {!isRevoked && (selected.proofPhoto && selected.proofPhoto !== selected.photo) && (
+          <div className="audit-detail-section">
+            <div className="audit-detail-title">{tr("PROOF PHOTOGRAPH", "ஆதாரப் புகைப்படம்")}</div>
+            <div className="report-media-grid">
+              <div className="report-media-item">
+                <img src={selected.proofPhoto} alt="Proof Photograph" className="report-media-img" />
+              </div>
+            </div>
+          </div>
+        )}
+        {!isRevoked && selected.voiceNote && (
+          <div className="audit-detail-section report-voice-note-box">
+            <div className="audit-detail-title">{tr("SECURITY VOICE NOTE", "பாதுகாப்பு குரல் குறிப்பு")}</div>
+            <audio controls preload="metadata" src={selected.voiceNote} className="report-voice-audio" />
+          </div>
+        )}
         {!isRevoked && <div className="capture-note"><Camera size={14} />{tr("Photograph captured with this log record.", "இந்தப் பதிவுடன் புகைப்படம் எடுக்கப்பட்டது.")}</div>}
       </section>
     )}
@@ -4701,11 +4717,13 @@ function OfficerDetailView({
   allRows,
   allScans,
   onBack,
+  webLayout = false,
 }: {
   officer: WorklogEntry;
   allRows: WorklogEntry[];
   allScans: LogRecord[];
   onBack: () => void;
+  webLayout?: boolean;
 }) {
   const { isTamil, tr } = useLanguage();
   const officerWorklogs = allRows.filter(item => item.name === officer.name);
@@ -4714,8 +4732,24 @@ function OfficerDetailView({
   const officerDeviceCount = officer.devices ?? (officer.exit === "—" ? 1 : 0);
 
   return <>
-    <TopBar title={tr("Officer details", "அதிகாரி விவரங்கள்")} subtitle={tr("Worklog & scan activity", "பணிப் பதிவு & ஸ்கேன் செயல்பாடு")} back={onBack} />
-    <div className="page-content">
+    {webLayout ? (
+      <section className="cso-web-toolbar-card" style={{ marginBottom: 16 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <button type="button" className="cso-bulk-toggle-btn" onClick={onBack}>
+            <ArrowLeft size={15} />
+            {tr("Back to User Worklog", "பணிப் பதிவுக்குத் திரும்பு")}
+          </button>
+          <div className="cso-toolbar-title-group">
+            <h2>{tr("Officer details", "அதிகாரி விவரங்கள்")}</h2>
+            <p>{tr("Worklog & scan activity", "பணிப் பதிவு & ஸ்கேன் செயல்பாடு")}</p>
+          </div>
+        </div>
+        <Status tone="green">{tr("Active", "செயலில்")}</Status>
+      </section>
+    ) : (
+      <TopBar title={tr("Officer details", "அதிகாரி விவரங்கள்")} subtitle={tr("Worklog & scan activity", "பணிப் பதிவு & ஸ்கேன் செயல்பாடு")} back={onBack} />
+    )}
+    <div className={webLayout ? "page-content cso-web-page" : "page-content"}>
       <section className="officer-detail-head">
         <div className="person-avatar">{initials}</div>
         <div>
@@ -8394,18 +8428,32 @@ function Alerts({
 
   if (selectedRequest && role === "admin") {
     return (
-      <>
-        <TopBar
-          title="Request details"
-          subtitle={selectedRequest.request_id}
-          back={() => {
-            setSelectedRequest(null);
-            setReplyMessage("");
-            setReplyError(null);
-            setReplySuccess(null);
-          }}
-        />
-        <div className="page-content">
+      <div className="page-content cso-web-page">
+        <section className="cso-web-toolbar-card">
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <button
+              type="button"
+              className="cso-bulk-toggle-btn"
+              onClick={() => {
+                setSelectedRequest(null);
+                setReplyMessage("");
+                setReplyError(null);
+                setReplySuccess(null);
+              }}
+            >
+              <ArrowLeft size={15} />
+              Back to Notifications
+            </button>
+            <div className="cso-toolbar-title-group">
+              <h2>Request Details</h2>
+              <p>{selectedRequest.request_id}</p>
+            </div>
+          </div>
+          <Status tone={selectedRequest.status === "Replied" ? "green" : selectedRequest.status === "Viewed" ? "blue" : "amber"}>
+            {selectedRequest.status}
+          </Status>
+        </section>
+        <div className="page-content" style={{ paddingTop: 0 }}>
           <section className="alert-record-head">
             <div className={`alert-symbol ${selectedRequest.status === "Replied" ? "green-bg" : selectedRequest.status === "Viewed" ? "blue-bg" : "amber-bg"}`}>
               <Send size={20} />
@@ -8533,7 +8581,7 @@ function Alerts({
             </section>
           )}
         </div>
-      </>
+      </div>
     );
   }
 
@@ -8828,21 +8876,30 @@ function Alerts({
           </button>
         </div>
       </div>
+    ) : role === "admin" ? (
+      <div className="cso-web-page-head">
+        <div className="cso-web-toolbar-card">
+          <div className="cso-toolbar-title-group">
+            <h2>Admin Notifications</h2>
+            <p>Campus Security &amp; Management Requests across institutions</p>
+          </div>
+          <button type="button" className="cso-bulk-toggle-btn" onClick={markAllRead}>
+            <Check size={14} />
+            {readKeys.length === alertRows.length ? tr("All read", "அனைத்தும் படித்தவை") : tr("Mark all read", "படித்ததாகக் குறி")}
+          </button>
+        </div>
+      </div>
     ) : (
       <TopBar
         title={
-          role === "admin"
-            ? "Admin Notifications"
-            : role === "manager"
+          role === "manager"
             ? "Manager Notifications"
             : role === "staff"
             ? "Staff alerts"
             : tr("Security alerts", "பாதுகாப்பு எச்சரிக்கைகள்")
         }
         subtitle={
-          role === "admin"
-            ? "Campus Security & Management Requests"
-            : role === "manager"
+          role === "manager"
             ? "Institutional Requests & Super Admin Replies"
             : role === "supervisor"
             ? ""
@@ -8852,7 +8909,7 @@ function Alerts({
         action={<button className="text-action" onClick={markAllRead}>{readKeys.length === alertRows.length ? tr("All read", "அனைத்தும் படித்தவை") : tr("Mark read", "படித்ததாகக் குறி")}</button>}
       />
     )}
-    <div className={`page-content ${role === "cso" ? "cso-web-page cso-alerts-web-page" : ""}`}>
+    <div className={`page-content ${role === "cso" || role === "admin" ? "cso-web-page cso-alerts-web-page" : ""}`}>
       {role === "admin" && (
         <div style={{ display: "flex", gap: "8px", margin: "0 0 12px 0", overflowX: "auto" }}>
           <button
@@ -9337,6 +9394,7 @@ function OverviewAnalyticsBoard({
   trendAriaLabel,
   primary,
   secondary,
+  tertiary,
   loading,
   topBar,
   renderDrilldown,
@@ -9360,13 +9418,14 @@ function OverviewAnalyticsBoard({
   trendAriaLabel: string;
   primary: { label: string; count: number; dateIsos: string[]; color: string };
   secondary: { label: string; count: number; dateIsos: string[]; color: string };
+  tertiary?: { label: string; count: number; dateIsos: string[]; color: string };
   loading: boolean;
   topBar?: ReactNode;
-  renderDrilldown: (selected: "primary" | "secondary" | null, close: () => void) => ReactNode;
+  renderDrilldown: (selected: "primary" | "secondary" | "tertiary" | null, close: () => void) => ReactNode;
   trendChartType?: "line" | "bar";
   enableTrendDateFilters?: boolean;
   pieTopControl?: ReactNode;
-  pieOverrideCounts?: { primary: number; secondary: number };
+  pieOverrideCounts?: { primary: number; secondary: number; tertiary?: number };
   externalFromDate?: string;
   externalToDate?: string;
   onExternalFromDateChange?: (val: string) => void;
@@ -9377,8 +9436,8 @@ function OverviewAnalyticsBoard({
   alwaysShowDrilldown?: boolean;
   hideTrendRangeSelect?: boolean;
 }) {
-  const [selectedSector, setSelectedSector] = useState<"primary" | "secondary" | null>(null);
-  const [hoveredSector, setHoveredSector] = useState<"primary" | "secondary" | null>(null);
+  const [selectedSector, setSelectedSector] = useState<"primary" | "secondary" | "tertiary" | null>(null);
+  const [hoveredSector, setHoveredSector] = useState<"primary" | "secondary" | "tertiary" | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const [trendRangeDays, setTrendRangeDays] = useState<7 | 14 | 30>(7);
   const [internalFromDate, setInternalFromDate] = useState("");
@@ -9393,9 +9452,40 @@ function OverviewAnalyticsBoard({
 
   const primaryCount = pieOverrideCounts ? pieOverrideCounts.primary : primary.count;
   const secondaryCount = pieOverrideCounts ? pieOverrideCounts.secondary : secondary.count;
-  const totalRecords = primaryCount + secondaryCount;
-  const primaryPct = totalRecords > 0 ? (primaryCount / totalRecords) * 100 : 0;
-  const secondaryPct = totalRecords > 0 ? 100 - primaryPct : 0;
+  const tertiaryCount = tertiary ? (pieOverrideCounts?.tertiary ?? tertiary.count) : 0;
+  const totalRecords = primaryCount + secondaryCount + tertiaryCount;
+
+  const pieSlices = [
+    {
+      key: "primary" as const,
+      toneClass: "blue" as const,
+      label: primary.label,
+      count: primaryCount,
+      color: primary.color,
+      pct: totalRecords > 0 ? (primaryCount / totalRecords) * 100 : 0,
+    },
+    {
+      key: "secondary" as const,
+      toneClass: "amber" as const,
+      label: secondary.label,
+      count: secondaryCount,
+      color: secondary.color,
+      pct: totalRecords > 0 ? (secondaryCount / totalRecords) * 100 : 0,
+    },
+    ...(tertiary
+      ? [
+          {
+            key: "tertiary" as const,
+            toneClass: "red" as const,
+            label: tertiary.label,
+            count: tertiaryCount,
+            color: tertiary.color,
+            pct: totalRecords > 0 ? (tertiaryCount / totalRecords) * 100 : 0,
+          },
+        ]
+      : []),
+  ];
+  const nonZeroPieSlices = pieSlices.filter(s => s.count > 0);
 
   // Pie chart wedge helper (cx=110, cy=110, R=92)
   const buildPieWedge = (startDeg: number, endDeg: number, r = 92) => {
@@ -9408,22 +9498,19 @@ function OverviewAnalyticsBoard({
     return `M 110 110 L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
   };
 
-  const primaryAngle = totalRecords > 0 ? (primaryCount / totalRecords) * 360 : 0;
-
-  const toggleSector = (sector: "primary" | "secondary") => {
+  const toggleSector = (sector: "primary" | "secondary" | "tertiary") => {
     setSelectedSector(prev => (prev === sector ? null : sector));
   };
 
-  const activeDonutInfo = hoveredSector === "primary"
-    ? { label: primary.label, count: primaryCount, pct: `${primaryPct.toFixed(1)}%`, color: primary.color }
-    : hoveredSector === "secondary"
-    ? { label: secondary.label, count: secondaryCount, pct: `${secondaryPct.toFixed(1)}%`, color: secondary.color }
+  const hoveredSlice = hoveredSector ? pieSlices.find(s => s.key === hoveredSector) : undefined;
+  const activeDonutInfo = hoveredSlice
+    ? { label: hoveredSlice.label, count: hoveredSlice.count, pct: `${hoveredSlice.pct.toFixed(1)}%`, color: hoveredSlice.color }
     : null;
 
   // Trend chart data anchored on latest real activity date when today's window has no activity
   const trendData = useMemo(() => {
     const todayIso = getLocalIsoDate();
-    const dates = [...primary.dateIsos, ...secondary.dateIsos].filter(Boolean).sort();
+    const dates = [...primary.dateIsos, ...secondary.dateIsos, ...(tertiary?.dateIsos ?? [])].filter(Boolean).sort();
     const latestActivity = dates.length > 0 ? dates[dates.length - 1] : "";
     const [ty, tm, td] = todayIso.split("-").map(Number);
     const windowStartDt = new Date(ty, (tm || 1) - 1, (td || 1) - (trendRangeDays - 1));
@@ -9435,30 +9522,37 @@ function OverviewAnalyticsBoard({
     const [yy, mm, dd] = latestIso.split("-").map(Number);
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-    const countsByDate = new Map<string, { primary: number; secondary: number }>();
+    const countsByDate = new Map<string, { primary: number; secondary: number; tertiary: number }>();
     primary.dateIsos.forEach(dateIso => {
       if (!dateIso) return;
-      const cur = countsByDate.get(dateIso) || { primary: 0, secondary: 0 };
+      const cur = countsByDate.get(dateIso) || { primary: 0, secondary: 0, tertiary: 0 };
       cur.primary += 1;
       countsByDate.set(dateIso, cur);
     });
     secondary.dateIsos.forEach(dateIso => {
       if (!dateIso) return;
-      const cur = countsByDate.get(dateIso) || { primary: 0, secondary: 0 };
+      const cur = countsByDate.get(dateIso) || { primary: 0, secondary: 0, tertiary: 0 };
       cur.secondary += 1;
       countsByDate.set(dateIso, cur);
     });
+    (tertiary?.dateIsos ?? []).forEach(dateIso => {
+      if (!dateIso) return;
+      const cur = countsByDate.get(dateIso) || { primary: 0, secondary: 0, tertiary: 0 };
+      cur.tertiary += 1;
+      countsByDate.set(dateIso, cur);
+    });
 
-    const series: { iso: string; label: string; primary: number; secondary: number }[] = [];
+    const series: { iso: string; label: string; primary: number; secondary: number; tertiary: number }[] = [];
     if (forceTodayTrend && !(trendFromDate || trendToDate)) {
       const [ty2, tm2, td2] = todayIso.split("-").map(Number);
       const dt = new Date(ty2, (tm2 || 1) - 1, td2 || 1);
-      const bucket = countsByDate.get(todayIso) || { primary: 0, secondary: 0 };
+      const bucket = countsByDate.get(todayIso) || { primary: 0, secondary: 0, tertiary: 0 };
       series.push({
         iso: todayIso,
         label: `${months[dt.getMonth()]} ${dt.getDate()}`,
         primary: bucket.primary,
         secondary: bucket.secondary,
+        tertiary: bucket.tertiary,
       });
       return series;
     }
@@ -9483,12 +9577,13 @@ function OverviewAnalyticsBoard({
       let guard = 0;
       while (cursor <= endDt && guard < 90) {
         const iso = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`;
-        const bucket = countsByDate.get(iso) || { primary: 0, secondary: 0 };
+        const bucket = countsByDate.get(iso) || { primary: 0, secondary: 0, tertiary: 0 };
         series.push({
           iso,
           label: `${months[cursor.getMonth()]} ${cursor.getDate()}`,
           primary: bucket.primary,
           secondary: bucket.secondary,
+          tertiary: bucket.tertiary,
         });
         cursor.setDate(cursor.getDate() + 1);
         guard += 1;
@@ -9499,16 +9594,17 @@ function OverviewAnalyticsBoard({
     for (let i = trendRangeDays - 1; i >= 0; i -= 1) {
       const dt = new Date(yy, (mm || 1) - 1, (dd || 1) - i);
       const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
-      const bucket = countsByDate.get(iso) || { primary: 0, secondary: 0 };
+      const bucket = countsByDate.get(iso) || { primary: 0, secondary: 0, tertiary: 0 };
       series.push({
         iso,
         label: `${months[dt.getMonth()]} ${dt.getDate()}`,
         primary: bucket.primary,
         secondary: bucket.secondary,
+        tertiary: bucket.tertiary,
       });
     }
     return series;
-  }, [primary.dateIsos, secondary.dateIsos, trendRangeDays, enableTrendDateFilters, trendFromDate, trendToDate, forceTodayTrend]);
+  }, [primary.dateIsos, secondary.dateIsos, tertiary?.dateIsos, trendRangeDays, enableTrendDateFilters, trendFromDate, trendToDate, forceTodayTrend]);
 
   const selectedDayIdx = useMemo(() => {
     if (selectedDayIso !== undefined) {
@@ -9524,7 +9620,7 @@ function OverviewAnalyticsBoard({
     else setInternalSelectedDayIdx(null);
   };
 
-  const rawMax = Math.max(4, ...trendData.map(d => Math.max(d.primary, d.secondary)));
+  const rawMax = Math.max(4, ...trendData.map(d => Math.max(d.primary, d.secondary, d.tertiary)));
   const yStep = Math.max(1, Math.ceil(rawMax / 4));
   const yCeiling = yStep * 4;
   const yTicks = [0, yStep, yStep * 2, yStep * 3, yStep * 4];
@@ -9557,13 +9653,18 @@ function OverviewAnalyticsBoard({
 
   const primaryPts = toChartPoints(trendData.map(d => d.primary));
   const secondaryPts = toChartPoints(trendData.map(d => d.secondary));
+  const tertiaryPts = tertiary ? toChartPoints(trendData.map(d => d.tertiary)) : [];
   const primaryPath = buildSmoothLine(primaryPts);
   const secondaryPath = buildSmoothLine(secondaryPts);
+  const tertiaryPath = tertiary ? buildSmoothLine(tertiaryPts) : "";
   const primaryArea = primaryPts.length > 1
     ? `${primaryPath} L ${primaryPts[primaryPts.length - 1].x.toFixed(1)} ${plotBottom} L ${primaryPts[0].x.toFixed(1)} ${plotBottom} Z`
     : "";
   const secondaryArea = secondaryPts.length > 1
     ? `${secondaryPath} L ${secondaryPts[secondaryPts.length - 1].x.toFixed(1)} ${plotBottom} L ${secondaryPts[0].x.toFixed(1)} ${plotBottom} Z`
+    : "";
+  const tertiaryArea = tertiary && tertiaryPts.length > 1
+    ? `${tertiaryPath} L ${tertiaryPts[tertiaryPts.length - 1].x.toFixed(1)} ${plotBottom} L ${tertiaryPts[0].x.toFixed(1)} ${plotBottom} Z`
     : "";
 
   const labelStep = trendData.length <= 8 ? 1 : trendData.length <= 16 ? 2 : Math.max(2, Math.ceil(trendData.length / 7));
@@ -9610,72 +9711,48 @@ function OverviewAnalyticsBoard({
               }}
             >
               <svg className="cso-donut-svg" viewBox="0 0 220 220" role="img" aria-label={pieAriaLabel}>
-                {totalRecords === 0 && <circle cx="110" cy="110" r="92" fill="#e2e8f0" />}
+                {nonZeroPieSlices.length === 0 && <circle cx="110" cy="110" r="92" fill="#e2e8f0" />}
 
-                {totalRecords > 0 && primaryCount > 0 && secondaryCount === 0 && (
+                {nonZeroPieSlices.length === 1 && (
                   <circle
                     cx="110"
                     cy="110"
                     r="92"
-                    fill={primary.color}
-                    className={`cso-donut-slice ${selectedSector === "primary" ? "selected" : ""}`}
-                    onClick={() => toggleSector("primary")}
-                    onMouseEnter={() => setHoveredSector("primary")}
+                    fill={nonZeroPieSlices[0].color}
+                    className={`cso-donut-slice ${selectedSector === nonZeroPieSlices[0].key ? "selected" : ""}`}
+                    onClick={() => toggleSector(nonZeroPieSlices[0].key)}
+                    onMouseEnter={() => setHoveredSector(nonZeroPieSlices[0].key)}
                     onMouseMove={updateTooltip}
                   />
                 )}
 
-                {totalRecords > 0 && secondaryCount > 0 && primaryCount === 0 && (
-                  <circle
-                    cx="110"
-                    cy="110"
-                    r="92"
-                    fill={secondary.color}
-                    className={`cso-donut-slice ${selectedSector === "secondary" ? "selected" : ""}`}
-                    onClick={() => toggleSector("secondary")}
-                    onMouseEnter={() => setHoveredSector("secondary")}
-                    onMouseMove={updateTooltip}
-                  />
-                )}
-
-                {totalRecords > 0 && primaryCount > 0 && secondaryCount > 0 && (
-                  <>
-                    <path
-                      d={buildPieWedge(0, primaryAngle)}
-                      fill={primary.color}
-                      stroke="#ffffff"
-                      strokeWidth="2.5"
-                      strokeLinejoin="round"
-                      className={`cso-donut-slice ${
-                        selectedSector === "primary"
-                          ? "selected"
-                          : selectedSector === "secondary" || hoveredSector === "secondary"
-                          ? "dimmed"
-                          : ""
-                      }`}
-                      onClick={() => toggleSector("primary")}
-                      onMouseEnter={() => setHoveredSector("primary")}
-                      onMouseMove={updateTooltip}
-                    />
-                    <path
-                      d={buildPieWedge(primaryAngle, 360)}
-                      fill={secondary.color}
-                      stroke="#ffffff"
-                      strokeWidth="2.5"
-                      strokeLinejoin="round"
-                      className={`cso-donut-slice ${
-                        selectedSector === "secondary"
-                          ? "selected"
-                          : selectedSector === "primary" || hoveredSector === "primary"
-                          ? "dimmed"
-                          : ""
-                      }`}
-                      onClick={() => toggleSector("secondary")}
-                      onMouseEnter={() => setHoveredSector("secondary")}
-                      onMouseMove={updateTooltip}
-                    />
-                  </>
-                )}
+                {nonZeroPieSlices.length >= 2 && (() => {
+                  let accDeg = 0;
+                  return nonZeroPieSlices.map((slice, idx) => {
+                    const startDeg = accDeg;
+                    const sweep = totalRecords > 0 ? (slice.count / totalRecords) * 360 : 0;
+                    const endDeg = idx === nonZeroPieSlices.length - 1 ? 360 : startDeg + sweep;
+                    accDeg = endDeg;
+                    const isSelected = selectedSector === slice.key;
+                    const isDimmed =
+                      (selectedSector !== null && selectedSector !== slice.key) ||
+                      (hoveredSector !== null && hoveredSector !== slice.key);
+                    return (
+                      <path
+                        key={slice.key}
+                        d={buildPieWedge(startDeg, endDeg)}
+                        fill={slice.color}
+                        stroke="#ffffff"
+                        strokeWidth="2.5"
+                        strokeLinejoin="round"
+                        className={`cso-donut-slice ${isSelected ? "selected" : isDimmed ? "dimmed" : ""}`}
+                        onClick={() => toggleSector(slice.key)}
+                        onMouseEnter={() => setHoveredSector(slice.key)}
+                        onMouseMove={updateTooltip}
+                      />
+                    );
+                  });
+                })()}
               </svg>
 
               {activeDonutInfo && tooltipPos && (
@@ -9697,33 +9774,22 @@ function OverviewAnalyticsBoard({
             </div>
 
             <div className="cso-donut-legend">
-              <button
-                type="button"
-                className={`cso-donut-legend-row ${selectedSector === "primary" ? "active blue" : ""}`}
-                onClick={() => toggleSector("primary")}
-                onMouseEnter={() => setHoveredSector("primary")}
-                onMouseLeave={() => setHoveredSector(null)}
-              >
-                <span className="cso-legend-swatch blue" />
-                <span className="cso-legend-name">{primary.label}</span>
-                <strong className="cso-legend-metric">
-                  {primaryCount} <em>({primaryPct.toFixed(1)}%)</em>
-                </strong>
-              </button>
-
-              <button
-                type="button"
-                className={`cso-donut-legend-row ${selectedSector === "secondary" ? "active amber" : ""}`}
-                onClick={() => toggleSector("secondary")}
-                onMouseEnter={() => setHoveredSector("secondary")}
-                onMouseLeave={() => setHoveredSector(null)}
-              >
-                <span className="cso-legend-swatch amber" />
-                <span className="cso-legend-name">{secondary.label}</span>
-                <strong className="cso-legend-metric">
-                  {secondaryCount} <em>({secondaryPct.toFixed(1)}%)</em>
-                </strong>
-              </button>
+              {pieSlices.map(slice => (
+                <button
+                  key={slice.key}
+                  type="button"
+                  className={`cso-donut-legend-row ${selectedSector === slice.key ? `active ${slice.toneClass}` : ""}`}
+                  onClick={() => toggleSector(slice.key)}
+                  onMouseEnter={() => setHoveredSector(slice.key)}
+                  onMouseLeave={() => setHoveredSector(null)}
+                >
+                  <span className={`cso-legend-swatch ${slice.toneClass}`} />
+                  <span className="cso-legend-name">{slice.label}</span>
+                  <strong className="cso-legend-metric">
+                    {slice.count} <em>({slice.pct.toFixed(1)}%)</em>
+                  </strong>
+                </button>
+              ))}
 
               <div className="cso-pie-total-row">
                 <span>Total Records</span>
@@ -9807,6 +9873,12 @@ function OverviewAnalyticsBoard({
                           <stop offset="0%" stopColor={secondary.color} stopOpacity="0.16" />
                           <stop offset="100%" stopColor={secondary.color} stopOpacity="0.01" />
                         </linearGradient>
+                        {tertiary && (
+                          <linearGradient id="overviewTrendRedGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor={tertiary.color} stopOpacity="0.15" />
+                            <stop offset="100%" stopColor={tertiary.color} stopOpacity="0.01" />
+                          </linearGradient>
+                        )}
                       </defs>
                     )}
 
@@ -9939,14 +10011,17 @@ function OverviewAnalyticsBoard({
                       <>
                         {primaryArea && <path d={primaryArea} fill="url(#overviewTrendBlueGrad)" />}
                         {secondaryArea && <path d={secondaryArea} fill="url(#overviewTrendAmberGrad)" />}
+                        {tertiaryArea && <path d={tertiaryArea} fill="url(#overviewTrendRedGrad)" />}
                         {primaryPath && <path d={primaryPath} fill="none" stroke={primary.color} strokeWidth="2.5" strokeLinecap="round" />}
                         {secondaryPath && <path d={secondaryPath} fill="none" stroke={secondary.color} strokeWidth="2.3" strokeLinecap="round" />}
+                        {tertiaryPath && tertiary && <path d={tertiaryPath} fill="none" stroke={tertiary.color} strokeWidth="2.3" strokeLinecap="round" />}
 
                         {trendData.map((d, i) => {
                           const showTick = i % labelStep === 0 || i === trendData.length - 1;
                           const ux = primaryPts[i]?.x ?? plotLeft;
                           const uy = primaryPts[i]?.y ?? plotBottom;
                           const my = secondaryPts[i]?.y ?? plotBottom;
+                          const tyPt = tertiary ? (tertiaryPts[i]?.y ?? plotBottom) : plotBottom;
                           const active = hoveredDayIdx === i;
                           return (
                             <g key={d.iso}>
@@ -9977,6 +10052,16 @@ function OverviewAnalyticsBoard({
                                 stroke="#ffffff"
                                 strokeWidth="1.5"
                               />
+                              {tertiary && (
+                                <circle
+                                  cx={ux}
+                                  cy={tyPt}
+                                  r={active ? 5 : 3.5}
+                                  fill={tertiary.color}
+                                  stroke="#ffffff"
+                                  strokeWidth="1.5"
+                                />
+                              )}
                               {showTick && (
                                 <text
                                   x={ux}
@@ -10008,6 +10093,7 @@ function OverviewAnalyticsBoard({
                       <strong>{trendData[activeDayIdx].label}</strong>
                       <span>{primary.label}: <b>{trendData[activeDayIdx].primary}</b></span>
                       <span>{secondary.label}: <b>{trendData[activeDayIdx].secondary}</b></span>
+                      {tertiary && <span>{tertiary.label}: <b>{trendData[activeDayIdx].tertiary}</b></span>}
                     </div>
                   )}
                 </>
@@ -10018,6 +10104,7 @@ function OverviewAnalyticsBoard({
           <div className="cso-trend-legend">
             <span><i className="blue" />{primary.label}</span>
             <span><i className="amber" />{secondary.label}</span>
+            {tertiary && <span><i className="red" />{tertiary.label}</span>}
           </div>
         </section>
       </div>
@@ -10766,84 +10853,228 @@ function StudentAffairsHome({ go }: { go: (screen: Screen) => void }) {
   </>;
 }
 
-function AdminHome({ go }: { go: (screen: Screen) => void }) {
+function AdminHome({
+  logs,
+  reviews = {},
+}: {
+  go: (screen: Screen) => void;
+  logs?: LogRecord[];
+  reviews?: Record<string, ReviewRecord>;
+}) {
+  const [reportsList, setReportsList] = useState<SecurityReport[]>([]);
+  const [accessRows, setAccessRows] = useState<any[] | null>(null);
+  const [portalUserCount, setPortalUserCount] = useState<number>(3);
+  const [loadingStats, setLoadingStats] = useState(true);
+  const [selectedReport, setSelectedReport] = useState<SecurityReport | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const session = await getStoredSession();
+      const token = session?.token || (() => {
+        try { return localStorage.getItem("campus_token") || ""; } catch { return ""; }
+      })();
+      const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+      try {
+        const [accessRes, reportData, usersRes] = await Promise.all([
+          fetch(`${API_BASE_URL}/api/v1/access-logs/?limit=500`, { headers })
+            .then(r => (r.ok ? r.json() : null))
+            .catch(() => null),
+          fetchReports().catch(() => null),
+          fetch(`${API_BASE_URL}/api/v1/users/`, { headers })
+            .then(r => (r.ok ? r.json() : null))
+            .catch(() => null),
+        ]);
+        if (!active) return;
+        if (Array.isArray(accessRes)) setAccessRows(accessRes);
+        if (Array.isArray(reportData)) setReportsList(reportData);
+        if (Array.isArray(usersRes) && usersRes.length > 0) setPortalUserCount(usersRes.length);
+      } finally {
+        if (active) setLoadingStats(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const currentLogs = logs ?? logRows;
+
+  const mergedLogs = useMemo(() => {
+    const dbMapped = Array.isArray(accessRows) && accessRows.length > 0
+      ? accessRows.map(mapBackendAccessLogToRecord)
+      : currentLogs;
+    return [
+      ...dbMapped,
+      ...sampleMockUnauthorizedRecords.filter(m => !dbMapped.some(b => b.logId === m.logId)),
+    ];
+  }, [accessRows, currentLogs]);
+
+  const authorizedEntries = useMemo(
+    () =>
+      mergedLogs
+        .filter(
+          row =>
+            row.accessCategory !== "Visitors" &&
+            row.accessCategory !== "Unauthorized" &&
+            row.accessCategory !== "Misbehaviour" &&
+            !isRowUnauthorized(row, reviewFor(reviews, row)),
+        )
+        .sort((a, b) => b.dateTime.localeCompare(a.dateTime)),
+    [mergedLogs, reviews],
+  );
+
+  const unauthorizedEntries = useMemo(
+    () =>
+      mergedLogs
+        .filter(
+          row =>
+            row.accessCategory === "Unauthorized" ||
+            isRowUnauthorized(row, reviewFor(reviews, row)),
+        )
+        .sort((a, b) => b.dateTime.localeCompare(a.dateTime)),
+    [mergedLogs, reviews],
+  );
+
+  const misbehaveRows = useMemo(
+    () =>
+      buildUnifiedIncidentRows(
+        reportsList.filter(r => r.classification === "AUTHORISED"),
+        [],
+        reviews,
+      ),
+    [reportsList, reviews],
+  );
+
+  const totalEntriesCount = authorizedEntries.length + misbehaveRows.length + unauthorizedEntries.length;
+
   return (
-    <div className="page-content web-dashboard">
-      <div className="web-dashboard-top">
-        <section className="admin-hero">
-          <div>
-            <span>TODAY&apos;S CAMPUS ENTRIES</span>
-            <strong>8,426</strong>
-            <p>Super Admin · Cross-institution monitoring, user governance &amp; audit control</p>
-          </div>
-          <BarChart3 size={54} />
-        </section>
-        <div className="dashboard-stats three">
-          <div><strong>42</strong><small>Portal users</small></div>
-          <div><strong>8,426</strong><small>Authorized</small></div>
-          <div><strong>27</strong><small>Unauthorized</small></div>
-        </div>
-      </div>
-
-      <section className="chart-card web-chart-card">
-        <div className="chart-head">
-          <div><span>ENTRY TREND</span><strong>52,840</strong></div>
-          <small>Last 7 days</small>
-        </div>
-        <div className="login-chart admin-chart">
-          {[62, 76, 59, 86, 78, 45, 51].map((height, index) => (
-            <div key={index}>
-              <i style={{ height: `${height}%` }} />
-              <span>{["M", "T", "W", "T", "F", "S", "S"][index]}</span>
+    <>
+      <OverviewAnalyticsBoard
+        pieTitle="Access & Incident Distribution"
+        pieAriaLabel="Authorized, Misbehave and Unauthorized pie chart"
+        trendTitle="Access & Incident Trend"
+        trendAriaLabel="Daily Authorized, Misbehave and Unauthorized trend"
+        topBar={
+          <div className="web-dashboard-top admin-overview-top">
+            <section className="admin-hero">
+              <div>
+                <span>CAMPUS RECORDS OVERVIEW</span>
+                <strong>{totalEntriesCount}</strong>
+                <p>Super Admin · Cross-institution monitoring, user governance &amp; audit control</p>
+              </div>
+              <BarChart3 size={54} />
+            </section>
+            <div className="dashboard-stats three">
+              <div><strong>{portalUserCount}</strong><small>Portal users</small></div>
+              <div><strong>{authorizedEntries.length}</strong><small>Authorized</small></div>
+              <div><strong>{unauthorizedEntries.length}</strong><small>Unauthorized</small></div>
             </div>
-          ))}
-        </div>
-      </section>
+          </div>
+        }
+        primary={{
+          label: "Authorized",
+          count: authorizedEntries.length,
+          dateIsos: authorizedEntries.map(r => (r.dateTime || "").slice(0, 10)),
+          color: "#0b5ed7",
+        }}
+        secondary={{
+          label: "Misbehave",
+          count: misbehaveRows.length,
+          dateIsos: misbehaveRows.map(r => r.dateIso),
+          color: "#f59e0b",
+        }}
+        tertiary={{
+          label: "Unauthorized",
+          count: unauthorizedEntries.length,
+          dateIsos: unauthorizedEntries.map(r => (r.dateTime || "").slice(0, 10)),
+          color: "#dc2626",
+        }}
+        loading={loadingStats}
+        renderDrilldown={(selectedSector, close) => (
+          <section className="cso-overview-card cso-overview-drilldown-card" aria-label="Selected Sector Records">
+            <div className="cso-drilldown-head">
+              <div className="cso-drilldown-title">
+                <FileText size={17} />
+                <h3>
+                  {selectedSector === "primary"
+                    ? "Authorized Entry Records"
+                    : selectedSector === "secondary"
+                    ? "Misbehave Records"
+                    : "Unauthorized Entry Records"}
+                </h3>
+                <Status tone={selectedSector === "primary" ? "blue" : selectedSector === "secondary" ? "amber" : "red"}>
+                  {selectedSector === "primary"
+                    ? authorizedEntries.length
+                    : selectedSector === "secondary"
+                    ? misbehaveRows.length
+                    : unauthorizedEntries.length}{" "}
+                  {(selectedSector === "primary"
+                    ? authorizedEntries.length
+                    : selectedSector === "secondary"
+                    ? misbehaveRows.length
+                    : unauthorizedEntries.length) === 1
+                    ? "record"
+                    : "records"}
+                </Status>
+              </div>
+              <button type="button" className="cso-bulk-toggle-btn" onClick={close}>
+                <X size={14} />
+                Close table
+              </button>
+            </div>
 
-      <div className="section-heading compact">
-        <div>
-          <h2>Super admin tools</h2>
-          <p>User accounts, bulk student enrollment, campus-wide records, and access policies</p>
-        </div>
-      </div>
-      <div className="admin-list web-module-grid">
-        <button onClick={() => go("admin-bulk-students")}>
-          <span className="amber-icon"><UploadCloud size={21} /></span>
-          <div><strong>Bulk student creation</strong><small>Upload spreadsheet &amp; train face recognition model</small></div>
-          <ChevronRight size={18} />
-        </button>
-        <button onClick={() => go("campus-entries")}>
-          <span><DoorOpen size={21} /></span>
-          <div><strong>All campus records</strong><small>Filter by institution then by block</small></div>
-          <ChevronRight size={18} />
-        </button>
-        <button onClick={() => go("users")}>
-          <span><Users size={21} /></span>
-          <div><strong>Manage portal users</strong><small>User accounts by institution</small></div>
-          <ChevronRight size={18} />
-        </button>
-        <button onClick={() => go("admin-audit-logs")}>
-          <span><History size={21} /></span>
-          <div><strong>Audit logs history</strong><small>Table view with tap-to-inspect details</small></div>
-          <ChevronRight size={18} />
-        </button>
-        <button onClick={() => go("admin-access-settings")}>
-          <span><SlidersHorizontal size={21} /></span>
-          <div><strong>Field visibility &amp; manager access</strong><small>Customize log fields &amp; manager edit permissions</small></div>
-          <ChevronRight size={18} />
-        </button>
-        <button onClick={() => go("login-logs")}>
-          <span><FileClock size={21} /></span>
-          <div><strong>User worklog</strong><small>Monitor login sessions &amp; active durations</small></div>
-          <ChevronRight size={18} />
-        </button>
-      </div>
-    </div>
+            {selectedSector === "primary" ? (
+              authorizedEntries.length > 0 ? (
+                <AuditTable rows={authorizedEntries} reviews={reviews} title="" plainNames />
+              ) : (
+                <div className="empty-state">
+                  <FileClock size={24} />
+                  <strong>No authorized records found</strong>
+                  <span>Authorized campus entries will appear here.</span>
+                </div>
+              )
+            ) : selectedSector === "secondary" ? (
+              misbehaveRows.length > 0 ? (
+                <UnifiedIncidentTable
+                  rows={misbehaveRows}
+                  tableClassName="audit-table supervisor-records-table cso-entries-table"
+                  onOpenReport={report => setSelectedReport(report)}
+                  onOpenAccessRow={() => {}}
+                />
+              ) : (
+                <div className="empty-state">
+                  <FileClock size={24} />
+                  <strong>No misbehaviour reports</strong>
+                  <span>Reported student misbehaviour records will appear here.</span>
+                </div>
+              )
+            ) : unauthorizedEntries.length > 0 ? (
+              <AuditTable rows={unauthorizedEntries} reviews={reviews} title="" plainNames isUnauthorizedOnly />
+            ) : (
+              <div className="empty-state">
+                <FileClock size={24} />
+                <strong>No unauthorized records found</strong>
+                <span>Unauthorized entry events will appear here.</span>
+              </div>
+            )}
+          </section>
+        )}
+      />
+
+      {selectedReport && (
+        <ReportDetailModal
+          report={selectedReport}
+          role="admin"
+          onClose={() => setSelectedReport(null)}
+          onReportUpdated={() => setSelectedReport(null)}
+        />
+      )}
+    </>
   );
 }
 
 function UserAdministration({
-  go,
   onAddAuditLog,
 }: {
   go: (screen: Screen) => void;
@@ -10871,10 +11102,19 @@ function UserAdministration({
   const [editCommentError, setEditCommentError] = useState("");
   const nextEmpId = `EMP-${String(1001 + users.length).padStart(4, "0")}`;
   const getUserKey = (user: typeof users[number]) => user.email || `${user.name}::${user.role}`;
-  const filteredUsers = users.filter(user => `${user.name} ${user.role} ${usesMailIdForDesignation(user.role) ? user.email : ""} ${user.institution}`.toLowerCase().includes(query.toLowerCase()) && (institutionFilter === "All institutions" || user.institution === institutionFilter) && (designationFilter === "All designations" || user.role === designationFilter));
+  const filteredUsers = users.filter(
+    user =>
+      `${user.name} ${user.role} ${usesMailIdForDesignation(user.role) ? user.email : ""} ${user.institution}`
+        .toLowerCase()
+        .includes(query.toLowerCase()) &&
+      (institutionFilter === "All institutions" || user.institution === institutionFilter) &&
+      (designationFilter === "All designations" || user.role === designationFilter),
+  );
+  const editingUser = editingEmail ? users.find(u => getUserKey(u) === editingEmail) : null;
+
   const editUser = (user: typeof users[number]) => {
     const key = getUserKey(user);
-    setEditingEmail(editingEmail === key ? null : key);
+    setEditingEmail(key);
     setDraft({ ...user });
     setEditComment("");
     setEditCommentError("");
@@ -10891,7 +11131,7 @@ function UserAdministration({
       email: usesMailIdForDesignation(draft.role) ? draft.email : "",
       initials: draft.name.split(" ").map(part => part[0]).join("").slice(0, 2).toUpperCase() || "US",
     };
-    setUsers(current => current.map(user => getUserKey(user) === editingEmail ? updatedUser : user));
+    setUsers(current => current.map(user => (getUserKey(user) === editingEmail ? updatedUser : user)));
 
     if (existing && onAddAuditLog) {
       const changes: { field: string; oldVal: string; newVal: string }[] = [];
@@ -10971,12 +11211,320 @@ function UserAdministration({
     setCreated(true);
   };
   const createdNeedsMailId = usesMailIdForDesignation(createdRole);
-  if (created) return <div className="success-page"><div className="success-symbol"><UserCheck size={38} /></div><Status tone="green">USER CREATED</Status><h1>Portal account created</h1><p>{createdNeedsMailId ? "An account invitation was sent to the user's official email address." : "The user account has been created and activated."}</p><section className="success-receipt"><div><span>Employee ID</span><strong>{nextEmpId}</strong></div><div><span>Role</span><strong>{createdRole}</strong></div><div><span>Institution</span><strong>{createdInstitution}</strong></div><div><span>Status</span><strong>{createdNeedsMailId ? "Invitation pending" : "Active"}</strong></div></section><Button onClick={() => { setCreated(false); setCreating(false); }}>Return to users</Button></div>;
-  if (creating) return <><TopBar title="Create portal user" subtitle="Super admin action" back={() => setCreating(false)} /><form className="page-content form-page" onSubmit={handleCreateUser}><div className="form-stack guard-form"><label className="field"><span>Employee ID</span><input readOnly value={nextEmpId} aria-label="Employee ID, generated automatically" /><small>Generated automatically when the user is created</small></label><label className="field"><span>Full name <b>*</b></span><input required value={createName} onChange={e => setCreateName(e.target.value)} placeholder="Enter official name" /></label><label className="field"><span>Phone number <b>*</b></span><input required type="tel" inputMode="tel" value={createPhone} onChange={e => setCreatePhone(e.target.value)} placeholder="+91 98765 43210" /></label><label className="field"><span>Role <b>*</b></span><select required value={createdRole} onChange={event => setCreatedRole(event.target.value as typeof createdRole)}>{adminPortalDesignations.map(item => <option key={item}>{item}</option>)}</select></label><label className="field"><span>Institution</span><select value={createdInstitution} onChange={event => setCreatedInstitution(event.target.value)}>{institutions.map(item => <option key={item}>{item}</option>)}</select></label>{createdNeedsMailId && <label className="field"><span>Official email</span><input type="email" value={createEmail} onChange={e => setCreateEmail(e.target.value)} placeholder="name@campus.edu" /></label>}<label className="field"><span>Department / office</span><input placeholder="e.g. Campus Security" /></label><label className="field"><span>Comments / Reason</span><textarea rows={2} value={createComment} onChange={e => setCreateComment(e.target.value)} placeholder="Reason or notes for provisioning this account..." /></label></div><label className="confirmation-check"><input required type="checkbox" /><span>I confirm this person is authorised to receive the selected role. <b>*</b></span></label><Button type="submit" icon={createdNeedsMailId ? <Mail size={17} /> : <UserPlus size={17} />}>{createdNeedsMailId ? "Create account & send invite" : "Create account"}</Button></form></>;
-  return <>
-    <TopBar title="Portal users" back={() => go("home")} action={<button className="icon-btn primary" onClick={() => setCreating(true)}><Plus size={19} /></button>} />
-    <div className="page-content"><div className="search-input"><Search size={17} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search name, email, role or institution" />{query && <button onClick={() => setQuery("")}>Clear</button>}</div><section className="filter-panel user-admin-filters"><div className="user-filter-reset"><button onClick={() => { setInstitutionFilter("All institutions"); setDesignationFilter("All designations"); }}>Reset</button></div><div className="filter-fields"><Field label="Institution"><select value={institutionFilter} onChange={event => setInstitutionFilter(event.target.value)}><option>All institutions</option>{institutions.map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Designation"><select value={designationFilter} onChange={event => setDesignationFilter(event.target.value)}><option>All designations</option>{adminPortalDesignations.map(item => <option key={item}>{item}</option>)}</select></Field></div></section><div className="portal-user-list">{filteredUsers.map(user => { const userKey = getUserKey(user); return <section key={userKey}><div className="person-avatar">{user.initials}</div><div><strong>{user.name}</strong>{usesMailIdForDesignation(user.role) && user.email && <span>{user.email}</span>}<small>{user.role} · {user.institution}</small></div><Status tone={user.active ? "green" : "red"}>{user.active ? "Active" : "Disabled"}</Status><button className="user-edit-button" onClick={() => editUser(user)} aria-label={`Edit ${user.name}`} aria-expanded={editingEmail === userKey}><MoreVertical size={18} /></button>{editingEmail === userKey && <div className="portal-user-editor"><div className="audit-detail-title">EDIT USER DETAILS</div><div className="form-stack"><label className="field"><span>Full name</span><input value={draft.name} onChange={event => setDraft(current => ({ ...current, name: event.target.value }))} /></label>{usesMailIdForDesignation(draft.role) && <label className="field"><span>Official email</span><input type="email" value={draft.email} onChange={event => setDraft(current => ({ ...current, email: event.target.value }))} /></label>}<label className="field"><span>Role</span><select value={draft.role} onChange={event => setDraft(current => ({ ...current, role: event.target.value }))}>{adminPortalDesignations.map(item => <option key={item}>{item}</option>)}</select></label><label className="field"><span>Institution</span><select value={draft.institution} onChange={event => setDraft(current => ({ ...current, institution: event.target.value }))}>{institutions.map(item => <option key={item}>{item}</option>)}</select></label><label className="field"><span>Comment / Reason for Edit <b>*</b></span><textarea rows={2} value={editComment} onChange={event => { setEditComment(event.target.value); if (event.target.value.trim()) setEditCommentError(""); }} placeholder="Enter reason for editing this portal user..." />{editCommentError && <small className="field-error">{editCommentError}</small>}</label></div><div className={`account-status-control ${draft.active ? "active" : "disabled"}`}><div><strong>Account status</strong><span>{draft.active ? "Active" : "Disabled"}</span></div><button type="button" className="status-switch" role="switch" aria-checked={draft.active} aria-label={`Set account ${draft.active ? "disabled" : "active"}`} onClick={() => setDraft(current => ({ ...current, active: !current.active }))}><i /></button></div><div className="editor-actions"><Button variant="secondary" onClick={() => setEditingEmail(null)}>Cancel</Button><Button onClick={saveUser}>Save changes</Button></div></div>}</section>; })}</div><Button variant="secondary" onClick={() => setCreating(true)} icon={<UserPlus size={17} />}>Create portal user</Button></div>
-  </>;
+
+  if (created) {
+    return (
+      <div className="page-content cso-web-page">
+        <div className="success-page">
+          <div className="success-symbol"><UserCheck size={38} /></div>
+          <Status tone="green">USER CREATED</Status>
+          <h1>Portal account created</h1>
+          <p>{createdNeedsMailId ? "An account invitation was sent to the user's official email address." : "The user account has been created and activated."}</p>
+          <section className="success-receipt">
+            <div><span>Employee ID</span><strong>{nextEmpId}</strong></div>
+            <div><span>Role</span><strong>{createdRole}</strong></div>
+            <div><span>Institution</span><strong>{createdInstitution}</strong></div>
+            <div><span>Status</span><strong>{createdNeedsMailId ? "Invitation pending" : "Active"}</strong></div>
+          </section>
+          <Button onClick={() => { setCreated(false); setCreating(false); }}>Return to Portal Users</Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (creating) {
+    return (
+      <div className="page-content cso-web-page">
+        <section className="cso-web-toolbar-card">
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <button type="button" className="cso-bulk-toggle-btn" onClick={() => setCreating(false)}>
+              <ArrowLeft size={15} />
+              Back to Portal Users
+            </button>
+            <div className="cso-toolbar-title-group">
+              <h2>Create Portal User</h2>
+              <p>Provision a new institutional account and assign portal role</p>
+            </div>
+          </div>
+          <Status tone="blue">Super admin action</Status>
+        </section>
+        <form className="page-content form-page manager-add-student-form" onSubmit={handleCreateUser}>
+          <div className="form-stack guard-form">
+            <label className="field">
+              <span>Employee ID</span>
+              <input readOnly value={nextEmpId} aria-label="Employee ID, generated automatically" />
+              <small>Generated automatically when the user is created</small>
+            </label>
+            <label className="field">
+              <span>Full name <b>*</b></span>
+              <input required value={createName} onChange={e => setCreateName(e.target.value)} placeholder="Enter official name" />
+            </label>
+            <label className="field">
+              <span>Phone number <b>*</b></span>
+              <input required type="tel" inputMode="tel" value={createPhone} onChange={e => setCreatePhone(e.target.value)} placeholder="+91 98765 43210" />
+            </label>
+            <label className="field">
+              <span>Role <b>*</b></span>
+              <select required value={createdRole} onChange={event => setCreatedRole(event.target.value as typeof createdRole)}>
+                {adminPortalDesignations.map(item => <option key={item}>{item}</option>)}
+              </select>
+            </label>
+            <label className="field">
+              <span>Institution</span>
+              <select value={createdInstitution} onChange={event => setCreatedInstitution(event.target.value)}>
+                {institutions.map(item => <option key={item}>{item}</option>)}
+              </select>
+            </label>
+            {createdNeedsMailId && (
+              <label className="field">
+                <span>Official email</span>
+                <input type="email" value={createEmail} onChange={e => setCreateEmail(e.target.value)} placeholder="name@campus.edu" />
+              </label>
+            )}
+            <label className="field">
+              <span>Department / office</span>
+              <input placeholder="e.g. Campus Security" />
+            </label>
+            <label className="field form-span-full">
+              <span>Comments / Reason</span>
+              <textarea rows={2} value={createComment} onChange={e => setCreateComment(e.target.value)} placeholder="Reason or notes for provisioning this account..." />
+            </label>
+          </div>
+          <label className="confirmation-check">
+            <input required type="checkbox" />
+            <span>I confirm this person is authorised to receive the selected role. <b>*</b></span>
+          </label>
+          <Button type="submit" icon={createdNeedsMailId ? <Mail size={17} /> : <UserPlus size={17} />}>
+            {createdNeedsMailId ? "Create account & send invite" : "Create account"}
+          </Button>
+        </form>
+      </div>
+    );
+  }
+
+  const resetUserFilters = () => {
+    setQuery("");
+    setInstitutionFilter("All institutions");
+    setDesignationFilter("All designations");
+  };
+
+  return (
+    <div className="page-content cso-web-page">
+      <section className="filter-panel cso-web-filter-card manager-users-filter-card">
+        <div className="manager-entries-top-row">
+          <div className="cso-inline-search manager-entries-search">
+            <Search size={15} />
+            <input
+              value={query}
+              onChange={event => setQuery(event.target.value)}
+              placeholder="Search name, email, role or institution"
+            />
+            {query && (
+              <button
+                type="button"
+                className="cso-inline-clear-btn"
+                onClick={() => setQuery("")}
+                aria-label="Clear user search"
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+          <div className="manager-entries-top-actions">
+            <button
+              type="button"
+              className="cso-bulk-toggle-btn manager-filter-btn"
+              onClick={resetUserFilters}
+              disabled={!query && institutionFilter === "All institutions" && designationFilter === "All designations"}
+            >
+              <RefreshCw size={14} />
+              Reset
+            </button>
+            <button
+              type="button"
+              className="cso-primary-toolbar-btn manager-filter-btn"
+              onClick={() => setCreating(true)}
+            >
+              <UserPlus size={15} />
+              Create Portal User
+            </button>
+          </div>
+        </div>
+
+        <div className="filter-fields admin-users-filter-row">
+          <Field label="Institution">
+            <select value={institutionFilter} onChange={event => setInstitutionFilter(event.target.value)}>
+              <option>All institutions</option>
+              {institutions.map(item => <option key={item}>{item}</option>)}
+            </select>
+          </Field>
+          <Field label="Designation">
+            <select value={designationFilter} onChange={event => setDesignationFilter(event.target.value)}>
+              <option>All designations</option>
+              {adminPortalDesignations.map(item => <option key={item}>{item}</option>)}
+            </select>
+          </Field>
+        </div>
+      </section>
+
+      <div className="cso-entries-table-stack">
+        <div className="cso-entries-result-bar">
+          <div>
+            <strong>{filteredUsers.length}</strong> <span>portal {filteredUsers.length === 1 ? "user" : "users"}</span>
+          </div>
+          <span>Click any user name hyperlink to edit user details</span>
+        </div>
+
+        {filteredUsers.length > 0 ? (
+          <div className="cso-directory-table-wrap">
+            <table className="cso-directory-table admin-users-table">
+              <thead>
+                <tr>
+                  <th style={{ width: 64, textAlign: "center" }}>S.No</th>
+                  <th>Name</th>
+                  <th>Official Email</th>
+                  <th>Designation</th>
+                  <th>Institution</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredUsers.map((user, idx) => {
+                  const userKey = getUserKey(user);
+                  const emailText = usesMailIdForDesignation(user.role) && user.email ? user.email : "—";
+                  return (
+                    <tr key={userKey}>
+                      <td style={{ textAlign: "center", fontWeight: 700, color: "#64748b" }}>{idx + 1}</td>
+                      <td>
+                        <div className="admin-user-name-cell">
+                          <span className="admin-user-avatar-sm">{user.initials}</span>
+                          <button
+                            type="button"
+                            className="portal-user-name-link"
+                            onClick={() => editUser(user)}
+                          >
+                            {user.name}
+                          </button>
+                        </div>
+                      </td>
+                      <td>{emailText}</td>
+                      <td>
+                        <span className="admin-role-pill">{user.role}</span>
+                      </td>
+                      <td>{user.institution}</td>
+                      <td>
+                        <Status tone={user.active ? "green" : "red"}>
+                          {user.active ? "Active" : "Disabled"}
+                        </Status>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="empty-state">
+            <Users size={25} />
+            <strong>No matching portal users</strong>
+            <span>Try clearing or adjusting your filters.</span>
+          </div>
+        )}
+      </div>
+
+      {editingUser && (
+        <div className="audit-modal-overlay" onClick={() => setEditingEmail(null)}>
+          <div className="audit-modal-content manager-edit-student-modal" onClick={e => e.stopPropagation()}>
+            <div className="audit-modal-head">
+              <div>
+                <span style={{ fontSize: "11px", color: "#2563eb", fontWeight: "800", letterSpacing: "0.45px" }}>
+                  PORTAL USER ACCOUNT
+                </span>
+                <h2 style={{ fontSize: "17px", margin: "2px 0 0" }}>EDIT USER DETAILS</h2>
+              </div>
+              <button type="button" onClick={() => setEditingEmail(null)} className="icon-btn" aria-label="Close edit user modal">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="manager-edit-form-grid">
+              <label className="field">
+                <span>Full name</span>
+                <input
+                  value={draft.name}
+                  onChange={event => setDraft(current => ({ ...current, name: event.target.value }))}
+                />
+              </label>
+              {usesMailIdForDesignation(draft.role) && (
+                <label className="field">
+                  <span>Official email</span>
+                  <input
+                    type="email"
+                    value={draft.email}
+                    onChange={event => setDraft(current => ({ ...current, email: event.target.value }))}
+                  />
+                </label>
+              )}
+              <label className="field">
+                <span>Role</span>
+                <select
+                  value={draft.role}
+                  onChange={event => setDraft(current => ({ ...current, role: event.target.value }))}
+                >
+                  {adminPortalDesignations.map(item => <option key={item}>{item}</option>)}
+                </select>
+              </label>
+              <label className="field">
+                <span>Institution</span>
+                <select
+                  value={draft.institution}
+                  onChange={event => setDraft(current => ({ ...current, institution: event.target.value }))}
+                >
+                  {institutions.map(item => <option key={item}>{item}</option>)}
+                </select>
+              </label>
+
+              <div className={`account-status-control form-span-full ${draft.active ? "active" : "disabled"}`}>
+                <div>
+                  <strong>Account status</strong>
+                  <span>{draft.active ? "Active" : "Disabled"}</span>
+                </div>
+                <button
+                  type="button"
+                  className="status-switch"
+                  role="switch"
+                  aria-checked={draft.active}
+                  aria-label={`Set account ${draft.active ? "disabled" : "active"}`}
+                  onClick={() => setDraft(current => ({ ...current, active: !current.active }))}
+                >
+                  <i />
+                </button>
+              </div>
+
+              <label className="field form-span-full">
+                <span>Comment / Reason for Edit <b>*</b></span>
+                <textarea
+                  rows={2}
+                  value={editComment}
+                  onChange={event => {
+                    setEditComment(event.target.value);
+                    if (event.target.value.trim()) setEditCommentError("");
+                  }}
+                  placeholder="Enter reason for editing this portal user..."
+                />
+                {editCommentError && <small className="field-error">{editCommentError}</small>}
+              </label>
+            </div>
+
+            <div className="editor-actions" style={{ marginTop: 16 }}>
+              <Button variant="secondary" onClick={() => setEditingEmail(null)}>Cancel</Button>
+              <Button onClick={saveUser}>Save changes</Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 // (worklogEntries & formatDuration hoisted above Audit for reuse)
@@ -11091,25 +11639,31 @@ function Worklog({
         allRows={rows}
         allScans={logRows}
         onBack={() => setSelectedOfficerName(null)}
+        webLayout={csoScope || scope === "admin"}
       />
     );
   }
 
   const activeShiftCount = rows.filter(item => item.exit === "—").length;
+  const isAdminWebWorklog = scope === "admin";
+  const isWebWorklog = csoScope || isAdminWebWorklog;
 
   return (
     <>
-      {!csoScope && (
+      {!isWebWorklog && (
         <TopBar
           title={studentAffairsScope ? "Officer workload" : securityOversightScope ? "Worklog" : "User worklog"}
           subtitle={studentAffairsScope ? "Campus Supervisors & security" : securityOversightScope ? "Institution B · Security personnel" : "Entries & timing"}
           back={() => go("home")}
         />
       )}
-      <div className="page-content">
-        {scope === "admin" && (
-          <section className="day-tiles" aria-label="Today's activity">
-            <div className="day-tiles-head"><strong>Today</strong><span>16 Jun 2025</span></div>
+      <div className={`page-content ${isWebWorklog ? "cso-web-page" : ""}`}>
+        {isAdminWebWorklog && (
+          <section className="day-tiles admin-worklog-day-tiles" aria-label="Today's activity">
+            <div className="day-tiles-head">
+              <strong>Today&apos;s Activity</strong>
+              <span>16 Jun 2025</span>
+            </div>
             <div className="day-tiles-grid">
               {dayTiles.map(tile => (
                 <div key={tile.label} className={`day-tile ${tile.tone}`}>
@@ -11138,14 +11692,14 @@ function Worklog({
               <small>Currently active on shift</small>
             </div>
           </div>
-        ) : scope !== "admin" ? (
+        ) : !isAdminWebWorklog ? (
           <div className="login-summary">
             <div><strong>{rows.length}</strong><span>{securityOversightScope ? "Worklog sessions" : studentAffairsScope ? "Officer entries" : "User entries"}</span></div>
             <div><strong>{formatDuration(totalMinutes)}</strong><span>Total logged time</span></div>
           </div>
         ) : null}
-        <section className={`filter-panel login-filter worklog-filter ${csoScope ? "cso-web-filter-card" : ""}`}>
-          <div className={`filter-fields ${securityOversightScope ? "single-field" : ""} ${csoScope ? "cso-worklog-filter-grid" : ""}`}>
+        <section className={`filter-panel login-filter worklog-filter ${isWebWorklog ? "cso-web-filter-card" : ""}`}>
+          <div className={`filter-fields ${securityOversightScope ? "single-field" : ""} ${isWebWorklog ? "cso-worklog-filter-grid" : ""}`}>
             <Field label="Designation">
               <select value={roleFilter} onChange={event => setRoleFilter(event.target.value)}>
                 <option>All designations</option>
@@ -11187,7 +11741,7 @@ function Worklog({
                 </select>
               </Field>
             )}
-            {csoScope && (
+            {isWebWorklog && (
               <>
                 <Field label="From Date">
                   <input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} />
@@ -11198,10 +11752,10 @@ function Worklog({
                 <div className="cso-filter-reset-cell">
                   <button
                     type="button"
-                    className="cso-bulk-toggle-btn"
+                    className="cso-bulk-toggle-btn manager-filter-btn"
                     onClick={() => {
                       setRoleFilter("All designations");
-                      setInstitutionFilter("Institution A");
+                      setInstitutionFilter(csoScope ? "Institution A" : "All institutions");
                       setFromDate("2025-06-16");
                       setToDate(getLocalIsoDate());
                     }}
@@ -11213,7 +11767,7 @@ function Worklog({
               </>
             )}
           </div>
-          {!csoScope && (
+          {!isWebWorklog && (
             <div className="date-filter worklog-date-range">
               <label>
                 <CalendarDays size={15} />
@@ -11229,20 +11783,45 @@ function Worklog({
             </div>
           )}
         </section>
-        {!csoScope && <div className="worklog-section-head"></div>}
-        <SecurityWorklogTable
-          rows={rows}
-          scans={logRows}
-          onSelectOfficer={name => setSelectedOfficerName(name)}
-          showMisbehaviors={csoScope}
-          scanSummaryByName={csoScope ? scanSummaryByName : undefined}
-        />
-        {rows.length === 0 && (
-          <div className="empty-state">
-            <FileClock size={25} />
-            <strong>No worklog entries</strong>
-            <span>Change one or more filters.</span>
+        {isWebWorklog ? (
+          <div className="cso-entries-table-stack">
+            <div className="cso-entries-result-bar">
+              <div><strong>{rows.length}</strong> <span>worklog {rows.length === 1 ? "entry" : "entries"}</span></div>
+              <span>Click any officer name to view detailed sessions &amp; scans</span>
+            </div>
+            {rows.length > 0 ? (
+              <SecurityWorklogTable
+                rows={rows}
+                scans={logRows}
+                onSelectOfficer={name => setSelectedOfficerName(name)}
+                showMisbehaviors={csoScope}
+                scanSummaryByName={csoScope ? scanSummaryByName : undefined}
+              />
+            ) : (
+              <div className="empty-state">
+                <FileClock size={25} />
+                <strong>No worklog entries</strong>
+                <span>Change one or more filters.</span>
+              </div>
+            )}
           </div>
+        ) : (
+          <>
+            <div className="worklog-section-head"></div>
+            <SecurityWorklogTable
+              rows={rows}
+              scans={logRows}
+              onSelectOfficer={name => setSelectedOfficerName(name)}
+              showMisbehaviors={false}
+            />
+            {rows.length === 0 && (
+              <div className="empty-state">
+                <FileClock size={25} />
+                <strong>No worklog entries</strong>
+                <span>Change one or more filters.</span>
+              </div>
+            )}
+          </>
         )}
       </div>
     </>
@@ -11616,7 +12195,7 @@ function CampusEntries({
       })
       .catch(() => {});
 
-    if (isCsoScope) {
+    if (isCsoScope || !isManagerScope) {
       fetchReports()
         .then(reports => {
           if (!active || !Array.isArray(reports)) return;
@@ -11626,13 +12205,16 @@ function CampusEntries({
               const { dateTime: dt, time: timePart } = backendTimestampToLocal(r.created_at);
               const details = r.authorisation_details || {};
               const isRevoked = r.status === "REVOKED";
+              const matchedStudent = r.register_number
+                ? studentMatches.find(s => s.registerNumber.toUpperCase() === r.register_number!.trim().toUpperCase())
+                : undefined;
               return {
                 initials: r.person_name ? r.person_name.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase() || "MB" : "MB",
                 name: r.person_name,
                 id: r.register_number || "Not available",
-                institution: "SRM GROUP OF INSTITUTIONS TRICHY",
-                department: details.department || "Not available",
-                year: details.year,
+                institution: matchedStudent?.institute || "SRM GROUP OF INSTITUTIONS TRICHY",
+                department: details.department || matchedStudent?.department || "Not available",
+                year: details.year || (matchedStudent?.year ? `Year ${matchedStudent.year}` : undefined),
                 residence: details.residence_type === "Hosteller" || details.residence_type === "Hostel" ? "Hosteller" : "Day scholar",
                 block: r.location_block || "Main Gate",
                 time: timePart,
@@ -11649,7 +12231,9 @@ function CampusEntries({
                 guardNotes: r.security_comments || "Misbehaviour reported",
                 entries: 1,
                 decision: "Denied",
-                photo: r.proof_photo || undefined,
+                photo: r.proof_photo || matchedStudent?.photo || undefined,
+                proofPhoto: r.proof_photo || undefined,
+                voiceNote: r.voice_note || undefined,
                 actionTaken: r.cso_comments || r.supervisor_comments || r.security_comments || r.status,
                 reviewStatus: isRevoked ? "Revoked" : "Pending Verification",
               };
@@ -11662,7 +12246,7 @@ function CampusEntries({
     return () => {
       active = false;
     };
-  }, [isCsoScope]);
+  }, [isCsoScope, isManagerScope]);
 
   const blocksByInst: Record<string, string[]> = {
     "Institution B": ["Main Gate", "Block A", "Block B", "Library Block", "Bharathi Hostel"],
@@ -11682,7 +12266,8 @@ function CampusEntries({
         ...sampleMockUnauthorizedRecords.filter(m => !baseSourceLogs.some(b => b.logId === m.logId)),
       ]
     : [
-        ...baseSourceLogs,
+        ...misbehaviourRows,
+        ...baseSourceLogs.filter(b => !misbehaviourRows.some(m => m.logId === b.logId)),
         ...sampleMockUnauthorizedRecords.filter(m => !baseSourceLogs.some(b => b.logId === m.logId)),
       ];
 
@@ -11699,26 +12284,49 @@ function CampusEntries({
     .filter(loc => Boolean(loc && loc !== "Not available"));
   const availableBlocks = ["All Locations", ...Array.from(new Set([...staticBlocks, ...dynamicBlocks])).sort()];
 
-  const rows = currentSourceLogs.filter(row =>
+  const baseFilteredRows = currentSourceLogs.filter(row =>
     row.accessCategory !== "Visitors" &&
     (isManagerScope
       ? row.institution === "Institution B" || row.institution.includes("TRICHY") || assignedGuardNumbers.has(row.guardNumber)
       : (institution === "All institutions" || row.institution === institution || (institution === "Institution B" && row.institution.includes("TRICHY")))) &&
     (block === "All Locations" || row.block === block || (isRowUnauthorized(row, reviewFor(reviews, row)) && getUnauthorizedLocation(row, reviews) === block)) &&
-    (category === "All Categories" || recordCategory(reviews, row) === category) &&
     row.dateTime >= fromDate && row.dateTime <= toDate &&
     (!query || `${row.name} ${row.id} ${row.institution} ${row.department} ${row.guard} ${row.address || ""} ${row.phoneNumber || ""}`.toLowerCase().includes(query.toLowerCase()))
-  ).sort((a, b) => b.dateTime.localeCompare(a.dateTime));
+  );
 
-  const resetManagerFilters = () => {
+  const isMisbehaveRow = (row: LogRecord) =>
+    row.accessCategory === "Misbehaviour" || recordCategory(reviews, row) === "Misbehaviour";
+
+  const rows = baseFilteredRows
+    .filter(row =>
+      category === "All Categories"
+        ? true
+        : category === "Misbehaviour"
+        ? isMisbehaveRow(row)
+        : recordCategory(reviews, row) === category,
+    )
+    .sort((a, b) => b.dateTime.localeCompare(a.dateTime));
+
+  const authorizedTileCount = baseFilteredRows.filter(
+    row => !isMisbehaveRow(row) && recordCategory(reviews, row) === "Authorized",
+  ).length;
+  const unauthorizedTileCount = baseFilteredRows.filter(
+    row => recordCategory(reviews, row) === "Unauthorized",
+  ).length;
+  const misbehaveTileCount = baseFilteredRows.filter(isMisbehaveRow).length;
+
+  const resetWebEntriesFilters = () => {
     setQuery("");
+    if (!isManagerScope) {
+      setInstitution("All institutions");
+    }
     setBlock("All Locations");
     setCategory("All Categories");
     setFromDate("2025-06-16T08:00");
     setToDate(`${getLocalIsoDate()}T23:59`);
   };
 
-  if (isManagerScope) {
+  if (isManagerScope || !isCsoScope) {
     return (
       <div className="page-content cso-web-page">
         <section className="filter-panel cso-web-filter-card manager-entries-filter-card">
@@ -11728,7 +12336,7 @@ function CampusEntries({
               <input
                 value={query}
                 onChange={event => setQuery(event.target.value)}
-                placeholder="Search name, ID, department or security"
+                placeholder={isManagerScope ? "Search name, ID, department or security" : "Search person, institution, department or security"}
               />
               {query && (
                 <button
@@ -11742,14 +12350,14 @@ function CampusEntries({
               )}
             </div>
             <div className="manager-entries-top-actions">
-              <button type="button" className="cso-bulk-toggle-btn manager-filter-btn" onClick={resetManagerFilters}>
+              <button type="button" className="cso-bulk-toggle-btn manager-filter-btn" onClick={resetWebEntriesFilters}>
                 <RefreshCw size={14} />
                 Reset
               </button>
               <button
                 type="button"
                 className="cso-primary-toolbar-btn manager-filter-btn"
-                onClick={() => exportRecordsToCsv(rows, reviews, false)}
+                onClick={() => exportRecordsToCsv(rows, reviews, !isManagerScope && category === "Unauthorized")}
                 disabled={rows.length === 0}
               >
                 <Download size={15} />
@@ -11760,8 +12368,22 @@ function CampusEntries({
 
           <div className="filter-fields manager-entries-filter-grid">
             <Field label="Institution">
-              <select disabled value={institution}>
-                <option>Institution B</option>
+              <select
+                disabled={isManagerScope}
+                value={institution}
+                onChange={event => {
+                  setInstitution(event.target.value);
+                  setBlock("All Locations");
+                }}
+              >
+                {isManagerScope ? (
+                  <option>Institution B</option>
+                ) : (
+                  <>
+                    <option>All institutions</option>
+                    {institutions.map(item => <option key={item}>{item}</option>)}
+                  </>
+                )}
               </select>
             </Field>
             <Field label="Location">
@@ -11773,6 +12395,8 @@ function CampusEntries({
               <select value={category} onChange={event => setCategory(event.target.value)}>
                 <option value="All Categories">All Categories</option>
                 <option value="Authorized">Authorized</option>
+                {!isManagerScope && <option value="Unauthorized">Unauthorized</option>}
+                {!isManagerScope && <option value="Misbehaviour">Misbehave</option>}
                 <option value="Revoked">Revoked</option>
               </select>
             </Field>
@@ -11793,6 +12417,41 @@ function CampusEntries({
           </div>
         </section>
 
+        {!isManagerScope && (
+          <div className="entry-overview three-column">
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => setCategory(category === "Authorized" ? "All Categories" : "Authorized")}
+              onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setCategory(category === "Authorized" ? "All Categories" : "Authorized"); } }}
+              className={`overview-card-clickable ${category === "Authorized" ? "active-filter-green" : ""}`}
+            >
+              <strong>{authorizedTileCount}</strong>
+              <span>Authorized</span>
+            </div>
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => setCategory(category === "Unauthorized" ? "All Categories" : "Unauthorized")}
+              onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setCategory(category === "Unauthorized" ? "All Categories" : "Unauthorized"); } }}
+              className={`overview-card-clickable ${category === "Unauthorized" ? "active-filter-red" : ""}`}
+            >
+              <strong>{unauthorizedTileCount}</strong>
+              <span>Unauthorized</span>
+            </div>
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => setCategory(category === "Misbehaviour" ? "All Categories" : "Misbehaviour")}
+              onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setCategory(category === "Misbehaviour" ? "All Categories" : "Misbehaviour"); } }}
+              className={`overview-card-clickable ${category === "Misbehaviour" ? "active-filter-amber" : ""}`}
+            >
+              <strong>{misbehaveTileCount}</strong>
+              <span>Misbehave</span>
+            </div>
+          </div>
+        )}
+
         <div className="cso-entries-table-stack">
           <div className="manager-log-count cso-entries-result-bar">
             <div><strong>{rows.length}</strong> <span>matching records</span></div>
@@ -11805,7 +12464,7 @@ function CampusEntries({
               title=""
               plainNames
               fieldVisibility={fieldVisibility}
-              isUnauthorizedOnly={false}
+              isUnauthorizedOnly={!isManagerScope && category === "Unauthorized"}
             />
           ) : (
             <div className="empty-state">
@@ -14344,7 +15003,7 @@ export default function App() {
     else if (screen === "admin-bulk-students") content = <AdminBulkStudentImport go={go} onBulkImport={handleBulkImportStudents} />;
     else if (screen === "admin-audit-logs") content = <AuditLogsTable go={go} auditLogs={auditLogs} scope="admin" />;
     else if (screen === "admin-access-settings") content = <AdminAccessSettings go={go} fieldVisibility={adminLogFieldVisibility} onSaveFieldVisibility={handleSaveFieldVisibility} permissions={managerEditPermissions} onSavePermissions={handleSaveManagerPermissions} />;
-    else content = <AdminHome go={go} />;
+    else content = <AdminHome go={go} logs={logs} reviews={reviews} />;
   } else {
     if (screen === "logs") content = <Logs role="students" reviews={reviews} logs={logs} />;
     else if (screen === "workload") content = <Worklog go={go} scope="student-affairs" session={session} />;

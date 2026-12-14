@@ -2715,22 +2715,20 @@ export function AdminBulkStudentImport({
 
   if (importDone) {
     return (
-      <>
-        <div className="top-bar">
-          <button className="top-bar-back" onClick={() => go("home")}>
-            <ChevronRight style={{ transform: "rotate(180deg)" }} size={20} />
-          </button>
-          <div>
-            <h1>Import Complete</h1>
-            <p>Super admin Portal · Bulk Creation</p>
+      <div className="page-content cso-web-page">
+        <section className="cso-web-toolbar-card">
+          <div className="cso-toolbar-title-group">
+            <h2>Import Complete</h2>
+            <p>Super admin Portal · Bulk Student Creation &amp; Biometric Enrollment</p>
           </div>
-        </div>
-        <div className="page-content">
-          <div className="success-page" style={{ paddingTop: "20px" }}>
+          <span className="status green">DATABASE UPDATED</span>
+        </section>
+        <div className="cso-overview-card">
+          <div className="success-page" style={{ paddingTop: "12px" }}>
             <div className="success-symbol">
               <UserCheck size={38} />
             </div>
-            <div className="status green">DATABASE UPDATED & MODEL TRAINED</div>
+            <div className="status green">DATABASE UPDATED &amp; MODEL TRAINED</div>
             <h1 style={{ marginTop: "12px" }}>{parsedRows.length} Students Created</h1>
             <p>All student records and biometric face embeddings are now active.</p>
 
@@ -2741,10 +2739,7 @@ export function AdminBulkStudentImport({
               <div><span>Audit Log</span><strong>Recorded</strong></div>
             </section>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px", width: "100%", marginTop: "16px" }}>
-              <button className="btn primary" onClick={() => go("campus-entries")}>
-                View Campus Records
-              </button>
+            <div className="editor-actions" style={{ marginTop: "16px", justifyContent: "center" }}>
               <button
                 className="btn secondary"
                 onClick={() => {
@@ -2755,32 +2750,30 @@ export function AdminBulkStudentImport({
               >
                 Import another sheet
               </button>
+              <button className="btn primary" onClick={() => go("campus-entries")}>
+                View Campus Records
+              </button>
             </div>
           </div>
         </div>
-      </>
+      </div>
     );
   }
 
   return (
-    <>
-      <div className="top-bar">
-        <button className="top-bar-back" onClick={() => go("home")}>
-          <ChevronRight style={{ transform: "rotate(180deg)" }} size={20} />
+    <div className="page-content cso-web-page">
+      <section className="cso-web-toolbar-card">
+        <div className="cso-toolbar-title-group">
+          <h2>Bulk Student Creation</h2>
+          <p>Upload Excel (.xlsx, .xls, .csv) student sheets to enroll records and train face recognition</p>
+        </div>
+        <button type="button" className="cso-bulk-toggle-btn manager-filter-btn" onClick={downloadTemplate}>
+          <Download size={15} />
+          Download Template (.xlsx)
         </button>
-        <div>
-          <h1>Bulk Student Creation</h1>
-          <p>Spreadsheet Upload & Face Model Training</p>
-        </div>
-      </div>
+      </section>
 
-      <div className="page-content">
-        <div style={{ marginBottom: "14px" }}>
-          <button className="btn secondary" style={{ width: "100%", fontSize: "12px" }} onClick={downloadTemplate}>
-            <Download size={15} /> Download Template (.xlsx)
-          </button>
-        </div>
-
+      <div className="cso-overview-card">
         <input
           ref={fileInputRef}
           type="file"
@@ -2804,7 +2797,7 @@ export function AdminBulkStudentImport({
             {fileName ? fileName : "Upload Student Spreadsheet"}
           </strong>
           <span style={{ fontSize: "12px", color: "#64748b" }}>
-            Tap to choose an Excel (.xlsx, .xls, .csv) file from your device with student details and photo URLs
+            Click or drop an Excel (.xlsx, .xls, .csv) file with student details and photo URLs
           </span>
         </div>
 
@@ -2928,7 +2921,7 @@ export function AdminBulkStudentImport({
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -3021,8 +3014,12 @@ export function AuditLogsTable({
     });
   };
 
-  const hiddenColumnList = AUDIT_COLUMN_LABELS.filter(c => !visibleColumns[c.key]);
-  const visibleOptionalCount = AUDIT_COLUMN_LABELS.length - hiddenColumnList.length;
+  const showInstitutionColumn = scope !== "admin";
+  const availableColumnLabels = showInstitutionColumn
+    ? AUDIT_COLUMN_LABELS
+    : AUDIT_COLUMN_LABELS.filter(c => c.key !== "institution");
+  const hiddenColumnList = availableColumnLabels.filter(c => !visibleColumns[c.key]);
+  const visibleOptionalCount = availableColumnLabels.length - hiddenColumnList.length;
 
   const renderMovableHeader = (col: HideableAuditColumn, label: string, className: string) => {
     if (!visibleColumns[col]) return null;
@@ -3187,7 +3184,7 @@ export function AuditLogsTable({
                 <th className="sticky-col-sno">S.No</th>
                 <th className="sticky-col-action">Action</th>
                 {renderMovableHeader("editedBy", "Edited by", "audit-col-edited-by")}
-                {renderMovableHeader("institution", "Institution", "audit-col-institution")}
+                {showInstitutionColumn && renderMovableHeader("institution", "Institution", "audit-col-institution")}
                 {renderMovableHeader("actionDetails", "Action details", "audit-col-details")}
                 {renderMovableHeader("comments", "Comments", "audit-col-comments")}
                 <th className="audit-col-time">Date &amp; Time</th>
@@ -3225,7 +3222,7 @@ export function AuditLogsTable({
                         <small style={{ color: "#64748b", display: "block" }}>{log.editorRole}</small>
                       </td>
                     )}
-                    {visibleColumns.institution && (
+                    {showInstitutionColumn && visibleColumns.institution && (
                       <td className="audit-col-institution">
                         {log.institution.replace("SRM GROUP OF INSTITUTIONS ", "")}
                       </td>
@@ -3405,19 +3402,9 @@ export function AdminAccessSettings({
   };
 
   return (
-    <>
-      <div className="top-bar">
-        <button className="top-bar-back" onClick={() => go("home")}>
-          <ChevronRight style={{ transform: "rotate(180deg)" }} size={20} />
-        </button>
-        <div>
-          <h1>Access & Visibility Settings</h1>
-          <p>Super admin Controls · Profile & Manager Permissions</p>
-        </div>
-      </div>
-
-      <div className="page-content">
-        <div className="photo-source-tabs" style={{ marginBottom: "14px" }}>
+    <div className="page-content cso-web-page">
+      <div className="cso-overview-card">
+        <div className="photo-source-tabs admin-settings-tabs" style={{ marginBottom: "16px" }}>
           <button
             className={`photo-tab-btn ${activeTab === "visibility" ? "active" : ""}`}
             onClick={() => setActiveTab("visibility")}
@@ -3493,9 +3480,11 @@ export function AdminAccessSettings({
               />
             </label>
 
-            <button className="btn primary" style={{ width: "100%" }} onClick={saveVisibility}>
-              <Check size={16} /> Save Field Visibility Settings
-            </button>
+            <div className="admin-settings-submit-row">
+              <button className="cso-primary-toolbar-btn manager-filter-btn" onClick={saveVisibility}>
+                <Check size={16} /> Save Field Visibility Settings
+              </button>
+            </div>
           </div>
         )}
 
@@ -3557,13 +3546,15 @@ export function AdminAccessSettings({
               />
             </label>
 
-            <button className="btn primary" style={{ width: "100%" }} onClick={savePermissions}>
-              <Check size={16} /> Save Manager Edit Permissions
-            </button>
+            <div className="admin-settings-submit-row">
+              <button className="cso-primary-toolbar-btn manager-filter-btn" onClick={savePermissions}>
+                <Check size={16} /> Save Manager Edit Permissions
+              </button>
+            </div>
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }
 

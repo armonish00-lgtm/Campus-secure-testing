@@ -676,7 +676,7 @@ export function ReportDetailModal({
   onReportUpdated,
 }: {
   report: SecurityReport;
-  role: "security" | "supervisor" | "cso" | "manager";
+  role: "security" | "supervisor" | "cso" | "manager" | "admin";
   onClose: () => void;
   onReportUpdated: (updated: SecurityReport) => void;
 }) {

@@ -65,7 +65,7 @@ def list_reports(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    _require_exact_roles(current_user, ("security", "supervisor", "cso", "manager"))
+    _require_exact_roles(current_user, ("security", "supervisor", "cso", "manager", "admin"))
     return report_service.list_reports(
         db,
         viewer_role=current_user.role,
@@ -81,7 +81,7 @@ def get_report(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    _require_exact_roles(current_user, ("security", "supervisor", "cso", "manager"))
+    _require_exact_roles(current_user, ("security", "supervisor", "cso", "manager", "admin"))
     return report_service.get_report(db, report_id, viewer_role=current_user.role)
 
 

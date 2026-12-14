@@ -110,14 +110,14 @@ function getWebScreenHeading(role: WebPortalRole, active: Screen): { title: stri
       ? "Institution A"
       : "All Institutions";
   const titles: Partial<Record<Screen, string>> = {
-    home: role === "cso" ? "CSO Dashboard" : role === "manager" ? "Overview" : "Super Admin Dashboard",
+    home: role === "cso" ? "CSO Dashboard" : "Overview",
     scan: "Scan & Verify Access",
     identity: "Identity Verification",
     unrecognized: "Unrecognized Face",
     unauthorised: "Unauthorized Event",
     success: "Entry Confirmed",
-    alerts: role === "admin" ? "Admin Notifications" : role === "manager" ? "Manager Notifications & Misbehaviour" : "Security Alerts",
-    "campus-entries": role === "manager" ? "Entry Logs" : role === "cso" ? "Entries & Incident Records" : "All Campus Entries",
+    alerts: role === "admin" ? "Notifications" : role === "manager" ? "Manager Notifications & Misbehaviour" : "Security Alerts",
+    "campus-entries": role === "manager" ? "Entry Logs" : role === "cso" ? "Entries & Incident Records" : "Campus Records",
     "login-logs": role === "cso" ? "Worklog - Institution A" : "User Worklog",
     "create-guard": "Securities & Supervisors",
     "create-supervisor": "Create Supervisor",
@@ -126,9 +126,9 @@ function getWebScreenHeading(role: WebPortalRole, active: Screen): { title: stri
     "add-student": "Add Student",
     "institution-users": "Institution Users",
     "admin-audit-logs": role === "manager" ? "Audit Logs" : "Audit Logs History",
-    users: "Manage Portal Users",
-    "admin-bulk-students": "Bulk Student Creation",
-    "admin-access-settings": "Field Visibility & Manager Access",
+    users: "Portal Users",
+    "admin-bulk-students": "Bulk Student Import",
+    "admin-access-settings": "Access & Field Settings",
     profile: "Account Profile",
   };
   return { title: titles[active] || WEB_ROLE_META[role].label, scope };
