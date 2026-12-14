@@ -20,7 +20,12 @@ import { getStoredSession } from "./authSession";
 import { useLanguage } from "./i18n";
 import { getPhotoDeviationClass } from "./photoTheme";
 import { parseBackendUtcDate } from "./timeUtils";
-import { VoiceCommentField } from "./voiceToText";
+import {
+  CAMPUS_LOCATION_OPTIONS,
+  ProofPhotoPicker,
+  VoiceCommentField,
+  VoiceNoteRecorder,
+} from "./voiceToText";
 
 export type ReportClassification = "AUTHORISED" | "UNAUTHORISED";
 export type ReportStatus = "PENDING REVIEW" | "ESCALATED TO CSO" | "ACTION TAKEN" | "REVOKED";
@@ -1188,10 +1193,16 @@ export function ActionReportModal({
   const [mobileNumber, setMobileNumber] = useState(initialMobileNumber);
   const [locationBlock, setLocationBlock] = useState(defaultLocation);
   const [actionTaken, setActionTaken] = useState("");
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const [proofPhoto, setProofPhoto] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [savedReport, setSavedReport] = useState<SecurityReport | null>(null);
   const [submissionId, setSubmissionId] = useState(generateClientSubmissionId);
+
+  const locationOptions = Array.from(
+    new Set([defaultLocation, ...CAMPUS_LOCATION_OPTIONS].filter(Boolean))
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -1200,6 +1211,8 @@ export function ActionReportModal({
     setMobileNumber(initialMobileNumber);
     setLocationBlock(defaultLocation);
     setActionTaken("");
+    setVoiceNote(null);
+    setProofPhoto(null);
     setSubmitError("");
     setIsSubmitting(false);
     setSavedReport(null);
@@ -1227,6 +1240,8 @@ export function ActionReportModal({
         mobile_number: mobileNumber.trim() || "Not provided",
         location_block: locationBlock.trim() || defaultLocation,
         action_taken: cleanedAction,
+        proof_photo: proofPhoto || capturedPhoto || undefined,
+        voice_note: voiceNote || undefined,
         client_submission_id: submissionId,
       });
       setSavedReport(created);
@@ -1241,7 +1256,7 @@ export function ActionReportModal({
   return (
     <div className="dialog-backdrop report-modal-backdrop" role="presentation" onClick={() => !isSubmitting && onClose()}>
       <section
-        className="dialog-card report-modal-card"
+        className="dialog-card report-modal-card report-detail-card"
         role="dialog"
         aria-modal="true"
         aria-labelledby="action-report-modal-title"
@@ -1274,127 +1289,119 @@ export function ActionReportModal({
           </button>
         </div>
 
-        {savedReport ? (
-          <div className="report-submit-success">
-            <div className="report-success-banner">
-              <CheckCircle2 size={24} />
-              <div>
-                <strong>
-                  {tr("Misbehave Report Stored", "தவறான நடத்தை அறிக்கை சேமிக்கப்பட்டது")}
-                </strong>
-                <p>
-                  {tr("Your misbehave report has been saved to the system records.", "உங்கள் தவறான நடத்தை அறிக்கை கணினி பதிவுகளில் சேமிக்கப்பட்டது.")}
-                </p>
-              </div>
-            </div>
-            <dl className="report-kv-grid">
-              <div>
-                <dt>{tr("Report ID", "அறிக்கை எண்")}</dt>
-                <dd><strong>{savedReport.report_id}</strong></dd>
-              </div>
-              <div>
-                <dt>{tr("Status", "நிலை")}</dt>
-                <dd><span className="status green">{savedReport.status}</span></dd>
-              </div>
-              <div>
-                <dt>{tr("Person / Subject", "நபர் / பொருள்")}</dt>
-                <dd>{savedReport.person_name}</dd>
-              </div>
-              <div>
-                <dt>{tr("Location", "இடம்")}</dt>
-                <dd>{savedReport.location_block}</dd>
-              </div>
-              <div className="full-span">
-                <dt>{tr("Report", "அறிக்கை")}</dt>
-                <dd>{savedReport.cso_comments || savedReport.supervisor_comments}</dd>
-              </div>
-            </dl>
-            <div className="dialog-actions">
-              <button type="button" className="btn btn-primary" onClick={onClose}>
-                {tr("Done", "முடிந்தது")}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="report-form-body">
-            {capturedPhoto && (
-              <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "8px 10px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "10px" }}>
-                <img src={capturedPhoto} alt="Captured" style={{ width: "44px", height: "44px", borderRadius: "8px", objectFit: "cover" }} />
-                <div style={{ fontSize: "12px", color: "#334155" }}>
-                  <strong style={{ display: "block" }}>{tr("Captured photo attached", "எடுக்கப்பட்ட புகைப்படம் இணைக்கப்பட்டது")}</strong>
-                  <span>{initialPersonName || tr("Scanned subject", "ஸ்கேன் செய்யப்பட்ட நபர்")}</span>
+        <div className="report-detail-scroll">
+          {savedReport ? (
+            <div className="report-submit-success">
+              <div className="report-success-banner">
+                <CheckCircle2 size={24} />
+                <div>
+                  <strong>
+                    {tr("Misbehave Report Stored", "தவறான நடத்தை அறிக்கை சேமிக்கப்பட்டது")}
+                  </strong>
+                  <p>
+                    {tr("Your misbehave report has been saved to the system records.", "உங்கள் தவறான நடத்தை அறிக்கை கணினி பதிவுகளில் சேமிக்கப்பட்டது.")}
+                  </p>
                 </div>
               </div>
-            )}
-            <div className="report-fields-stack">
-              <label className="field">
-                <span>{tr("Person / Subject Name", "நபர் / பொருள் பெயர்")}</span>
-                <VoiceCommentField
-                  fieldId={`action-report-person-${role}`}
-                  as="input"
-                  value={personName}
-                  onChangeValue={setPersonName}
-                  placeholder={tr("Enter name or incident subject (optional)", "பெயர் அல்லது சம்பவ தலைப்பு (விருப்பம்)")}
-                />
-              </label>
-              <div className="two-fields">
-                <label className="field">
-                  <span>{tr("Register No / ID", "பதிவு எண் / ID")}</span>
-                  <VoiceCommentField
-                    fieldId={`action-report-register-${role}`}
-                    as="input"
-                    autoCapitalize="characters"
-                    value={registerNumber}
-                    onChangeValue={setRegisterNumber}
-                    placeholder={tr("Optional", "விருப்பம்")}
-                  />
-                </label>
+              <dl className="report-kv-grid">
+                <div>
+                  <dt>{tr("Report ID", "அறிக்கை எண்")}</dt>
+                  <dd><strong>{savedReport.report_id}</strong></dd>
+                </div>
+                <div>
+                  <dt>{tr("Status", "நிலை")}</dt>
+                  <dd><span className="status green">{savedReport.status}</span></dd>
+                </div>
+                <div className="full-span">
+                  <dt>{tr("Location", "இடம்")}</dt>
+                  <dd>{savedReport.location_block}</dd>
+                </div>
+                <div className="full-span">
+                  <dt>{tr("Report", "அறிக்கை")}</dt>
+                  <dd>{savedReport.cso_comments || savedReport.supervisor_comments}</dd>
+                </div>
+              </dl>
+              {savedReport.voice_note && (
+                <div className="report-voice-note-box">
+                  <strong>
+                    <Mic size={13} />
+                    {tr("Shared Voice Note", "பகிரப்பட்ட குரல் குறிப்பு")}
+                  </strong>
+                  <audio controls preload="metadata" src={savedReport.voice_note} className="report-voice-audio" />
+                </div>
+              )}
+              <div className="dialog-actions" style={{ marginTop: 12 }}>
+                <button type="button" className="btn btn-primary" onClick={onClose}>
+                  {tr("Done", "முடிந்தது")}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <form id={`action-report-form-${role}`} onSubmit={handleSubmit} className="report-form-body">
+              <div className="report-fields-stack">
                 <label className="field">
                   <span>{tr("Location / Gate", "இடம் / வாயில்")}</span>
-                  <VoiceCommentField
-                    fieldId={`action-report-location-${role}`}
-                    as="input"
+                  <select
                     value={locationBlock}
-                    onChangeValue={setLocationBlock}
-                    placeholder={role === "cso" ? "All Institutions" : "Institution B Campus"}
+                    onChange={(e) => setLocationBlock(e.target.value)}
+                    disabled={isSubmitting}
+                  >
+                    {locationOptions.map((loc) => (
+                      <option key={loc} value={loc}>
+                        {loc}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>{tr("Report", "அறிக்கை")} *</span>
+                  <VoiceCommentField
+                    fieldId={`action-report-taken-${role}`}
+                    rows={3}
+                    value={actionTaken}
+                    onChangeValue={(val) => {
+                      setActionTaken(val);
+                      if (val.trim()) setSubmitError("");
+                    }}
+                    placeholder={tr("Enter the report details...", "அறிக்கை விவரங்களை உள்ளிடவும்...")}
+                    required
                   />
                 </label>
-              </div>
-              <label className="field">
-                <span>{tr("Report", "அறிக்கை")} *</span>
-                <VoiceCommentField
-                  fieldId={`action-report-taken-${role}`}
-                  rows={4}
-                  value={actionTaken}
-                  onChangeValue={(val) => {
-                    setActionTaken(val);
-                    if (val.trim()) setSubmitError("");
-                  }}
-                  placeholder={tr("Enter the report details...", "அறிக்கை விவரங்களை உள்ளிடவும்...")}
-                  required
+                <VoiceNoteRecorder
+                  value={voiceNote}
+                  onChangeValue={setVoiceNote}
+                  disabled={isSubmitting}
                 />
-              </label>
-            </div>
-
-            {submitError && (
-              <div className="report-error-banner">
-                <AlertTriangle size={15} />
-                <span>{submitError}</span>
+                <ProofPhotoPicker photo={proofPhoto} onChangePhoto={setProofPhoto} />
               </div>
-            )}
 
-            <div className="dialog-actions">
-              <button type="button" className="btn btn-secondary" onClick={onClose} disabled={isSubmitting}>
-                {tr("Cancel", "ரத்து செய்")}
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                <Send size={15} />
-                {isSubmitting
-                  ? tr("Submitting...", "சமர்ப்பிக்கப்படுகிறது...")
-                  : tr("Submit Misbehave", "தவறான நடத்தையைச் சமர்ப்பி")}
-              </button>
-            </div>
-          </form>
+              {submitError && (
+                <div className="report-error-banner">
+                  <AlertTriangle size={15} />
+                  <span>{submitError}</span>
+                </div>
+              )}
+            </form>
+          )}
+        </div>
+
+        {!savedReport && (
+          <div className="dialog-actions">
+            <button type="button" className="btn btn-secondary" onClick={onClose} disabled={isSubmitting}>
+              {tr("Cancel", "ரத்து செய்")}
+            </button>
+            <button
+              type="submit"
+              form={`action-report-form-${role}`}
+              className="btn btn-report-red"
+              disabled={isSubmitting}
+            >
+              <Send size={15} />
+              {isSubmitting
+                ? tr("Submitting...", "சமர்ப்பிக்கப்படுகிறது...")
+                : tr("Confirm", "உறுதி செய்")}
+            </button>
+          </div>
         )}
       </section>
     </div>

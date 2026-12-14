@@ -21,7 +21,7 @@ import {
   translateRoleLabel,
   translateStatusText,
 } from "./i18n";
-import { VoiceCommentField, VoiceNoteRecorder } from "./voiceToText";
+import { CAMPUS_LOCATION_OPTIONS, ProofPhotoPicker, VoiceCommentField, VoiceNoteRecorder } from "./voiceToText";
 import {
   ActionReportModal,
   ReportAlertCard,
@@ -143,23 +143,7 @@ type IncidentData = {
   actionTaken: string;
 };
 
-const defaultCampusLocations = [
-  "Main Gate",
-  "Main Block",
-  "Medical College",
-  "Hospital",
-  "Administrative Block",
-  "Library",
-  "Hostel",
-  "Parking Area",
-  "Gate 1 Main Entrance",
-  "Gate 2 Hospital Entrance",
-  "Block A",
-  "Block B",
-  "Library Block",
-  "Bharathi Hostel",
-  "Auditorium",
-];
+const defaultCampusLocations = CAMPUS_LOCATION_OPTIONS;
 type ReviewRecord = {
   status: ReviewStatus;
   actions: ReviewAction[];
@@ -1792,142 +1776,6 @@ function buildActionReportAuditLog(report: SecurityReport, role: "cso" | "superv
   };
 }
 
-function ProofPhotoPicker({
-  photo,
-  onChangePhoto,
-  label,
-}: {
-  photo: string | null;
-  onChangePhoto: (next: string | null) => void;
-  label?: string;
-}) {
-  const { tr } = useLanguage();
-  const [cameraOpen, setCameraOpen] = useState(false);
-  const [cameraError, setCameraError] = useState("");
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-
-  const stopCamera = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(t => t.stop());
-      streamRef.current = null;
-    }
-    setCameraOpen(false);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(t => t.stop());
-        streamRef.current = null;
-      }
-    };
-  }, []);
-
-  const startCamera = async () => {
-    setCameraError("");
-    try {
-      await ensureCameraPermission();
-      if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error(tr("Camera not supported on this device.", "இந்தச் சாதனத்தில் கேமரா ஆதரிக்கப்படவில்லை."));
-      }
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment", width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false,
-      });
-      streamRef.current = stream;
-      setCameraOpen(true);
-      setTimeout(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          videoRef.current.play().catch(() => {});
-        }
-      }, 60);
-    } catch (err: any) {
-      setCameraError(err?.message || tr("Unable to open camera. You can upload a photo instead.", "கேமராவைத் திறக்க முடியவில்லை. அதற்குப் பதிலாக படத்தைப் பதிவேற்றவும்."));
-      setCameraOpen(false);
-    }
-  };
-
-  const snapPhoto = () => {
-    if (!videoRef.current) return;
-    const canvas = document.createElement("canvas");
-    canvas.width = videoRef.current.videoWidth || 640;
-    canvas.height = videoRef.current.videoHeight || 480;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
-      onChangePhoto(canvas.toDataURL("image/jpeg", 0.88));
-      stopCamera();
-    }
-  };
-
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = evt => {
-      if (typeof evt.target?.result === "string") {
-        onChangePhoto(evt.target.result);
-        stopCamera();
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  return (
-    <div className="proof-photo-picker" style={{ textAlign: "left", marginTop: 8 }}>
-      <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 6 }}>
-        {label || tr("Proof Picture (Upload or Take Photo)", "ஆதாரப் படம் (பதிவேற்று அல்லது புகைப்படம் எடு)")}
-      </span>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <label className="btn btn-secondary" style={{ cursor: "pointer", flex: "1 1 130px", justifyContent: "center", fontSize: 12 }}>
-          <ImagePlus size={15} />
-          {tr("Upload Photo", "படம் பதிவேற்று")}
-          <input type="file" accept="image/*" onChange={handleFileChange} style={{ display: "none" }} />
-        </label>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          style={{ flex: "1 1 130px", justifyContent: "center", fontSize: 12 }}
-          onClick={() => (cameraOpen ? stopCamera() : void startCamera())}
-        >
-          <Camera size={15} />
-          {cameraOpen ? tr("Close Camera", "கேமரா மூடு") : tr("Take Photo", "புகைப்படம் எடு")}
-        </button>
-      </div>
-      {cameraError && (
-        <small style={{ display: "block", color: "#dc2626", fontSize: 11, marginTop: 6 }}>{cameraError}</small>
-      )}
-      {cameraOpen && (
-        <div style={{ marginTop: 8, borderRadius: 10, overflow: "hidden", border: "1px solid #cbd5e1", background: "#0f172a" }}>
-          <video ref={videoRef} autoPlay playsInline muted style={{ width: "100%", maxHeight: 190, objectFit: "cover", display: "block" }} />
-          <button
-            type="button"
-            className="btn btn-primary"
-            style={{ width: "100%", borderRadius: 0 }}
-            onClick={snapPhoto}
-          >
-            <Camera size={15} />
-            {tr("Capture Proof Photo", "ஆதாரப் படத்தை எடு")}
-          </button>
-        </div>
-      )}
-      {photo && (
-        <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 10, background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-          <img src={photo} alt="Proof preview" style={{ width: 52, height: 52, objectFit: "cover", borderRadius: 8, border: "2px solid #cbd5e1" }} />
-          <div style={{ flex: 1, fontSize: 12, color: "#334155" }}>
-            <strong>{tr("Proof photo attached", "ஆதாரப் படம் இணைக்கப்பட்டது")}</strong>
-          </div>
-          <button type="button" className="text-action" onClick={() => onChangePhoto(null)}>
-            {tr("Remove", "நீக்கு")}
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
 function SecurityActionConfirmDialog({
   open,
   title,
@@ -1938,6 +1786,9 @@ function SecurityActionConfirmDialog({
   busy = false,
   errorText = "",
   onReauthenticate,
+  locationOptions,
+  locationValue = "",
+  onChangeLocation,
   showVoiceComment = false,
   commentValue = "",
   onChangeComment,
@@ -1960,6 +1811,9 @@ function SecurityActionConfirmDialog({
   busy?: boolean;
   errorText?: string;
   onReauthenticate?: () => void;
+  locationOptions?: string[];
+  locationValue?: string;
+  onChangeLocation?: (next: string) => void;
   showVoiceComment?: boolean;
   commentValue?: string;
   onChangeComment?: (next: string) => void;
@@ -1975,6 +1829,9 @@ function SecurityActionConfirmDialog({
 }) {
   const { tr } = useLanguage();
   if (!open) return null;
+  const resolvedLocations = locationOptions && locationOptions.length > 0
+    ? Array.from(new Set([locationValue, ...locationOptions].filter(Boolean)))
+    : [];
   return (
     <div className="dialog-backdrop" role="presentation" onClick={() => { if (!busy) onCancel(); }}>
       <section
@@ -1988,10 +1845,28 @@ function SecurityActionConfirmDialog({
         <div className="dialog-icon danger"><ShieldAlert size={22} /></div>
         <h2 id="security-confirm-dialog-title">{title}</h2>
         <p>{message}</p>
-        <div className="dialog-summary">
-          <strong>{summaryTitle}</strong>
-          {summaryDetail && <span>{summaryDetail}</span>}
-        </div>
+        {summaryTitle && (
+          <div className="dialog-summary">
+            <strong>{summaryTitle}</strong>
+            {summaryDetail && <span>{summaryDetail}</span>}
+          </div>
+        )}
+        {resolvedLocations.length > 0 && onChangeLocation && (
+          <label className="field" style={{ textAlign: "left", marginTop: 10 }}>
+            <span>{tr("Location", "இடம்")}</span>
+            <select
+              value={locationValue}
+              onChange={(e) => onChangeLocation(e.target.value)}
+              disabled={busy}
+            >
+              {resolvedLocations.map((loc) => (
+                <option key={loc} value={loc}>
+                  {loc}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {showVoiceComment && onChangeComment && (
           <label className="field" style={{ textAlign: "left", marginTop: 10 }}>
             <span>{tr("Voice / Text Comment", "குரல் / உரை கருத்து")}</span>
@@ -2096,6 +1971,7 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
   const [restrictAuthExpired, setRestrictAuthExpired] = useState(false);
   const [restrictSubmissionId] = useState(generateClientSubmissionId);
   const [confirmMisbehaveOpen, setConfirmMisbehaveOpen] = useState(false);
+  const [misbehaveLocation, setMisbehaveLocation] = useState(role === "warden" ? "Bharathi Hostel" : role === "cso" ? "All Institutions" : role === "supervisor" ? "Institution B Campus" : "Main Gate");
   const [misbehaveComment, setMisbehaveComment] = useState("");
   const [misbehaveVoiceNote, setMisbehaveVoiceNote] = useState<string | null>(null);
   const [misbehaveProofPhoto, setMisbehaveProofPhoto] = useState<string | null>(null);
@@ -2301,6 +2177,7 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
                 if (isRestricting || restrictResult) return;
                 setRestrictError("");
                 setRestrictAuthExpired(false);
+                setMisbehaveLocation(location);
                 setConfirmMisbehaveOpen(true);
               }}
             >
@@ -2326,12 +2203,15 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
               "Report this authorised person for Misbehaviour and notify CSO, Manager, and Campus Supervisor.",
               "இந்த நபரின் தவறான நடத்தையைப் பதிவு செய்து CSO, மேலாளர் மற்றும் வளாக மேற்பார்வையாளருக்குத் தெரிவிக்கவும்.",
             )}
-            summaryTitle={personName}
-            summaryDetail={`${staff ? staffMember.employeeId : activeStudent.registerNumber} · ${location}`}
+            summaryTitle=""
+            summaryDetail=""
             confirmLabel={tr("Confirm", "உறுதி செய்")}
             busy={isRestricting}
             errorText={restrictError}
             onReauthenticate={restrictAuthExpired ? onSessionExpired : undefined}
+            locationOptions={defaultCampusLocations}
+            locationValue={misbehaveLocation}
+            onChangeLocation={setMisbehaveLocation}
             showVoiceComment
             commentValue={misbehaveComment}
             onChangeComment={setMisbehaveComment}
@@ -2355,7 +2235,7 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
                 const created = await submitSecurityReport({
                   classification: "AUTHORISED",
                   register_number: staff ? staffMember.employeeId : activeStudent.registerNumber,
-                  location_block: location,
+                  location_block: misbehaveLocation || location,
                   comments: misbehaveComment.trim(),
                   proof_photo: misbehaveProofPhoto || undefined,
                   voice_note: misbehaveVoiceNote || undefined,
@@ -2389,29 +2269,45 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
         </>
       ) : (role === "cso" || role === "supervisor") ? (
         <>
-          <div className="security-decision-actions">
-            <Button onClick={() => go("success")} icon={<Check size={17} />}>{tr("Authorise", "அங்கீகரி")}</Button>
+          <div className="security-authorised-actions">
             <button
               type="button"
               className="btn btn-report-red"
-              style={{ flex: "1 1 0" }}
               onClick={() => setActionReportOpen(true)}
             >
-              <FileText size={17} />
+              <ShieldAlert size={17} />
               {tr("Misbehave", "தவறான நடத்தை")}
             </button>
+            <Button
+              variant="secondary"
+              onClick={() => go("scan")}
+              icon={<ScanFace size={17} />}
+            >
+              {tr("Back to Scan", "மீண்டும் ஸ்கேன் செய்ய")}
+            </Button>
           </div>
           {savedActionReport && (
-            <div className="report-success-banner" style={{ marginTop: 10 }}>
-              <Check size={18} />
-              <div>
-                <strong>
-                  {tr("Misbehave Report Stored", "தவறான நடத்தை அறிக்கை சேமிக்கப்பட்டது")}
-                </strong>
-                <p>
-                  {savedActionReport.report_id} · {savedActionReport.cso_comments || savedActionReport.supervisor_comments}
-                </p>
+            <div className="report-success-banner" style={{ marginTop: 10, flexDirection: "column", alignItems: "stretch" }}>
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                <Check size={18} />
+                <div>
+                  <strong>
+                    {tr("Misbehave Report Stored", "தவறான நடத்தை அறிக்கை சேமிக்கப்பட்டது")}
+                  </strong>
+                  <p>
+                    {savedActionReport.report_id} · {savedActionReport.cso_comments || savedActionReport.supervisor_comments}
+                  </p>
+                </div>
               </div>
+              {savedActionReport.voice_note && (
+                <div className="report-voice-note-box" style={{ marginTop: 8 }}>
+                  <strong>
+                    <Mic size={13} />
+                    {tr("Shared Voice Note", "பகிரப்பட்ட குரல் குறிப்பு")}
+                  </strong>
+                  <audio controls preload="metadata" src={savedActionReport.voice_note} className="report-voice-audio" />
+                </div>
+              )}
             </div>
           )}
           <ActionReportModal

@@ -579,4 +579,23 @@ def create_direct_action_report(
         timestamp=now,
     )
     db.commit()
+
+    notify_targets = (
+        ("cso", "manager")
+        if payload.classification == CLASSIFICATION_AUTHORISED
+        else ("cso",)
+    )
+    for target_role in notify_targets:
+        if target_role == current_user.role:
+            continue
+        create_notification(
+            db,
+            title="Misbehaviour Report" if payload.classification == CLASSIFICATION_AUTHORISED else "Unauthorised Alert",
+            message=f"{person_name} reported at {report.location_block}",
+            recipient_role=target_role,
+            notification_type="MISBEHAVIOUR" if payload.classification == CLASSIFICATION_AUTHORISED else "UNAUTHORISED",
+            reference_id=report.report_id,
+            metadata_json={"report_id": report.report_id, "classification": payload.classification},
+        )
+
     return _fetch_report_or_404(db, report.report_id)

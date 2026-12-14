@@ -320,7 +320,8 @@ def test_cso_and_supervisor_direct_action_report(client_and_tokens):
         json={"action_taken": "Security should use restrict endpoint"},
     ).status_code == 403
 
-    # Supervisor submits direct Action Report (even without prior escalation)
+    # Supervisor submits direct Action Report (even without prior escalation) with proof photo & voice note
+    sample_audio = "data:audio/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYEC"
     sup_res = client.post(
         "/api/v1/reports/action-report",
         headers=_auth(tokens["supervisor"]),
@@ -329,6 +330,8 @@ def test_cso_and_supervisor_direct_action_report(client_and_tokens):
             "register_number": "22MBBS041",
             "location_block": "Main Gate",
             "action_taken": "Verified late pass and warned student.",
+            "proof_photo": "https://example.com/sup-proof.jpg",
+            "voice_note": sample_audio,
         },
     )
     assert sup_res.status_code == 201
@@ -336,6 +339,8 @@ def test_cso_and_supervisor_direct_action_report(client_and_tokens):
     assert sup_body["status"] == "ACTION TAKEN"
     assert sup_body["person_name"] == "Aarav Krishnan"
     assert sup_body["supervisor_comments"] == "Verified late pass and warned student."
+    assert sup_body["proof_photo"] == "https://example.com/sup-proof.jpg"
+    assert sup_body["voice_note"] == sample_audio
 
     # CSO submits direct Action Report from CSO portal / post-photo
     cso_res = client.post(
