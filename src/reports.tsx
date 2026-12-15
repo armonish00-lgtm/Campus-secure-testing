@@ -745,8 +745,8 @@ export function ReportDetailModal({
   const isClosed = isRevoked || isActionTaken;
 
   const canSupervisorEscalate = role === "supervisor" && report.status === "PENDING REVIEW";
-  const canCsoAct = role === "cso" && report.status === "ESCALATED TO CSO";
-  const canCsoRevoke = role === "cso" && (report.status === "PENDING REVIEW" || report.status === "ESCALATED TO CSO");
+  const canCsoAct = (role === "cso" || role === "manager") && report.status === "ESCALATED TO CSO";
+  const canCsoRevoke = (role === "cso" || role === "manager") && (report.status === "PENDING REVIEW" || report.status === "ESCALATED TO CSO");
 
   const submitWorkflowAction = async () => {
     if (!actionMode || isSubmitting) return;

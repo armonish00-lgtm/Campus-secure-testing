@@ -226,8 +226,8 @@ def review_access_log(
         "incident_datetime": review.incident_datetime,
     }
 
-    current_actions.append(action_entry)
-    log_entry.review_actions = current_actions
+    # Store only the latest unique action so Action History never shows duplicate/repeating entries
+    log_entry.review_actions = [action_entry]
     log_entry.review_status = review.action_type
     log_entry.verification_status = norm_status
     if review.action_type == "Unauthorised" and action_taken_desc:

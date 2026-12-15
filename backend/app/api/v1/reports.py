@@ -121,7 +121,7 @@ def take_cso_action(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    _require_exact_roles(current_user, ("cso",))
+    _require_exact_roles(current_user, ("cso", "manager"))
     return report_service.take_cso_action(db, report_id, payload.comments, current_user)
 
 
@@ -132,5 +132,5 @@ def revoke_report(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    _require_exact_roles(current_user, ("cso",))
+    _require_exact_roles(current_user, ("cso", "manager"))
     return report_service.revoke_report(db, report_id, payload.reason or "", current_user)
