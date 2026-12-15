@@ -52,6 +52,8 @@ class ReportCreate(BaseModel):
 
 class ReportCommentActionRequest(BaseModel):
     comments: str = Field(..., min_length=1, max_length=4000)
+    proof_photo: Optional[str] = Field(default=None)
+    voice_note: Optional[str] = Field(default=None)
 
     @field_validator("comments")
     @classmethod
