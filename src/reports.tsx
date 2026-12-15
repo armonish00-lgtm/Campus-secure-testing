@@ -745,8 +745,8 @@ export function ReportDetailModal({
   const isClosed = isRevoked || isActionTaken;
 
   const canSupervisorEscalate = role === "supervisor" && report.status === "PENDING REVIEW";
-  const canCsoAct = role === "cso" && report.status === "ESCALATED TO CSO";
-  const canCsoRevoke = role === "cso" && (report.status === "PENDING REVIEW" || report.status === "ESCALATED TO CSO");
+  const canCsoAct = (role === "cso" || role === "manager") && report.status === "ESCALATED TO CSO";
+  const canCsoRevoke = (role === "cso" || role === "manager") && (report.status === "PENDING REVIEW" || report.status === "ESCALATED TO CSO");
 
   const submitWorkflowAction = async () => {
     if (!actionMode || isSubmitting) return;
@@ -756,7 +756,9 @@ export function ReportDetailModal({
         actionMode === "revoke"
           ? tr("A mandatory revocation reason is required.", "ரத்து செய்வதற்கான காரணம் கட்டாயம்.")
           : actionMode === "action"
-          ? tr("Please enter the report details.", "அறிக்கை விவரங்களை உள்ளிடவும்.")
+          ? role === "cso"
+            ? tr("Please enter the action taken details.", "எடுக்கப்பட்ட நடவடிக்கை விவரங்களை உள்ளிடவும்.")
+            : tr("Please enter the report details.", "அறிக்கை விவரங்களை உள்ளிடவும்.")
           : tr("Mandatory comments are required before submitting.", "சமர்ப்பிக்கும் முன் கருத்துகள் கட்டாயம்.")
       );
       return;
@@ -1006,7 +1008,7 @@ export function ReportDetailModal({
 
           {report.cso_comments && (
             <div className="report-section-box report-box-green">
-              <h4>{tr("CSO Final Report", "CSO இறுதி அறிக்கை")}</h4>
+              <h4>{role === "cso" ? tr("Action Taken", "எடுக்கப்பட்ட நடவடிக்கை") : tr("CSO Final Report", "CSO இறுதி அறிக்கை")}</h4>
               <p className="report-comment-text">{report.cso_comments}</p>
               <small>
                 {report.cso_name} ({report.cso_id}) · {formatReportTimestamp(report.action_taken_at)}
@@ -1057,37 +1059,12 @@ export function ReportDetailModal({
 
           {actionMode && (
             <div className="report-action-editor">
-              {actionMode === "escalate" && (
-                <div className="report-verified-card">
-                  <dl className="report-kv-grid">
-                    <div>
-                      <dt>{tr("Person's Name", "நபரின் பெயர்")}</dt>
-                      <dd><strong>{report.person_name}</strong></dd>
-                    </div>
-                    <div>
-                      <dt>{tr("Mobile Number", "கைபேசி எண்")}</dt>
-                      <dd>{report.mobile_number}</dd>
-                    </div>
-                    {report.register_number && (
-                      <div>
-                        <dt>{tr("Register Number / ID", "பதிவு எண் / ID")}</dt>
-                        <dd>{report.register_number}</dd>
-                      </div>
-                    )}
-                    <div>
-                      <dt>{tr("Classification", "வகைப்பாடு")}</dt>
-                      <dd>{report.classification}</dd>
-                    </div>
-                  </dl>
-                </div>
-              )}
-
               <label className="field">
                 <span>
                   {actionMode === "escalate"
                     ? tr("Supervisor Escalation Comments", "மேற்பார்வையாளர் மேல்முறையீட்டு கருத்துகள்")
                     : actionMode === "action"
-                    ? tr("Report", "அறிக்கை")
+                    ? tr("Action Taken", "எடுக்கப்பட்ட நடவடிக்கை")
                     : tr("Why is this report / restriction being revoked?", "இந்த அறிக்கை / கட்டுப்பாடு ஏன் ரத்து செய்யப்படுகிறது?")}{" "}
                   *
                 </span>
@@ -1103,7 +1080,7 @@ export function ReportDetailModal({
                     actionMode === "revoke"
                       ? tr("Enter mandatory revocation reason (English or தமிழ்)...", "ரத்து செய்வதற்கான காரணத்தை உள்ளிடவும் (தமிழ் அல்லது ஆங்கிலம்)...")
                       : actionMode === "action"
-                      ? tr("Enter report details (English or தமிழ் speech supported)...", "அறிக்கை விவரங்களை உள்ளிடவும் (தமிழ் அல்லது ஆங்கிலம் பேசலாம்)...")
+                      ? tr("Enter action taken details (English or தமிழ் speech supported)...", "எடுக்கப்பட்ட நடவடிக்கை விவரங்களை உள்ளிடவும் (தமிழ் அல்லது ஆங்கிலம் பேசலாம்)...")
                       : tr("Enter mandatory comments (English or தமிழ்)...", "கருத்துகளை உள்ளிடவும் (தமிழ் அல்லது ஆங்கிலம்)...")
                   }
                 />
@@ -1182,7 +1159,7 @@ export function ReportDetailModal({
                   setActionError("");
                 }}
               >
-                {tr("REPORT", "அறிக்கை")}
+                {tr("ACTION", "நடவடிக்கை")}
               </button>
             )}
             {canCsoRevoke && (
@@ -1357,7 +1334,11 @@ export function ActionReportModal({
     if (isSubmitting) return;
     const cleanedAction = actionTaken.trim();
     if (!cleanedAction) {
-      setSubmitError(tr("Please enter the report details before submitting.", "சமர்ப்பிக்கும் முன் அறிக்கை விவரங்களை உள்ளிடவும்."));
+      setSubmitError(
+        role === "cso"
+          ? tr("Please enter the action taken details before submitting.", "சமர்ப்பிக்கும் முன் எடுக்கப்பட்ட நடவடிக்கை விவரங்களை உள்ளிடவும்.")
+          : tr("Please enter the report details before submitting.", "சமர்ப்பிக்கும் முன் அறிக்கை விவரங்களை உள்ளிடவும்.")
+      );
       return;
     }
 
@@ -1449,7 +1430,7 @@ export function ActionReportModal({
                   <dd>{savedReport.location_block}</dd>
                 </div>
                 <div className="full-span">
-                  <dt>{tr("Report", "அறிக்கை")}</dt>
+                  <dt>{role === "cso" ? tr("Action Taken", "எடுக்கப்பட்ட நடவடிக்கை") : tr("Report", "அறிக்கை")}</dt>
                   <dd>{savedReport.cso_comments || savedReport.supervisor_comments}</dd>
                 </div>
               </dl>
@@ -1500,7 +1481,11 @@ export function ActionReportModal({
                       setActionTaken(val);
                       if (val.trim()) setSubmitError("");
                     }}
-                    placeholder={tr("Enter the report details...", "அறிக்கை விவரங்களை உள்ளிடவும்...")}
+                    placeholder={
+                      role === "cso"
+                        ? tr("Enter the action taken details...", "எடுக்கப்பட்ட நடவடிக்கை விவரங்களை உள்ளிடவும்...")
+                        : tr("Enter the report details...", "அறிக்கை விவரங்களை உள்ளிடவும்...")
+                    }
                     required
                   />
                 </label>

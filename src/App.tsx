@@ -3748,21 +3748,32 @@ const logRows: LogRecord[] = [
 
 const assignedGuardNumbers = new Set(["GRD-B-0017", "GRD-B-0031", "GRD-B-0038", "GRD-B-0044", "GRD-B-0052", "SG-101", "SG-102", "SG-103", "SG-104", "WRD-B-0011"]);
 const recordKey = (row: LogRecord) => row.logId ?? `${row.name}-${row.dateTime}`;
+const deduplicateReviewActions = (actions?: ReviewAction[]): ReviewAction[] => {
+  if (!Array.isArray(actions) || actions.length === 0) return [];
+  return [actions[actions.length - 1]];
+};
+
 const reviewFor = (reviews: Record<string, ReviewRecord>, row: LogRecord): ReviewRecord => {
   const rev = reviews[recordKey(row)];
-  if (rev && rev.actions && rev.actions.length > 0) return rev;
+  if (rev && rev.actions && rev.actions.length > 0) {
+    return { ...rev, actions: deduplicateReviewActions(rev.actions) };
+  }
   if (row.reviewActions && row.reviewActions.length > 0) {
     return {
       status: (row.reviewStatus as ReviewStatus) || (row.decision === "Authorised" ? "Authorised" : "Unauthorised"),
-      actions: row.reviewActions,
+      actions: deduplicateReviewActions(row.reviewActions),
     };
   }
   if (row.logId) {
     if (reviews[row.logId] && reviews[row.logId].actions && reviews[row.logId].actions.length > 0) {
-      return reviews[row.logId];
+      const r = reviews[row.logId];
+      return { ...r, actions: deduplicateReviewActions(r.actions) };
     }
     const foundEntry = Object.entries(reviews).find(([k]) => k.includes(row.logId!));
-    if (foundEntry && foundEntry[1]?.actions && foundEntry[1].actions.length > 0) return foundEntry[1];
+    if (foundEntry && foundEntry[1]?.actions && foundEntry[1].actions.length > 0) {
+      const r = foundEntry[1];
+      return { ...r, actions: deduplicateReviewActions(r.actions) };
+    }
   }
   return rev ?? (row.logId ? reviews[row.logId] : undefined) ?? { status: (row.reviewStatus as ReviewStatus) ?? "Pending Verification", actions: [] };
 };
@@ -7163,8 +7174,8 @@ function CreateGuard({
       <div className="form-section-title"><span>1</span><div><strong>{tr("Select user role", "பயனர் பதவியைத் தேர்ந்தெடுக்கவும்")}</strong></div></div>
       <div className="form-stack guard-form" style={{ marginBottom: "14px" }}>
         <label className="field" style={{ gridColumn: "1 / -1" }}>
-          <span>{tr("Account type", "கணக்கு வகை")} <b>*</b></span>
-          <div className="report-classification-row" role="group" aria-label={tr("Account type", "கணக்கு வகை")}>
+          <span>{tr("Employment Type", "வேலை வகை")} <b>*</b></span>
+          <div className="report-classification-row" role="group" aria-label={tr("Employment Type", "வேலை வகை")}>
             <button
               type="button"
               className={`report-class-pill ${selectedType === "security" ? "active auth" : ""}`}
@@ -7595,13 +7606,16 @@ function UnauthorizedEntryDetailModal({
   reviews,
   onClose,
   isCsoEntries = false,
+  isCsoPortal = false,
 }: {
   row: LogRecord;
   reviews: Record<string, ReviewRecord>;
   onClose: () => void;
   isCsoEntries?: boolean;
+  isCsoPortal?: boolean;
 }) {
   const { isTamil, tr } = useLanguage();
+  const showCsoActionLabel = isCsoPortal || isCsoEntries;
   const rev = reviewFor(reviews, row);
   const dec = getDecisionDetails(reviews, row);
   const purposeVal = getUnauthorizedPurpose(row, reviews);
@@ -7722,7 +7736,11 @@ function UnauthorizedEntryDetailModal({
 
             {notesText && (
               <div className="report-sub-block">
-                <span className="report-sub-label">{tr("Notes / Report", "குறிப்புகள் / அறிக்கை")}</span>
+                <span className="report-sub-label">
+                  {showCsoActionLabel
+                    ? tr("Notes / Action Taken", "குறிப்புகள் / எடுக்கப்பட்ட நடவடிக்கை")
+                    : tr("Notes / Report", "குறிப்புகள் / அறிக்கை")}
+                </span>
                 <p className="report-comment-text">{notesText}</p>
               </div>
             )}
@@ -8219,6 +8237,7 @@ function Audit({
         <UnauthorizedEntryDetailModal
           row={selectedAccessRow}
           reviews={reviews}
+          isCsoPortal={scope === "cso"}
           onClose={() => setSelectedAccessRow(null)}
         />
       )}
@@ -8494,7 +8513,10 @@ function Alerts({
       errors.purpose = tr("Purpose is required.", "நோக்கம் கட்டாயம்.");
     }
     if (!actionTaken.trim()) {
-      errors.actionTaken = tr("Report is required.", "அறிக்கை கட்டாயம்.");
+      errors.actionTaken =
+        role === "cso"
+          ? tr("Action Taken is required.", "எடுக்கப்பட்ட நடவடிக்கை கட்டாயம்.")
+          : tr("Report is required.", "அறிக்கை கட்டாயம்.");
     }
 
     if (Object.keys(errors).length > 0) {
@@ -8805,15 +8827,15 @@ function Alerts({
                 {latestUnauth.purpose && <div><dt>{tr("Purpose", "நோக்கம்")}</dt><dd>{latestUnauth.purpose}</dd></div>}
                 <div><dt>{tr("Incident location", "சம்பவ இடம்")}</dt><dd>{latestUnauth.location || selected.block}</dd></div>
                 <div><dt>{tr("Incident date & time", "சம்பவ தேதி & நேரம்")}</dt><dd>{latestUnauth.incident_datetime ? latestUnauth.incident_datetime.replace("T", " ") : selected.dateTime.replace("T", " ")}</dd></div>
-                <div><dt>{tr("Report", "அறிக்கை")}</dt><dd>{latestUnauth.action_taken || latestUnauth.reason}</dd></div>
+                <div><dt>{role === "cso" ? tr("Action Taken", "எடுக்கப்பட்ட நடவடிக்கை") : tr("Report", "அறிக்கை")}</dt><dd>{latestUnauth.action_taken || latestUnauth.reason}</dd></div>
                 <div><dt>{tr("Decision recorded by", "முடிவைப் பதிவு செய்தவர்")}</dt><dd>{latestUnauth.actor} · {latestUnauth.actorNumber}</dd></div>
               </dl>
             </section>
           );
         })()}
         <section className="info-card action-history"><div className="card-kicker"><History size={15} />{tr("ACTION HISTORY", "நடவடிக்கை வரலாறு")}</div><div className="history-list"><div><i><Shield size={13} /></i><p><strong>{tr("Original event recorded", "அசல் நிகழ்வு பதிவு செய்யப்பட்டது")}</strong><span>{selected.guard} · {selected.guardNumber}</span><small>{selected.dateTime.replace("T", " ")} · {selected.block}</small></p></div>{review.actions.map((action, index) => <div key={`${action.timestamp}${index}`}><i className={action.type === "Unauthorised" ? "danger-history" : ""}>{action.type === "Verified" || action.type === "Authorised" || action.type === "Revoked" ? <Check size={13} /> : <ShieldAlert size={13} />}</i><p><strong>{translateStatusText(isTamil, action.type)}</strong><span>{action.actor} · {action.actorNumber}</span><small>{action.timestamp}{action.reason ? ` · ${action.reason}` : ""}</small>{action.full_name && <small className="action-history-details">{tr("Name", "பெயர்")}: {action.full_name} · {tr("Contact", "தொடர்பு")}: {action.contact_number || "N/A"} · {tr("Location", "இடம்")}: {action.location || "N/A"}{action.purpose ? ` · ${tr("Purpose", "நோக்கம்")}: ${action.purpose}` : ""}</small>}</p></div>)}</div></section>
-        {(role === "cso" || role === "supervisor") && (
-          <div className={`review-actions ${role === "cso" ? "two-actions" : ""}`}>
+        {(role === "cso" || role === "manager" || role === "supervisor") && (
+          <div className={`review-actions ${role === "cso" || role === "manager" ? "two-actions" : ""}`}>
             <Button
               variant="warning"
               onClick={() => openIncidentDialog("unauthorised")}
@@ -8822,7 +8844,7 @@ function Alerts({
             >
               {tr("Unauthorized", "அனுமதியற்றது")}
             </Button>
-            {role === "cso" && (
+            {(role === "cso" || role === "manager") && (
               <Button
                 onClick={() => openIncidentDialog("revoke")}
                 icon={<ShieldCheck size={16} />}
@@ -8918,7 +8940,7 @@ function Alerts({
               </label>
 
               <label className="field">
-                <span>{tr("Report", "அறிக்கை")} *</span>
+                <span>{role === "cso" ? tr("Action Taken", "எடுக்கப்பட்ட நடவடிக்கை") : tr("Report", "அறிக்கை")} *</span>
                 <VoiceCommentField
                   fieldId={`alert-action-taken-${recordKey(selected)}`}
                   value={actionTaken}
@@ -8927,7 +8949,11 @@ function Alerts({
                     if (val.trim()) setFormErrors(prev => ({ ...prev, actionTaken: "" }));
                   }}
                   rows={2}
-                  placeholder={tr("Enter the report...", "அறிக்கையை உள்ளிடவும்...")}
+                  placeholder={
+                    role === "cso"
+                      ? tr("Enter the action taken...", "எடுக்கப்பட்ட நடவடிக்கையை உள்ளிடவும்...")
+                      : tr("Enter the report...", "அறிக்கையை உள்ளிடவும்...")
+                  }
                 />
                 {formErrors.actionTaken && <small className="field-error">{formErrors.actionTaken}</small>}
               </label>
@@ -8963,7 +8989,7 @@ function Alerts({
     : requestsList.filter(r => r.status === "Replied").length;
 
   return <>
-    {role === "cso" ? (
+    {role === "cso" || role === "manager" ? (
       <div className="cso-web-page-head">
         <div className="cso-web-toolbar-card">
           <div className="cso-toolbar-title-group">
@@ -8992,16 +9018,12 @@ function Alerts({
     ) : (
       <TopBar
         title={
-          role === "manager"
-            ? "Manager Notifications"
-            : role === "staff"
+          role === "staff"
             ? "Staff alerts"
             : tr("Security alerts", "பாதுகாப்பு எச்சரிக்கைகள்")
         }
         subtitle={
-          role === "manager"
-            ? "Institutional Requests & Super Admin Replies"
-            : role === "supervisor"
+          role === "supervisor"
             ? ""
             : tr("Relevant to your assigned scope", "உங்கள் ஒதுக்கப்பட்ட பகுதிக்கு உரியது")
         }
@@ -9009,7 +9031,7 @@ function Alerts({
         action={<button className="text-action" onClick={markAllRead}>{readKeys.length === alertRows.length ? tr("All read", "அனைத்தும் படித்தவை") : tr("Mark read", "படித்ததாகக் குறி")}</button>}
       />
     )}
-    <div className={`page-content ${role === "cso" || role === "admin" ? "cso-web-page cso-alerts-web-page" : ""}`}>
+    <div className={`page-content ${role === "cso" || role === "manager" || role === "admin" ? "cso-web-page cso-alerts-web-page" : ""}`}>
       {role === "admin" && (() => {
         const misbehaveCount = reportsList.filter(r => r.classification === "AUTHORISED").length;
         const unauthReportCount = reportsList.length - misbehaveCount;
@@ -9073,84 +9095,7 @@ function Alerts({
         );
       })()}
 
-      {role === "manager" && (
-        <div style={{ display: "flex", gap: "8px", margin: "0 0 12px 0", overflowX: "auto" }}>
-          <button
-            type="button"
-            className={`filter-chip ${activeFilter === "all" && reportFilter === "all" ? "active" : ""}`}
-            onClick={() => {
-              setActiveFilter("all");
-              setReportFilter("all");
-            }}
-            style={{
-              padding: "6px 14px",
-              borderRadius: "20px",
-              border: "1px solid var(--line)",
-              background: activeFilter === "all" && reportFilter === "all" ? "var(--blue)" : "#fff",
-              color: activeFilter === "all" && reportFilter === "all" ? "#fff" : "#475569",
-              fontSize: "12px",
-              fontWeight: "600",
-            }}
-          >
-            All Notifications ({reportsList.length + requestsList.length})
-          </button>
-          <button
-            type="button"
-            className={`filter-chip ${reportFilter === "reports" ? "active" : ""}`}
-            onClick={() => {
-              setActiveFilter("all");
-              setReportFilter("reports");
-            }}
-            style={{
-              padding: "6px 14px",
-              borderRadius: "20px",
-              border: "1px solid var(--line)",
-              background: reportFilter === "reports" ? "var(--blue)" : "#fff",
-              color: reportFilter === "reports" ? "#fff" : "#475569",
-              fontSize: "12px",
-              fontWeight: "600",
-            }}
-          >
-            Misbehaviour ({reportsList.length})
-          </button>
-          <button
-            type="button"
-            className={`filter-chip ${activeFilter === "requests" ? "active" : ""}`}
-            onClick={() => {
-              setActiveFilter("requests");
-              setReportFilter("all");
-            }}
-            style={{
-              padding: "6px 14px",
-              borderRadius: "20px",
-              border: "1px solid var(--line)",
-              background: activeFilter === "requests" ? "var(--blue)" : "#fff",
-              color: activeFilter === "requests" ? "#fff" : "#475569",
-              fontSize: "12px",
-              fontWeight: "600",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-            }}
-          >
-            Requests &amp; Replies ({requestsList.length})
-            {unreadRequestCount > 0 && (
-              <span style={{
-                background: "#10b981",
-                color: "#fff",
-                borderRadius: "10px",
-                padding: "1px 6px",
-                fontSize: "10px",
-                fontWeight: "700",
-              }}>
-                {unreadRequestCount} replied
-              </span>
-            )}
-          </button>
-        </div>
-      )}
-
-      {isReportPortal && role !== "manager" && role !== "admin" && (() => {
+      {isReportPortal && role !== "admin" && (() => {
         const misbehaveCount = reportsList.filter(r => r.classification === "AUTHORISED").length;
         const unauthReportCount = reportsList.length - misbehaveCount;
         const totalUnauthCount = unauthReportCount + alertRows.length;
@@ -9170,7 +9115,7 @@ function Alerts({
             >
               {tr(`Misbehaviour (${misbehaveCount})`, `தவறான நடத்தை (${misbehaveCount})`)}
             </button>
-            {(role === "cso" || role === "supervisor" || role === "security") && (
+            {(role === "cso" || role === "manager" || role === "supervisor" || role === "security") && (
               <button
                 type="button"
                 className={`filter-chip ${reportFilter === "alerts" ? "active" : ""}`}
@@ -9183,7 +9128,7 @@ function Alerts({
         );
       })()}
 
-      {(role === "cso" || role === "supervisor") && (
+      {(role === "cso" || role === "manager" || role === "supervisor") && (
         <div className="notification-legend"><span><i />{tr("Unread", "படிக்காதவை")}</span><strong>{alertRows.filter(row => reviewFor(reviews, row).status === "Pending Verification").length} {tr("pending verification", "சரிபார்ப்பு நிலுவையில்")}</strong></div>
       )}
 
@@ -9229,8 +9174,8 @@ function Alerts({
           );
         })}
 
-        {/* REQUEST & REPLY CARDS FOR MANAGER PORTAL */}
-        {role === "manager" && (activeFilter === "requests" || (activeFilter === "all" && reportFilter === "all")) && requestsList.map(req => {
+        {/* REQUEST & REPLY CARDS FOR MANAGER PORTAL (hidden when Manager uses CSO-parity Alerts) */}
+        {false && role === "manager" && (activeFilter === "requests" || (activeFilter === "all" && reportFilter === "all")) && requestsList.map(req => {
           const isReplied = req.status === "Replied";
           return (
             <article
@@ -9515,38 +9460,88 @@ function CalendarDateButton({
   ariaLabel: string;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const formatted = value
-    ? (() => {
-        const [y, m, d] = value.split("-").map(Number);
-        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-        return y && m && d ? `${months[m - 1]} ${d}` : value;
-      })()
-    : label;
+  const isoToDisplay = (iso: string) => {
+    if (!iso) return "";
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+  };
+  const [textValue, setTextValue] = useState(() => isoToDisplay(value));
+
+  useEffect(() => {
+    setTextValue(isoToDisplay(value));
+  }, [value]);
+
+  const parseManualDate = (raw: string): string | null => {
+    const trimmed = raw.trim();
+    if (!trimmed) return "";
+    const dmy = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(trimmed);
+    if (dmy) {
+      const dd = Number(dmy[1]);
+      const mm = Number(dmy[2]);
+      const yyyy = Number(dmy[3]);
+      const dt = new Date(yyyy, mm - 1, dd);
+      if (dt.getFullYear() === yyyy && dt.getMonth() === mm - 1 && dt.getDate() === dd) {
+        return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+      }
+      return null;
+    }
+    const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+    if (iso) {
+      const yyyy = Number(iso[1]);
+      const mm = Number(iso[2]);
+      const dd = Number(iso[3]);
+      const dt = new Date(yyyy, mm - 1, dd);
+      if (dt.getFullYear() === yyyy && dt.getMonth() === mm - 1 && dt.getDate() === dd) {
+        return trimmed;
+      }
+      return null;
+    }
+    return null;
+  };
+
+  const openNativePicker = () => {
+    const el = inputRef.current;
+    if (!el) return;
+    if (typeof (el as any).showPicker === "function") {
+      try {
+        (el as any).showPicker();
+      } catch {
+        el.focus();
+        el.click();
+      }
+    } else {
+      el.focus();
+      el.click();
+    }
+  };
 
   return (
-    <div className={`cso-cal-btn-wrap ${value ? "active" : ""}`}>
-      <button
-        type="button"
-        className="cso-cal-btn"
-        aria-label={ariaLabel}
-        onClick={() => {
-          const el = inputRef.current;
-          if (!el) return;
-          if (typeof (el as any).showPicker === "function") {
-            try {
-              (el as any).showPicker();
-            } catch {
-              el.focus();
-              el.click();
-            }
-          } else {
-            el.focus();
-            el.click();
+    <div className={`cso-cal-btn-wrap cso-cal-combo ${value ? "active" : ""}`}>
+      <span className="cso-cal-prefix">{label}:</span>
+      <input
+        type="text"
+        className="cso-cal-text-input"
+        placeholder="DD/MM/YYYY"
+        maxLength={10}
+        value={textValue}
+        aria-label={`${ariaLabel} (DD/MM/YYYY)`}
+        onChange={e => {
+          const next = e.target.value;
+          setTextValue(next);
+          const parsed = parseManualDate(next);
+          if (parsed !== null) {
+            onChange(parsed);
           }
         }}
+      />
+      <button
+        type="button"
+        className="cso-cal-picker-icon"
+        aria-label={ariaLabel}
+        title="Open calendar"
+        onClick={openNativePicker}
       >
         <CalendarDays size={14} />
-        <span>{value ? `${label}: ${formatted}` : label}</span>
       </button>
       <input
         ref={inputRef}
@@ -9554,7 +9549,11 @@ function CalendarDateButton({
         className="cso-cal-native-input"
         value={value}
         aria-label={ariaLabel}
-        onChange={e => onChange(e.target.value)}
+        onChange={e => {
+          const nextIso = e.target.value;
+          setTextValue(isoToDisplay(nextIso));
+          onChange(nextIso);
+        }}
       />
     </div>
   );
@@ -10629,6 +10628,7 @@ function CsoOverviewDashboard({
         <UnauthorizedEntryDetailModal
           row={selectedAccessRow}
           reviews={reviews}
+          isCsoPortal
           onClose={() => setSelectedAccessRow(null)}
         />
       )}
@@ -14914,7 +14914,7 @@ export default function App() {
       ) {
         return current;
       }
-      return { ...current, [key]: { status: type, actions: [...existing.actions, action] } };
+      return { ...current, [key]: { status: type, actions: [action] } };
     });
     setLogs(current =>
       current.map(l => {

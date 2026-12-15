@@ -87,6 +87,7 @@ function getWebNavItems(role: WebPortalRole, alertCount: number): WebNavItem[] {
       { screen: "manager-students", label: "Student Directory", icon: <Users size={18} /> },
       { screen: "institution-users", label: "Institution Users", icon: <UserCog size={18} /> },
       { screen: "campus-entries", label: "Entry Logs", icon: <DoorOpen size={18} /> },
+      { screen: "alerts", label: "Alerts", icon: <Bell size={18} />, badge: alertCount > 0 ? alertCount : undefined },
       { screen: "admin-audit-logs", label: "Audit Logs", icon: <History size={18} /> },
     ];
   }
@@ -116,7 +117,7 @@ function getWebScreenHeading(role: WebPortalRole, active: Screen): { title: stri
     unrecognized: "Unrecognized Face",
     unauthorised: "Unauthorized Event",
     success: "Entry Confirmed",
-    alerts: role === "admin" ? "Notifications" : role === "manager" ? "Manager Notifications & Misbehaviour" : "Security Alerts",
+    alerts: role === "admin" ? "Notifications" : "Security Alerts",
     "campus-entries": role === "manager" ? "Entry Logs" : role === "cso" ? "Entries & Incident Records" : "Campus Records",
     "login-logs": role === "cso" ? "Worklog - Institution A" : "User Worklog",
     "create-guard": "Securities & Supervisors",
