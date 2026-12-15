@@ -104,7 +104,14 @@ def escalate_report(
     current_user: User = Depends(get_current_user),
 ):
     _require_exact_roles(current_user, ("supervisor",))
-    return report_service.escalate_report(db, report_id, payload.comments, current_user)
+    return report_service.escalate_report(
+        db,
+        report_id,
+        payload.comments,
+        current_user,
+        proof_photo=payload.proof_photo,
+        voice_note=payload.voice_note,
+    )
 
 
 @router.post("/{report_id}/action", response_model=ReportOut)

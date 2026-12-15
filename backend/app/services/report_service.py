@@ -360,7 +360,14 @@ def record_maintenance(db: Session, report_id: str, comments: str, current_user:
     return _fetch_report_or_404(db, report.report_id)
 
 
-def escalate_report(db: Session, report_id: str, comments: str, current_user: User) -> Report:
+def escalate_report(
+    db: Session,
+    report_id: str,
+    comments: str,
+    current_user: User,
+    proof_photo: Optional[str] = None,
+    voice_note: Optional[str] = None,
+) -> Report:
     report = _fetch_report_or_404(db, report_id)
 
     if report.status == STATUS_REVOKED:
@@ -389,6 +396,10 @@ def escalate_report(db: Session, report_id: str, comments: str, current_user: Us
     report.supervisor_comments = comments
     report.supervisor_name = current_user.full_name
     report.supervisor_id = current_user.username
+    if proof_photo:
+        report.proof_photo = _persist_proof_photo(proof_photo)
+    if voice_note:
+        report.voice_note = _persist_voice_note(voice_note)
     report.escalated_at = now
     report.status = STATUS_ESCALATED_TO_CSO
     report.updated_at = now
