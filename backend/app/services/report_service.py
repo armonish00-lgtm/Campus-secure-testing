@@ -2,7 +2,7 @@ import base64
 import os
 import secrets
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Dict, Any, List, Optional, Tuple
 from fastapi import HTTPException, status
 from sqlalchemy import desc, func, or_
@@ -326,6 +326,33 @@ def _hydrate_reports_scan_photos(db: Session, reports: List[Report]) -> List[Rep
     return reports
 
 
+def purge_expired_misbehave_reports(db: Session) -> int:
+    """Auto-clear expired Misbehave reports while retaining CVRT HIGH flagged records for 2 months."""
+    now_naive = datetime.now(timezone.utc).replace(tzinfo=None)
+    normal_cutoff = now_naive - timedelta(days=30)
+    flagged_cutoff = now_naive - timedelta(days=60)
+    candidates = (
+        db.query(Report)
+        .filter(Report.classification == CLASSIFICATION_AUTHORISED)
+        .all()
+    )
+    deleted = 0
+    for rpt in candidates:
+        created = rpt.created_at.replace(tzinfo=None) if rpt.created_at else now_naive
+        if rpt.is_flagged:
+            ret_until = rpt.retention_until.replace(tzinfo=None) if rpt.retention_until else (created + timedelta(days=60))
+            if now_naive >= ret_until and created < flagged_cutoff:
+                db.delete(rpt)
+                deleted += 1
+        else:
+            if created < normal_cutoff:
+                db.delete(rpt)
+                deleted += 1
+    if deleted:
+        db.commit()
+    return deleted
+
+
 def list_reports(
     db: Session,
     viewer_role: str,
@@ -333,6 +360,7 @@ def list_reports(
     classification_filter: Optional[str] = None,
     limit: int = 100,
 ) -> List[Report]:
+    purge_expired_misbehave_reports(db)
     query = db.query(Report).options(selectinload(Report.history))
     if viewer_role == "cso":
         query = query.filter(
@@ -548,6 +576,37 @@ def revoke_report(db: Session, report_id: str, reason: str, current_user: User) 
     return _fetch_report_or_404(db, report.report_id)
 
 
+def toggle_misbehave_flag(db: Session, report_id: str, current_user: User) -> Report:
+    if current_user.role != "cso":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only CSO can flag Misbehave reports.",
+        )
+    report = _fetch_report_or_404(db, report_id)
+    if report.classification != CLASSIFICATION_AUTHORISED:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only Misbehave reports can be flagged as CVRT HIGH.",
+        )
+
+    now = _utcnow()
+    base_created = report.created_at or now
+    next_flagged = not bool(report.is_flagged)
+    report.is_flagged = next_flagged
+    if next_flagged:
+        report.flag_label = "CVRT HIGH"
+        report.flagged_at = now
+        report.retention_until = base_created + timedelta(days=60)
+    else:
+        report.flag_label = None
+        report.flagged_at = None
+        report.retention_until = base_created + timedelta(days=30)
+    report.updated_at = now
+
+    db.commit()
+    return _fetch_report_or_404(db, report.report_id)
+
+
 def create_direct_action_report(
     db: Session,
     payload: DirectActionReportCreate,
@@ -591,6 +650,7 @@ def create_direct_action_report(
         auth_details = {**auth_details, "scan_photo": saved_scan_photo}
     saved_voice_note = _persist_voice_note(getattr(payload, "voice_note", None))
     is_cso = current_user.role == "cso"
+    initial_status = STATUS_ACTION_TAKEN if is_cso else STATUS_ESCALATED_TO_CSO
     report = Report(
         report_id=report_id,
         client_submission_id=payload.client_submission_id,
@@ -608,7 +668,7 @@ def create_direct_action_report(
         reported_by_username=current_user.username,
         reported_by_role=current_user.role,
         reported_by_identifier=current_user.username,
-        status=STATUS_ACTION_TAKEN,
+        status=initial_status,
         supervisor_comments=payload.action_taken if not is_cso else None,
         supervisor_name=current_user.full_name if not is_cso else None,
         supervisor_id=current_user.username if not is_cso else None,
@@ -616,7 +676,7 @@ def create_direct_action_report(
         cso_comments=payload.action_taken if is_cso else None,
         cso_name=current_user.full_name if is_cso else None,
         cso_id=current_user.username if is_cso else None,
-        action_taken_at=now,
+        action_taken_at=now if is_cso else None,
         created_at=now,
         updated_at=now,
     )
@@ -626,11 +686,11 @@ def create_direct_action_report(
     _add_history_entry(
         db=db,
         report=report,
-        action_type=STATUS_ACTION_TAKEN,
+        action_type=initial_status,
         actor=current_user,
         comments=payload.action_taken,
         previous_status=None,
-        new_status=STATUS_ACTION_TAKEN,
+        new_status=initial_status,
         timestamp=now,
     )
     db.commit()

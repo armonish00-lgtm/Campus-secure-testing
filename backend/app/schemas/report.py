@@ -168,6 +168,10 @@ class ReportOut(BaseModel):
     revoked_by_name: Optional[str] = None
     revoked_by_role: Optional[str] = None
     revoked_at: Optional[datetime] = None
+    is_flagged: bool = False
+    flag_label: Optional[str] = None
+    flagged_at: Optional[datetime] = None
+    retention_until: Optional[datetime] = None
 
     created_at: datetime
     updated_at: Optional[datetime] = None

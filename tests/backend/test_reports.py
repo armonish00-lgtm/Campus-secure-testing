@@ -336,7 +336,7 @@ def test_cso_and_supervisor_direct_action_report(client_and_tokens):
     )
     assert sup_res.status_code == 201
     sup_body = sup_res.json()
-    assert sup_body["status"] == "ACTION TAKEN"
+    assert sup_body["status"] == "ESCALATED TO CSO"
     assert sup_body["person_name"] == "Aarav Krishnan"
     assert sup_body["supervisor_comments"] == "Verified late pass and warned student."
     assert sup_body["proof_photo"] == "https://example.com/sup-proof.jpg"
