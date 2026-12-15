@@ -852,7 +852,6 @@ export function ReportDetailModal({
   } else if (isMisbehave) {
     if (hasRealDetailValue(report.person_name)) personDetailRows.push({ label: tr("Name", "பெயர்"), value: report.person_name, bold: true });
     if (hasRealDetailValue(report.register_number)) personDetailRows.push({ label: tr("Register Number", "பதிவு எண்"), value: String(report.register_number) });
-    if (hasRealDetailValue(report.mobile_number)) personDetailRows.push({ label: tr("Mobile Number", "கைபேசி எண்"), value: report.mobile_number });
     if (hasRealDetailValue(authDetails.department)) personDetailRows.push({ label: tr("Department", "துறை"), value: String(authDetails.department) });
     if (hasRealDetailValue(authDetails.year)) personDetailRows.push({ label: tr("Year", "ஆண்டு"), value: String(authDetails.year) });
     if (hasRealDetailValue(authDetails.batch)) personDetailRows.push({ label: tr("Batch", "தொகுதி"), value: String(authDetails.batch) });
