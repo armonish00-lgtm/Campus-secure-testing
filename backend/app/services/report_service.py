@@ -591,6 +591,7 @@ def create_direct_action_report(
         auth_details = {**auth_details, "scan_photo": saved_scan_photo}
     saved_voice_note = _persist_voice_note(getattr(payload, "voice_note", None))
     is_cso = current_user.role == "cso"
+    initial_status = STATUS_ACTION_TAKEN if is_cso else STATUS_ESCALATED_TO_CSO
     report = Report(
         report_id=report_id,
         client_submission_id=payload.client_submission_id,
@@ -608,7 +609,7 @@ def create_direct_action_report(
         reported_by_username=current_user.username,
         reported_by_role=current_user.role,
         reported_by_identifier=current_user.username,
-        status=STATUS_ACTION_TAKEN,
+        status=initial_status,
         supervisor_comments=payload.action_taken if not is_cso else None,
         supervisor_name=current_user.full_name if not is_cso else None,
         supervisor_id=current_user.username if not is_cso else None,
@@ -616,7 +617,7 @@ def create_direct_action_report(
         cso_comments=payload.action_taken if is_cso else None,
         cso_name=current_user.full_name if is_cso else None,
         cso_id=current_user.username if is_cso else None,
-        action_taken_at=now,
+        action_taken_at=now if is_cso else None,
         created_at=now,
         updated_at=now,
     )
@@ -626,11 +627,11 @@ def create_direct_action_report(
     _add_history_entry(
         db=db,
         report=report,
-        action_type=STATUS_ACTION_TAKEN,
+        action_type=initial_status,
         actor=current_user,
         comments=payload.action_taken,
         previous_status=None,
-        new_status=STATUS_ACTION_TAKEN,
+        new_status=initial_status,
         timestamp=now,
     )
     db.commit()
