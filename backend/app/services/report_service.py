@@ -121,6 +121,8 @@ def lookup_authorised_person(db: Session, identifier: str) -> Tuple[str, str, st
             details["bus_boarding_point"] = student.bus_boarding_point
         if student.vehicle_number:
             details["vehicle_number"] = student.vehicle_number
+        if student.photo_url:
+            details["photo_url"] = student.photo_url
         return student.name, student.register_number, mobile, details
 
     staff = (
@@ -135,6 +137,8 @@ def lookup_authorised_person(db: Session, identifier: str) -> Tuple[str, str, st
             "department": staff.department,
             "designation": staff.designation,
         }
+        if staff.photo_url:
+            details["photo_url"] = staff.photo_url
         return staff.name, staff.employee_id, "Not on record", details
 
     raise HTTPException(
@@ -220,6 +224,9 @@ def create_report(db: Session, payload: ReportCreate, current_user: User) -> Rep
     report_id = _generate_unique_report_id(db)
     comments_text = (payload.comments or "").strip()
     saved_proof = _persist_proof_photo(getattr(payload, "proof_photo", None))
+    saved_scan_photo = _persist_proof_photo(getattr(payload, "scan_photo", None))
+    if saved_scan_photo:
+        auth_details = {**auth_details, "scan_photo": saved_scan_photo}
     saved_voice_note = _persist_voice_note(getattr(payload, "voice_note", None))
     forward_to_cso = bool(getattr(payload, "notify_cso", False))
     initial_status = STATUS_ESCALATED_TO_CSO if forward_to_cso else STATUS_PENDING_REVIEW
@@ -287,6 +294,38 @@ def create_report(db: Session, payload: ReportCreate, current_user: User) -> Rep
     return _fetch_report_or_404(db, report.report_id)
 
 
+def _hydrate_reports_scan_photos(db: Session, reports: List[Report]) -> List[Report]:
+    if not reports:
+        return reports
+    missing_regs = {
+        r.register_number.strip().lower()
+        for r in reports
+        if r.register_number
+        and not (r.authorisation_details or {}).get("scan_photo")
+        and not (r.authorisation_details or {}).get("photo_url")
+    }
+    photo_by_reg: Dict[str, str] = {}
+    if missing_regs:
+        for st in db.query(Student).filter(Student.photo_url.isnot(None)).all():
+            if st.register_number and st.register_number.strip().lower() in missing_regs and st.photo_url:
+                photo_by_reg[st.register_number.strip().lower()] = st.photo_url
+        for sf in db.query(Staff).filter(Staff.photo_url.isnot(None)).all():
+            if sf.employee_id and sf.employee_id.strip().lower() in missing_regs and sf.photo_url:
+                photo_by_reg.setdefault(sf.employee_id.strip().lower(), sf.photo_url)
+
+    for r in reports:
+        details = dict(r.authorisation_details or {})
+        if not details.get("scan_photo") and not details.get("photo_url") and r.register_number:
+            fallback_photo = photo_by_reg.get(r.register_number.strip().lower())
+            if fallback_photo:
+                details["photo_url"] = fallback_photo
+                # Touch history before expunging so selectinloaded history stays available
+                _ = list(r.history)
+                r.authorisation_details = details
+                db.expunge(r)
+    return reports
+
+
 def list_reports(
     db: Session,
     viewer_role: str,
@@ -306,7 +345,8 @@ def list_reports(
         query = query.filter(Report.status == status_filter.strip())
     if classification_filter:
         query = query.filter(Report.classification == classification_filter.strip())
-    return query.order_by(desc(Report.created_at), desc(Report.id)).limit(limit).all()
+    rows = query.order_by(desc(Report.created_at), desc(Report.id)).limit(limit).all()
+    return _hydrate_reports_scan_photos(db, rows)
 
 
 def get_report(db: Session, report_id: str, viewer_role: Optional[str] = None) -> Report:
@@ -321,6 +361,7 @@ def get_report(db: Session, report_id: str, viewer_role: Optional[str] = None) -
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only reports escalated to CSO are visible in the CSO Portal.",
         )
+    _hydrate_reports_scan_photos(db, [report])
     return report
 
 
@@ -545,6 +586,9 @@ def create_direct_action_report(
             pass
 
     saved_proof = _persist_proof_photo(getattr(payload, "proof_photo", None))
+    saved_scan_photo = _persist_proof_photo(getattr(payload, "scan_photo", None))
+    if saved_scan_photo:
+        auth_details = {**auth_details, "scan_photo": saved_scan_photo}
     saved_voice_note = _persist_voice_note(getattr(payload, "voice_note", None))
     is_cso = current_user.role == "cso"
     report = Report(

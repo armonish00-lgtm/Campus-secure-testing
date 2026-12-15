@@ -558,7 +558,8 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .alert-card.unread { border-color: #b9cff0; box-shadow: inset 3px 0 var(--blue); }
 .alert-card.high.unread { border-color: #efc2c6; box-shadow: inset 3px 0 var(--red); }
 .alert-card.misbehave-theme { border-color: #efc2c6; box-shadow: inset 3px 0 var(--red); background: #fff9fa; }
-.alert-card.misbehave-theme .alert-symbol { color: var(--red); background: #ffe9eb; }
+.alert-card.misbehave-theme .alert-symbol,
+.alert-card.misbehave-theme .alert-symbol-mini { color: var(--red); background: #ffe9eb; }
 .alert-card.misbehave-theme .alert-heading-row span { color: var(--red); }
 .alert-card.unauthorized-theme,
 .alert-card.unauthorized-theme.unread { border-color: #fde047; box-shadow: inset 3px 0 #eab308; background: #fefce8; }

@@ -2251,6 +2251,7 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
                   location_block: misbehaveLocation || location,
                   comments: misbehaveComment.trim(),
                   proof_photo: misbehaveProofPhoto || undefined,
+                  scan_photo: capturedPhoto || student.photo || undefined,
                   voice_note: misbehaveVoiceNote || undefined,
                   notify_cso: true,
                   client_submission_id: restrictSubmissionId,
@@ -9351,7 +9352,8 @@ function Alerts({
               : review.status === "Revoked"
               ? tr("Unauthorized Decision Revoked", "அனுமதியற்ற முடிவு ரத்து செய்யப்பட்டது")
               : tr(`${row.accessCategory} Event Alert`, `${translateStatusText(isTamil, row.accessCategory)} நிகழ்வு எச்சரிக்கை`);
-            const hasPhoto = Boolean(row.photo);
+            const cardPhoto = row.photo || row.proofPhoto || "";
+            const hasPhoto = Boolean(cardPhoto);
             return (
               <article
                 key={entry.key}
@@ -9361,7 +9363,7 @@ function Alerts({
                 {hasPhoto ? (
                   <div className="alert-intruder-col photo-ring-unauthorised">
                     <img
-                      src={row.photo}
+                      src={cardPhoto}
                       alt="Captured Intruder"
                       className="alert-intruder-photo"
                       onError={e => {
