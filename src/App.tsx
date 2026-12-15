@@ -7430,7 +7430,7 @@ type UnifiedIncidentRow =
   | {
       kind: "report";
       key: string;
-      recordType: "misbehave" | "unauthorised";
+      recordType: "misbehave" | "unauthorised" | "authorised";
       name: string;
       subId: string;
       contact: string;
@@ -7447,7 +7447,7 @@ type UnifiedIncidentRow =
   | {
       kind: "access";
       key: string;
-      recordType: "unauthorised";
+      recordType: "unauthorised" | "authorised";
       name: string;
       subId: string;
       contact: string;
@@ -7568,6 +7568,12 @@ function UnifiedIncidentTable({
           <i className="incident-legend-dot unauthorised" aria-hidden="true" />
           <span>{tr("Unauthorised", "அனுமதியற்றது")}</span>
         </span>
+        {rows.some(r => r.recordType === "authorised") && (
+          <span className="incident-legend-item">
+            <i className="incident-legend-dot authorised" aria-hidden="true" />
+            <span>{tr("Authorised", "அனுமதிக்கப்பட்டது")}</span>
+          </span>
+        )}
       </div>
       <div className="audit-table-wrap supervisor-audit-table-wrap">
         <table className={tableClassName}>
@@ -7597,8 +7603,8 @@ function UnifiedIncidentTable({
                 <td>{idx + 1}</td>
                 <td>
                   <strong
-                    className={`incident-name-text ${item.recordType === "misbehave" ? "misbehave" : "unauthorised"}`}
-                    title={item.recordType === "misbehave" ? tr("Misbehave", "தவறான நடத்தை") : tr("Unauthorised", "அனுமதியற்றது")}
+                    className={`incident-name-text ${item.recordType === "misbehave" ? "misbehave" : item.recordType === "authorised" ? "authorised" : "unauthorised"}`}
+                    title={item.recordType === "misbehave" ? tr("Misbehave", "தவறான நடத்தை") : item.recordType === "authorised" ? tr("Authorised", "அனுமதிக்கப்பட்டது") : tr("Unauthorised", "அனுமதியற்றது")}
                   >
                     {item.name}
                   </strong>
@@ -9625,7 +9631,11 @@ function OverviewAnalyticsBoard({
   tertiary?: { label: string; count: number; dateIsos: string[]; color: string };
   loading: boolean;
   topBar?: ReactNode;
-  renderDrilldown: (selected: "primary" | "secondary" | "tertiary" | null, close: () => void) => ReactNode;
+  renderDrilldown: (
+    selected: "primary" | "secondary" | "tertiary" | null,
+    close: () => void,
+    selectSector: (sector: "primary" | "secondary" | "tertiary" | null) => void,
+  ) => ReactNode;
   trendChartType?: "line" | "bar";
   enableTrendDateFilters?: boolean;
   pieTopControl?: ReactNode;
@@ -10317,7 +10327,7 @@ function OverviewAnalyticsBoard({
       {(alwaysShowDrilldown || selectedSector) && renderDrilldown(selectedSector, () => {
         setSelectedSector(null);
         clearSelectedDay();
-      })}
+      }, setSelectedSector)}
     </div>
   );
 }
@@ -10330,6 +10340,13 @@ function CsoOverviewDashboard({
   loading,
   onOpenScan,
   viewerRole = "cso",
+  topBarContent,
+  authorizedLogs,
+  externalCumulative,
+  externalFromDateProp,
+  externalToDateProp,
+  onExternalFromDateChangeProp,
+  onExternalToDateChangeProp,
 }: {
   reportsList: SecurityReport[];
   accessRows: any[] | null;
@@ -10337,15 +10354,26 @@ function CsoOverviewDashboard({
   reviews: Record<string, ReviewRecord>;
   loading: boolean;
   onOpenScan?: () => void;
-  viewerRole?: "cso" | "manager";
+  viewerRole?: "cso" | "manager" | "admin";
+  topBarContent?: ReactNode;
+  authorizedLogs?: LogRecord[];
+  externalCumulative?: "ON" | "OFF";
+  externalFromDateProp?: string;
+  externalToDateProp?: string;
+  onExternalFromDateChangeProp?: (val: string) => void;
+  onExternalToDateChangeProp?: (val: string) => void;
 }) {
   const [localReports, setLocalReports] = useState<SecurityReport[] | null>(null);
   const [selectedReport, setSelectedReport] = useState<SecurityReport | null>(null);
   const [selectedAccessRow, setSelectedAccessRow] = useState<LogRecord | null>(null);
   const [distributionMode, setDistributionMode] = useState<"cumulative" | "today">("cumulative");
   const [distFilterOpen, setDistFilterOpen] = useState(false);
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  const [internalFromDate, setInternalFromDate] = useState("");
+  const [internalToDate, setInternalToDate] = useState("");
+  const fromDate = externalFromDateProp !== undefined ? externalFromDateProp : internalFromDate;
+  const toDate = externalToDateProp !== undefined ? externalToDateProp : internalToDate;
+  const setFromDate = onExternalFromDateChangeProp ?? setInternalFromDate;
+  const setToDate = onExternalToDateChangeProp ?? setInternalToDate;
   const [selectedDayIso, setSelectedDayIso] = useState<string | null>(null);
   const distFilterRef = useRef<HTMLDivElement | null>(null);
 
@@ -10406,6 +10434,7 @@ function CsoOverviewDashboard({
 
   const todayIso = getLocalIsoDate();
   const matchesDateRange = (dateIso: string) => {
+    if (externalCumulative === "ON") return true;
     let from = fromDate;
     let to = toDate;
     if (from && to && from > to) [from, to] = [to, from];
@@ -10418,6 +10447,27 @@ function CsoOverviewDashboard({
     return matchesDateRange(dateIso);
   };
 
+  const authRows = useMemo<UnifiedIncidentRow[]>(() => {
+    if (!authorizedLogs) return [];
+    return authorizedLogs.map(row => ({
+      kind: "access",
+      key: `auth-${recordKey(row)}`,
+      recordType: "authorised",
+      name: row.name || "Unknown",
+      subId: row.id || row.logId || "Authorised Entry",
+      contact: row.phoneNumber || "—",
+      location: row.block || "Main Gate",
+      reportedBy: row.guard ? `${row.guard}${row.guardNumber ? ` (${row.guardNumber})` : ""}` : "Security Officer",
+      details: row.category || "Authorised entry",
+      statusLabel: row.decision || "Authorised",
+      statusTone: "green",
+      dateIso: (row.dateTime || "").slice(0, 10),
+      sortDateTime: row.dateTime || "",
+      displayDateTime: formatUnauthorizedDateTime(row.dateTime || ""),
+      accessRow: row,
+    }));
+  }, [authorizedLogs]);
+
   const trendUnauthRows = useMemo(
     () => unauthRows.filter(r => matchesDateRange(r.dateIso)),
     [unauthRows, fromDate, toDate],
@@ -10426,13 +10476,20 @@ function CsoOverviewDashboard({
     () => misbehaveRows.filter(r => matchesDateRange(r.dateIso)),
     [misbehaveRows, fromDate, toDate],
   );
+  const trendAuthRows = useMemo(
+    () => authRows.filter(r => matchesDateRange(r.dateIso)),
+    [authRows, fromDate, toDate],
+  );
 
   const pieOverrideCounts = useMemo(
     () => ({
       primary: unauthRows.filter(r => matchesDistributionFilter(r.dateIso)).length,
       secondary: misbehaveRows.filter(r => matchesDistributionFilter(r.dateIso)).length,
+      ...(authorizedLogs
+        ? { tertiary: authRows.filter(r => matchesDistributionFilter(r.dateIso)).length }
+        : {}),
     }),
-    [unauthRows, misbehaveRows, distributionMode, fromDate, toDate, todayIso],
+    [unauthRows, misbehaveRows, authRows, authorizedLogs, distributionMode, fromDate, toDate, todayIso],
   );
 
   const filteredUnauthRows = useMemo(
@@ -10443,9 +10500,16 @@ function CsoOverviewDashboard({
     () => misbehaveRows.filter(r => matchesDistributionFilter(r.dateIso)),
     [misbehaveRows, distributionMode, fromDate, toDate, todayIso],
   );
+  const filteredAuthRows = useMemo(
+    () => authRows.filter(r => matchesDistributionFilter(r.dateIso)),
+    [authRows, distributionMode, fromDate, toDate, todayIso],
+  );
   const filteredAllRows = useMemo(
-    () => allIncidentRows.filter(r => matchesDistributionFilter(r.dateIso)),
-    [allIncidentRows, distributionMode, fromDate, toDate, todayIso],
+    () =>
+      (authorizedLogs ? [...allIncidentRows, ...authRows] : allIncidentRows)
+        .filter(r => matchesDistributionFilter(r.dateIso))
+        .sort((a, b) => b.sortDateTime.localeCompare(a.sortDateTime)),
+    [allIncidentRows, authRows, authorizedLogs, distributionMode, fromDate, toDate, todayIso],
   );
 
   return (
@@ -10530,9 +10594,20 @@ function CsoOverviewDashboard({
           dateIsos: trendMisbehaveRows.map(r => r.dateIso),
           color: "#f59e0b",
         }}
+        tertiary={
+          authorizedLogs
+            ? {
+                label: "Authorised",
+                count: trendAuthRows.length,
+                dateIsos: trendAuthRows.map(r => r.dateIso),
+                color: "#16a34a",
+              }
+            : undefined
+        }
         loading={loading}
         topBar={
-          onOpenScan ? (
+          topBarContent ??
+          (onOpenScan ? (
             <div className="cso-overview-scan-bar">
               <button
                 type="button"
@@ -10544,15 +10619,17 @@ function CsoOverviewDashboard({
                 <span>Scan Face</span>
               </button>
             </div>
-          ) : undefined
+          ) : undefined)
         }
-        renderDrilldown={(selectedSector, clearAll) => {
+        renderDrilldown={(selectedSector, clearAll, selectSector) => {
           const hasSelection = Boolean(selectedSector || selectedDayIso);
           const sectorRows =
             selectedSector === "primary"
               ? filteredUnauthRows
               : selectedSector === "secondary"
               ? filteredMisbehaveRows
+              : selectedSector === "tertiary" && authorizedLogs
+              ? filteredAuthRows
               : filteredAllRows;
           const selectedRows = hasSelection
             ? selectedDayIso
@@ -10564,9 +10641,15 @@ function CsoOverviewDashboard({
               ? "Unauthorised Records"
               : selectedSector === "secondary"
               ? "Misbehave Records"
+              : selectedSector === "tertiary" && authorizedLogs
+              ? "Authorised Records"
               : "Unauthorised & Incident Records";
           const statusTone =
-            selectedSector === "secondary" ? "amber" : "red";
+            selectedSector === "secondary"
+              ? "amber"
+              : selectedSector === "tertiary" && authorizedLogs
+              ? "green"
+              : "red";
 
           return (
             <section className="cso-overview-card cso-overview-drilldown-card" aria-label="Selected Sector Records">
@@ -10579,6 +10662,37 @@ function CsoOverviewDashboard({
                   </Status>
                   {selectedDayIso && (
                     <span className="cso-hint-tag">Date: {selectedDayIso}</span>
+                  )}
+                  {authorizedLogs && (
+                    <div className="admin-drilldown-pills" role="tablist" aria-label="Record type filter">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={selectedSector === "primary"}
+                        className={`admin-drilldown-pill ${selectedSector === "primary" ? "active blue" : ""}`}
+                        onClick={() => selectSector(selectedSector === "primary" ? null : "primary")}
+                      >
+                        Unauthorised ({filteredUnauthRows.length})
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={selectedSector === "secondary"}
+                        className={`admin-drilldown-pill ${selectedSector === "secondary" ? "active amber" : ""}`}
+                        onClick={() => selectSector(selectedSector === "secondary" ? null : "secondary")}
+                      >
+                        Misbehave ({filteredMisbehaveRows.length})
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={selectedSector === "tertiary"}
+                        className={`admin-drilldown-pill ${selectedSector === "tertiary" ? "active green" : ""}`}
+                        onClick={() => selectSector(selectedSector === "tertiary" ? null : "tertiary")}
+                      >
+                        Authorised ({filteredAuthRows.length})
+                      </button>
+                    </div>
                   )}
                 </div>
                 <div className="cso-drilldown-actions">
@@ -11039,9 +11153,13 @@ function AdminHome({
 }) {
   const [reportsList, setReportsList] = useState<SecurityReport[]>([]);
   const [accessRows, setAccessRows] = useState<any[] | null>(null);
-  const [portalUserCount, setPortalUserCount] = useState<number>(3);
   const [loadingStats, setLoadingStats] = useState(true);
-  const [selectedReport, setSelectedReport] = useState<SecurityReport | null>(null);
+  const [selectedInstitution, setSelectedInstitution] = useState("All Institutions");
+  const [selectedBlock, setSelectedBlock] = useState("All Blocks");
+  const [selectedLocation, setSelectedLocation] = useState("All Locations");
+  const [cumulativeMode, setCumulativeMode] = useState<"ON" | "OFF">("ON");
+  const [adminFromDate, setAdminFromDate] = useState("");
+  const [adminToDate, setAdminToDate] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -11052,19 +11170,15 @@ function AdminHome({
       })();
       const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
       try {
-        const [accessRes, reportData, usersRes] = await Promise.all([
+        const [accessRes, reportData] = await Promise.all([
           fetch(`${API_BASE_URL}/api/v1/access-logs/?limit=500`, { headers })
             .then(r => (r.ok ? r.json() : null))
             .catch(() => null),
           fetchReports().catch(() => null),
-          fetch(`${API_BASE_URL}/api/v1/users/`, { headers })
-            .then(r => (r.ok ? r.json() : null))
-            .catch(() => null),
         ]);
         if (!active) return;
         if (Array.isArray(accessRes)) setAccessRows(accessRes);
         if (Array.isArray(reportData)) setReportsList(reportData);
-        if (Array.isArray(usersRes) && usersRes.length > 0) setPortalUserCount(usersRes.length);
       } finally {
         if (active) setLoadingStats(false);
       }
@@ -11076,177 +11190,352 @@ function AdminHome({
 
   const currentLogs = logs ?? logRows;
 
-  const mergedLogs = useMemo(() => {
-    const dbMapped = Array.isArray(accessRows) && accessRows.length > 0
-      ? accessRows.map(mapBackendAccessLogToRecord)
-      : currentLogs;
-    return [
-      ...dbMapped,
-      ...sampleMockUnauthorizedRecords.filter(m => !dbMapped.some(b => b.logId === m.logId)),
-    ];
-  }, [accessRows, currentLogs]);
-
-  const authorizedEntries = useMemo(
-    () =>
-      mergedLogs
-        .filter(
-          row =>
-            row.accessCategory !== "Visitors" &&
-            row.accessCategory !== "Unauthorized" &&
-            row.accessCategory !== "Misbehaviour" &&
-            !isRowUnauthorized(row, reviewFor(reviews, row)),
+  const getAccessRowMeta = (item: any) => {
+    const lastAction =
+      Array.isArray(item.review_actions) && item.review_actions.length > 0
+        ? item.review_actions[item.review_actions.length - 1]
+        : undefined;
+    const matchedStudent = item.identifier_value
+      ? studentMatches.find(
+          s => s.registerNumber.toUpperCase() === String(item.identifier_value).trim().toUpperCase(),
         )
-        .sort((a, b) => b.dateTime.localeCompare(a.dateTime)),
-    [mergedLogs, reviews],
-  );
+      : undefined;
+    const inst =
+      String(item.institution_name || item.institution || matchedStudent?.institute || "SRM GROUP OF INSTITUTIONS TRICHY").trim() ||
+      "SRM GROUP OF INSTITUTIONS TRICHY";
+    const blk = String(lastAction?.location || item.location_block || "Main Gate").trim() || "Main Gate";
+    return { inst, blk };
+  };
 
-  const unauthorizedEntries = useMemo(
-    () =>
-      mergedLogs
-        .filter(
-          row =>
-            row.accessCategory === "Unauthorized" ||
-            isRowUnauthorized(row, reviewFor(reviews, row)),
+  const getReportMeta = (report: SecurityReport) => {
+    const matchedStudent = report.register_number
+      ? studentMatches.find(
+          s => s.registerNumber.toUpperCase() === String(report.register_number).trim().toUpperCase(),
         )
-        .sort((a, b) => b.dateTime.localeCompare(a.dateTime)),
-    [mergedLogs, reviews],
-  );
+      : undefined;
+    const rawLoc = String(report.location_block || "Main Gate").trim() || "Main Gate";
+    const inferredInst =
+      (report as any).institution_name ||
+      (report as any).institution ||
+      matchedStudent?.institute ||
+      (/institution a/i.test(rawLoc)
+        ? "Institution A"
+        : /institution b/i.test(rawLoc)
+        ? "Institution B"
+        : "SRM GROUP OF INSTITUTIONS TRICHY");
+    return { inst: String(inferredInst).trim(), blk: rawLoc };
+  };
 
-  const misbehaveRows = useMemo(
+  const institutionOptions = useMemo(() => {
+    const set = new Set<string>();
+    currentLogs.forEach(r => {
+      if (r.institution?.trim()) set.add(r.institution.trim());
+    });
+    if (Array.isArray(accessRows)) {
+      accessRows.forEach(item => set.add(getAccessRowMeta(item).inst));
+    }
+    reportsList.forEach(r => set.add(getReportMeta(r).inst));
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [currentLogs, accessRows, reportsList]);
+
+  const blockOptions = useMemo(() => {
+    const set = new Set<string>();
+    const matchesInst = (inst: string) =>
+      selectedInstitution === "All Institutions" || inst === selectedInstitution;
+    currentLogs.forEach(r => {
+      const inst = (r.institution || "SRM GROUP OF INSTITUTIONS TRICHY").trim();
+      const blk = (r.block || "Main Gate").trim();
+      if (matchesInst(inst) && blk) set.add(blk);
+    });
+    if (Array.isArray(accessRows)) {
+      accessRows.forEach(item => {
+        const { inst, blk } = getAccessRowMeta(item);
+        if (matchesInst(inst) && blk) set.add(blk);
+      });
+    }
+    reportsList.forEach(r => {
+      const { inst, blk } = getReportMeta(r);
+      if (matchesInst(inst) && blk) set.add(blk);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [currentLogs, accessRows, reportsList, selectedInstitution]);
+
+  const locationOptions = useMemo(() => {
+    const set = new Set<string>();
+    const matchesInstAndBlock = (inst: string, blk: string) => {
+      if (selectedInstitution !== "All Institutions" && inst !== selectedInstitution) return false;
+      if (selectedBlock !== "All Blocks" && blk !== selectedBlock) return false;
+      return true;
+    };
+    currentLogs.forEach(r => {
+      const inst = (r.institution || "SRM GROUP OF INSTITUTIONS TRICHY").trim();
+      const blk = (r.block || "Main Gate").trim();
+      if (matchesInstAndBlock(inst, blk) && blk) set.add(blk);
+    });
+    if (Array.isArray(accessRows)) {
+      accessRows.forEach(item => {
+        const { inst, blk } = getAccessRowMeta(item);
+        if (matchesInstAndBlock(inst, blk) && blk) set.add(blk);
+      });
+    }
+    reportsList.forEach(r => {
+      const { inst, blk } = getReportMeta(r);
+      if (matchesInstAndBlock(inst, blk) && blk) set.add(blk);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [currentLogs, accessRows, reportsList, selectedInstitution, selectedBlock]);
+
+  const filteredLogs = useMemo(
     () =>
-      buildUnifiedIncidentRows(
-        reportsList.filter(r => r.classification === "AUTHORISED"),
-        [],
-        reviews,
-      ),
-    [reportsList, reviews],
+      currentLogs.filter(r => {
+        const inst = (r.institution || "SRM GROUP OF INSTITUTIONS TRICHY").trim();
+        const blk = (r.block || "Main Gate").trim();
+        if (selectedInstitution !== "All Institutions" && inst !== selectedInstitution) return false;
+        if (selectedBlock !== "All Blocks" && blk !== selectedBlock) return false;
+        if (selectedLocation !== "All Locations" && blk !== selectedLocation) return false;
+        return true;
+      }),
+    [currentLogs, selectedInstitution, selectedBlock, selectedLocation],
   );
 
-  const totalEntriesCount = authorizedEntries.length + misbehaveRows.length + unauthorizedEntries.length;
+  const filteredAccessRows = useMemo(() => {
+    if (!Array.isArray(accessRows)) return accessRows;
+    return accessRows.filter(item => {
+      const { inst, blk } = getAccessRowMeta(item);
+      if (selectedInstitution !== "All Institutions" && inst !== selectedInstitution) return false;
+      if (selectedBlock !== "All Blocks" && blk !== selectedBlock) return false;
+      if (selectedLocation !== "All Locations" && blk !== selectedLocation) return false;
+      return true;
+    });
+  }, [accessRows, selectedInstitution, selectedBlock, selectedLocation]);
+
+  const filteredReportsList = useMemo(
+    () =>
+      reportsList.filter(r => {
+        const { inst, blk } = getReportMeta(r);
+        if (selectedInstitution !== "All Institutions" && inst !== selectedInstitution) return false;
+        if (selectedBlock !== "All Blocks" && blk !== selectedBlock) return false;
+        if (selectedLocation !== "All Locations" && blk !== selectedLocation) return false;
+        return true;
+      }),
+    [reportsList, selectedInstitution, selectedBlock, selectedLocation],
+  );
+
+  const hasActiveScopeFilter =
+    selectedInstitution !== "All Institutions" ||
+    selectedBlock !== "All Blocks" ||
+    selectedLocation !== "All Locations" ||
+    cumulativeMode !== "ON";
+
+  const matchesAdminDateRange = (dateIso: string) => {
+    if (cumulativeMode === "ON") return true;
+    let from = adminFromDate;
+    let to = adminToDate;
+    if (from && to && from > to) [from, to] = [to, from];
+    if (from && (!dateIso || dateIso < from)) return false;
+    if (to && (!dateIso || dateIso > to)) return false;
+    return true;
+  };
+
+  const authorizedEntries = useMemo(() => {
+    const byKey = new Map<string, LogRecord>();
+    const dbMapped = Array.isArray(filteredAccessRows)
+      ? filteredAccessRows.map(mapBackendAccessLogToRecord)
+      : [];
+    const combined = [...dbMapped, ...filteredLogs];
+    combined.forEach(row => {
+      if (
+        row.accessCategory !== "Visitors" &&
+        row.accessCategory !== "Unauthorized" &&
+        row.accessCategory !== "Misbehaviour" &&
+        !isRowUnauthorized(row, reviewFor(reviews, row))
+      ) {
+        const k = recordKey(row);
+        if (!byKey.has(k)) byKey.set(k, row);
+      }
+    });
+    return Array.from(byKey.values()).sort((a, b) => b.dateTime.localeCompare(a.dateTime));
+  }, [filteredAccessRows, filteredLogs, reviews]);
+
+  const adminIncidentRows = useMemo(() => {
+    const byKey = new Map<string, LogRecord>();
+    const dbUnauth = Array.isArray(filteredAccessRows)
+      ? filteredAccessRows
+          .filter(
+            (item: any) =>
+              item.verification_status === "Unauthorized" ||
+              item.review_status === "Unauthorised",
+          )
+          .map(mapBackendAccessLogToRecord)
+      : [];
+    const localUnauth = filteredLogs.filter(
+      row =>
+        row.accessCategory === "Unauthorized" ||
+        isRowUnauthorized(row, reviewFor(reviews, row)),
+    );
+    [...dbUnauth, ...localUnauth].forEach(row => {
+      const k = recordKey(row);
+      if (!byKey.has(k)) byKey.set(k, row);
+    });
+    return buildUnifiedIncidentRows(filteredReportsList, Array.from(byKey.values()), reviews);
+  }, [filteredAccessRows, filteredLogs, filteredReportsList, reviews]);
+
+  const datedAuthorizedCount = authorizedEntries.filter(r =>
+    matchesAdminDateRange((r.dateTime || "").slice(0, 10)),
+  ).length;
+  const datedIncidentRows = adminIncidentRows.filter(r => matchesAdminDateRange(r.dateIso));
+  const unauthCount = datedIncidentRows.filter(r => r.recordType === "unauthorised").length;
+  const misbehaveCount = datedIncidentRows.filter(r => r.recordType === "misbehave").length;
+  const totalIncidentCount = unauthCount + misbehaveCount;
+  const totalCampusRecordsCount = datedAuthorizedCount + totalIncidentCount;
+  const activeSecuritiesCount = useMemo(() => {
+    const guards = new Set<string>();
+    authorizedEntries
+      .filter(r => matchesAdminDateRange((r.dateTime || "").slice(0, 10)))
+      .forEach(r => {
+        const key = (r.guardNumber || r.guard || "").trim();
+        if (key) guards.add(key);
+      });
+    datedIncidentRows.forEach(r => {
+      const key = (r.reportedBy || "").trim();
+      if (key) guards.add(key);
+    });
+    return guards.size;
+  }, [authorizedEntries, datedIncidentRows, cumulativeMode, adminFromDate, adminToDate]);
 
   return (
-    <>
-      <OverviewAnalyticsBoard
-        pieTitle="Access & Incident Distribution"
-        pieAriaLabel="Authorized, Misbehave and Unauthorized pie chart"
-        trendTitle="Access & Incident Trend"
-        trendAriaLabel="Daily Authorized, Misbehave and Unauthorized trend"
-        topBar={
-          <div className="web-dashboard-top admin-overview-top">
-            <section className="admin-hero">
-              <div>
-                <span>CAMPUS RECORDS OVERVIEW</span>
-                <strong>{totalEntriesCount}</strong>
-                <p>Super Admin · Cross-institution monitoring, user governance &amp; audit control</p>
-              </div>
-              <BarChart3 size={54} />
-            </section>
-            <div className="dashboard-stats three">
-              <div><strong>{portalUserCount}</strong><small>Portal users</small></div>
-              <div><strong>{authorizedEntries.length}</strong><small>Authorized</small></div>
-              <div><strong>{unauthorizedEntries.length}</strong><small>Unauthorized</small></div>
+    <CsoOverviewDashboard
+      reportsList={filteredReportsList}
+      accessRows={filteredAccessRows}
+      logs={filteredLogs}
+      reviews={reviews}
+      loading={loadingStats}
+      viewerRole="admin"
+      authorizedLogs={authorizedEntries}
+      externalCumulative={cumulativeMode}
+      externalFromDateProp={adminFromDate}
+      externalToDateProp={adminToDate}
+      onExternalFromDateChangeProp={val => {
+        setAdminFromDate(val);
+        if (val) setCumulativeMode("OFF");
+      }}
+      onExternalToDateChangeProp={val => {
+        setAdminToDate(val);
+        if (val) setCumulativeMode("OFF");
+      }}
+      topBarContent={
+        <div className="admin-dashboard-top-wrap">
+          <div className="admin-dashboard-filter-bar" role="region" aria-label="Super Admin Scope Filters">
+            <label className="admin-dashboard-filter-field">
+              <span>Institution</span>
+              <select
+                value={selectedInstitution}
+                onChange={e => {
+                  setSelectedInstitution(e.target.value);
+                  setSelectedBlock("All Blocks");
+                  setSelectedLocation("All Locations");
+                }}
+                aria-label="Filter by Institution"
+              >
+                <option value="All Institutions">All Institutions</option>
+                {institutionOptions.map(inst => (
+                  <option key={inst} value={inst}>
+                    {inst}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="admin-dashboard-filter-field">
+              <span>Block</span>
+              <select
+                value={selectedBlock}
+                onChange={e => {
+                  setSelectedBlock(e.target.value);
+                  setSelectedLocation("All Locations");
+                }}
+                aria-label="Filter by Block"
+              >
+                <option value="All Blocks">All Blocks</option>
+                {blockOptions.map(blk => (
+                  <option key={blk} value={blk}>
+                    {blk}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="admin-dashboard-filter-field">
+              <span>Location</span>
+              <select
+                value={selectedLocation}
+                onChange={e => setSelectedLocation(e.target.value)}
+                aria-label="Filter by Location"
+              >
+                <option value="All Locations">All Locations</option>
+                {locationOptions.map(loc => (
+                  <option key={loc} value={loc}>
+                    {loc}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="admin-dashboard-filter-field">
+              <span>Cumulative</span>
+              <select
+                value={cumulativeMode}
+                onChange={e => setCumulativeMode(e.target.value as "ON" | "OFF")}
+                aria-label="Toggle Cumulative mode"
+              >
+                <option value="ON">Cumulative ON</option>
+                <option value="OFF">Cumulative OFF</option>
+              </select>
+            </label>
+
+            {hasActiveScopeFilter && (
+              <button
+                type="button"
+                className="cso-clear-pill-btn admin-dashboard-filter-reset"
+                onClick={() => {
+                  setSelectedInstitution("All Institutions");
+                  setSelectedBlock("All Blocks");
+                  setSelectedLocation("All Locations");
+                  setCumulativeMode("ON");
+                  setAdminFromDate("");
+                  setAdminToDate("");
+                }}
+              >
+                Clear / Reset
+              </button>
+            )}
+          </div>
+
+          <div className="cso-kpi-grid four admin-dashboard-kpis" aria-label="Super Admin Summary Cards">
+            <div className="cso-kpi-card blue">
+              <span className="cso-kpi-label">Campus Records</span>
+              <strong>{totalCampusRecordsCount}</strong>
+              <small>Authorised + Unauthorised + Misbehave</small>
+            </div>
+            <div className="cso-kpi-card">
+              <span className="cso-kpi-label">Active Securities</span>
+              <strong>{activeSecuritiesCount}</strong>
+              <small>Active personnel in scope</small>
+            </div>
+            <div className="cso-kpi-card amber">
+              <span className="cso-kpi-label">Total Incidents</span>
+              <strong>{totalIncidentCount}</strong>
+              <small>{unauthCount} Unauthorised · {misbehaveCount} Misbehave</small>
+            </div>
+            <div className="cso-kpi-card green">
+              <span className="cso-kpi-label">Authorised</span>
+              <strong>{datedAuthorizedCount}</strong>
+              <small>Verified campus entries</small>
             </div>
           </div>
-        }
-        primary={{
-          label: "Authorized",
-          count: authorizedEntries.length,
-          dateIsos: authorizedEntries.map(r => (r.dateTime || "").slice(0, 10)),
-          color: "#0b5ed7",
-        }}
-        secondary={{
-          label: "Misbehave",
-          count: misbehaveRows.length,
-          dateIsos: misbehaveRows.map(r => r.dateIso),
-          color: "#f59e0b",
-        }}
-        tertiary={{
-          label: "Unauthorized",
-          count: unauthorizedEntries.length,
-          dateIsos: unauthorizedEntries.map(r => (r.dateTime || "").slice(0, 10)),
-          color: "#dc2626",
-        }}
-        loading={loadingStats}
-        renderDrilldown={(selectedSector, close) => (
-          <section className="cso-overview-card cso-overview-drilldown-card" aria-label="Selected Sector Records">
-            <div className="cso-drilldown-head">
-              <div className="cso-drilldown-title">
-                <FileText size={17} />
-                <h3>
-                  {selectedSector === "primary"
-                    ? "Authorized Entry Records"
-                    : selectedSector === "secondary"
-                    ? "Misbehave Records"
-                    : "Unauthorized Entry Records"}
-                </h3>
-                <Status tone={selectedSector === "primary" ? "blue" : selectedSector === "secondary" ? "amber" : "red"}>
-                  {selectedSector === "primary"
-                    ? authorizedEntries.length
-                    : selectedSector === "secondary"
-                    ? misbehaveRows.length
-                    : unauthorizedEntries.length}{" "}
-                  {(selectedSector === "primary"
-                    ? authorizedEntries.length
-                    : selectedSector === "secondary"
-                    ? misbehaveRows.length
-                    : unauthorizedEntries.length) === 1
-                    ? "record"
-                    : "records"}
-                </Status>
-              </div>
-              <button type="button" className="cso-bulk-toggle-btn" onClick={close}>
-                <X size={14} />
-                Close table
-              </button>
-            </div>
-
-            {selectedSector === "primary" ? (
-              authorizedEntries.length > 0 ? (
-                <AuditTable rows={authorizedEntries} reviews={reviews} title="" plainNames />
-              ) : (
-                <div className="empty-state">
-                  <FileClock size={24} />
-                  <strong>No authorized records found</strong>
-                  <span>Authorized campus entries will appear here.</span>
-                </div>
-              )
-            ) : selectedSector === "secondary" ? (
-              misbehaveRows.length > 0 ? (
-                <UnifiedIncidentTable
-                  rows={misbehaveRows}
-                  tableClassName="audit-table supervisor-records-table cso-entries-table"
-                  onOpenReport={report => setSelectedReport(report)}
-                  onOpenAccessRow={() => {}}
-                />
-              ) : (
-                <div className="empty-state">
-                  <FileClock size={24} />
-                  <strong>No misbehaviour reports</strong>
-                  <span>Reported student misbehaviour records will appear here.</span>
-                </div>
-              )
-            ) : unauthorizedEntries.length > 0 ? (
-              <AuditTable rows={unauthorizedEntries} reviews={reviews} title="" plainNames isUnauthorizedOnly />
-            ) : (
-              <div className="empty-state">
-                <FileClock size={24} />
-                <strong>No unauthorized records found</strong>
-                <span>Unauthorized entry events will appear here.</span>
-              </div>
-            )}
-          </section>
-        )}
-      />
-
-      {selectedReport && (
-        <ReportDetailModal
-          report={selectedReport}
-          role="admin"
-          onClose={() => setSelectedReport(null)}
-          onReportUpdated={() => setSelectedReport(null)}
-        />
-      )}
-    </>
+        </div>
+      }
+    />
   );
 }
 

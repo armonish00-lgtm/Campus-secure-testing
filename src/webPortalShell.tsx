@@ -83,7 +83,7 @@ function getWebNavItems(role: WebPortalRole, alertCount: number): WebNavItem[] {
   }
   if (role === "manager") {
     return [
-      { screen: "home", label: "Overview", icon: <BarChart3 size={18} /> },
+      { screen: "home", label: "Dashboard", icon: <BarChart3 size={18} /> },
       { screen: "manager-students", label: "Student Directory", icon: <Users size={18} /> },
       { screen: "institution-users", label: "Institution Users", icon: <UserCog size={18} /> },
       { screen: "campus-entries", label: "Entry Logs", icon: <DoorOpen size={18} /> },
@@ -92,7 +92,7 @@ function getWebNavItems(role: WebPortalRole, alertCount: number): WebNavItem[] {
     ];
   }
   return [
-    { screen: "home", label: "Overview", icon: <BarChart3 size={18} /> },
+    { screen: "home", label: "Dashboard", icon: <BarChart3 size={18} /> },
     { screen: "users", label: "Portal Users", icon: <Users size={18} /> },
     { screen: "campus-entries", label: "Campus Records", icon: <DoorOpen size={18} /> },
     { screen: "admin-bulk-students", label: "Bulk Student Import", icon: <UploadCloud size={18} /> },
@@ -111,7 +111,7 @@ function getWebScreenHeading(role: WebPortalRole, active: Screen): { title: stri
       ? "Institution A"
       : "All Institutions";
   const titles: Partial<Record<Screen, string>> = {
-    home: role === "cso" ? "CSO Dashboard" : "Overview",
+    home: role === "cso" ? "CSO Dashboard" : "Dashboard",
     scan: "Scan & Verify Access",
     identity: "Identity Verification",
     unrecognized: "Unrecognized Face",
