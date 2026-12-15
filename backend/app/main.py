@@ -57,6 +57,10 @@ def ensure_accommodation_columns():
                     ("maintenance_at", "DATETIME"),
                     ("proof_photo", "TEXT"),
                     ("voice_note", "TEXT"),
+                    ("is_flagged", "BOOLEAN DEFAULT 0"),
+                    ("flag_label", "VARCHAR(32)"),
+                    ("flagged_at", "DATETIME"),
+                    ("retention_until", "DATETIME"),
                 ]:
                     if rpt_cols and col_name not in rpt_cols:
                         conn.exec_driver_sql(f"ALTER TABLE reports ADD COLUMN {col_name} {col_type}")
@@ -114,6 +118,10 @@ def ensure_accommodation_columns():
                     ("maintenance_at", "TIMESTAMP"),
                     ("proof_photo", "TEXT"),
                     ("voice_note", "TEXT"),
+                    ("is_flagged", "BOOLEAN DEFAULT FALSE"),
+                    ("flag_label", "VARCHAR(32)"),
+                    ("flagged_at", "TIMESTAMP"),
+                    ("retention_until", "TIMESTAMP"),
                 ]:
                     try:
                         conn.exec_driver_sql(f"ALTER TABLE reports ADD COLUMN IF NOT EXISTS {col_name} {col_type}")

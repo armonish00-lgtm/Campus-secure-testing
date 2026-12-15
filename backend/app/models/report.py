@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Text, JSON
+from sqlalchemy import Boolean, Column, Integer, String, DateTime, ForeignKey, Text, JSON
 from sqlalchemy.orm import relationship
 from app.core.database import Base
 
@@ -48,6 +48,11 @@ class Report(Base):
     revoked_by_name = Column(String(150), nullable=True)
     revoked_by_role = Column(String(50), nullable=True)
     revoked_at = Column(DateTime, nullable=True)
+
+    is_flagged = Column(Boolean, nullable=False, default=False)
+    flag_label = Column(String(32), nullable=True)
+    flagged_at = Column(DateTime, nullable=True)
+    retention_until = Column(DateTime, nullable=True)
 
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
     updated_at = Column(

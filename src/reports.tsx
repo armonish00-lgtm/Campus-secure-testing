@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock3,
   FileText,
+  Flag,
   MapPin,
   Mic,
   Phone,
@@ -79,6 +80,10 @@ export interface SecurityReport {
   revoked_by_name?: string | null;
   revoked_by_role?: string | null;
   revoked_at?: string | null;
+  is_flagged?: boolean;
+  flag_label?: string | null;
+  flagged_at?: string | null;
+  retention_until?: string | null;
   created_at: string;
   updated_at?: string | null;
   history: ReportHistoryEntry[];
@@ -224,6 +229,12 @@ export function recordMaintenanceAction(reportId: string, comments: string): Pro
   return apiRequest<SecurityReport>(`/api/v1/reports/${encodeURIComponent(reportId)}/maintenance`, {
     method: "POST",
     body: JSON.stringify({ comments }),
+  });
+}
+
+export function toggleMisbehaveReportFlag(reportId: string): Promise<SecurityReport> {
+  return apiRequest<SecurityReport>(`/api/v1/reports/${encodeURIComponent(reportId)}/flag`, {
+    method: "POST",
   });
 }
 
@@ -730,6 +741,7 @@ export function ReportDetailModal({
   const [escalateVoiceNote, setEscalateVoiceNote] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isFlagging, setIsFlagging] = useState(false);
 
   useEffect(() => {
     setActionMode(null);
@@ -892,7 +904,51 @@ export function ReportDetailModal({
 
         <div className="report-detail-scroll">
           <div className="report-status-bar">
-            <span className={`status ${reportStatusTone(report.status)}`}>{translateStatusText(isTamil, report.status)}</span>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+              {role === "cso" && isMisbehave && (
+                <button
+                  type="button"
+                  disabled={isFlagging || isSubmitting}
+                  aria-pressed={Boolean(report.is_flagged)}
+                  aria-label={report.is_flagged ? "Unflag CVRT HIGH" : "Flag as CVRT HIGH"}
+                  title={report.is_flagged ? "Flagged [CVRT HIGH] — Click to unflag" : "Flag as [CVRT HIGH] (Retain for 2 months)"}
+                  onClick={async () => {
+                    if (isFlagging || isSubmitting) return;
+                    setIsFlagging(true);
+                    setActionError("");
+                    try {
+                      const updated = await toggleMisbehaveReportFlag(report.report_id);
+                      onReportUpdated(updated);
+                    } catch (err: any) {
+                      setActionError(err?.message || tr("Failed to update flag.", "கொடியைப் புதுப்பிக்க முடியவில்லை."));
+                    } finally {
+                      setIsFlagging(false);
+                    }
+                  }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "5px",
+                    padding: "4px 8px",
+                    borderRadius: "8px",
+                    border: "1px solid #991b1b",
+                    background: report.is_flagged ? "#fef2f2" : "#ffffff",
+                    color: "#8b0000",
+                    fontSize: "12px",
+                    fontWeight: 800,
+                    cursor: isFlagging ? "wait" : "pointer",
+                  }}
+                >
+                  <Flag
+                    size={15}
+                    color="#8b0000"
+                    fill={report.is_flagged ? "#8b0000" : "none"}
+                  />
+                  {report.is_flagged && <span>[CVRT HIGH]</span>}
+                </button>
+              )}
+              <span className={`status ${reportStatusTone(report.status)}`}>{translateStatusText(isTamil, report.status)}</span>
+            </div>
             <span className={`report-class-tag ${isMisbehave ? "misbehave" : "unauth"}`}>
               {isMisbehave ? tr("MISBEHAVE", "தவறான நடத்தை") : tr("UNAUTHORISED", "அனுமதியற்றது")}
             </span>

@@ -134,3 +134,13 @@ def revoke_report(
 ):
     _require_exact_roles(current_user, ("cso", "manager"))
     return report_service.revoke_report(db, report_id, payload.reason or "", current_user)
+
+
+@router.post("/{report_id}/flag", response_model=ReportOut)
+def toggle_misbehave_flag(
+    report_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    _require_exact_roles(current_user, ("cso",))
+    return report_service.toggle_misbehave_flag(db, report_id, current_user)
