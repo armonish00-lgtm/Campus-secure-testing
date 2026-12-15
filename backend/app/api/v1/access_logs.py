@@ -196,7 +196,6 @@ def get_unrecognized_history(
         .filter(
             AccessLog.verification_method == "Face Recognition",
             AccessLog.verification_status == "Unauthorized",
-            AccessLog.name.in_(["Unrecognized Person", "Unrecognized person", "Unknown Individual", "Unknown Person"]),
         )
         .order_by(desc(AccessLog.id))
         .limit(limit)
@@ -343,7 +342,7 @@ def get_supervisor_unauthorized_records(
 
 
 class UnauthorizedReportRequest(BaseModel):
-    name: Optional[str] = "Unrecognized Person"
+    name: Optional[str] = "External Visitor"
     phone_number: Optional[str] = None
     location_block: str = "Gate 1 Main Entrance"
     guard_name: str = "G. Selvam"
@@ -408,7 +407,7 @@ def record_unauthorized_report(
         AccessLogCreate(
             record_identifier=req.log_id,
             person_type="Unauthorized",
-            name=req.name or "Unrecognized Person",
+            name=req.name or "External Visitor",
             identifier_value=req.phone_number or "UNREC-FACE",
             phone_number=req.phone_number,
             department="N/A",

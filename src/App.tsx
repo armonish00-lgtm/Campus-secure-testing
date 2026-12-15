@@ -1270,8 +1270,7 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
     const baseLogs = logs ?? logRows;
     return baseLogs.filter(r =>
       r.accessCategory === "Unauthorized" &&
-      r.personType === "Unauthorised" &&
-      (r.name === "Unrecognized person" || r.name === "Unrecognized Person" || r.name === "Unknown Individual" || r.name === "Unknown Person")
+      r.personType === "Unauthorised"
     );
   });
 
@@ -1286,8 +1285,8 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
             const mapped: LogRecord[] = data.map((item: any) => {
               const { dateTime: dt, time: timePart } = backendTimestampToLocal(item.timestamp);
               return {
-                initials: "UP",
-                name: "Unrecognized person",
+                initials: "EV",
+                name: item.name && !/unrecogni[sz]ed|unknown/i.test(item.name) ? item.name : "External Visitor",
                 id: item.identifier_value || "Not available",
                 institution: "SRM GROUP OF INSTITUTIONS TRICHY",
                 department: item.department || "Not available",
@@ -2448,7 +2447,7 @@ function UnrecognizedResult({
           capturedPhoto,
           defaultNotes,
           restrictMobile.trim() || undefined,
-          restrictName.trim() || "Unrecognized person",
+          restrictName.trim() || "External Visitor",
           undefined,
           unauthVoiceNote || undefined,
           unauthProofPhoto || undefined,
@@ -2641,7 +2640,7 @@ function UnrecognizedResult({
                 "Are you sure you want to mark this person as Unauthorized and notify the CSO?",
                 "இந்த நபரை அனுமதியற்றவர் எனப் பதிவு செய்து CSO-க்குத் தெரிவிக்க விரும்புகிறீர்களா?",
               )}
-              summaryTitle={restrictName.trim() || tr("Unrecognized person", "அடையாளம் தெரியாத நபர்")}
+              summaryTitle={restrictName.trim() || tr("External Visitor", "வெளி பார்வையாளர்")}
               summaryDetail={`${restrictMobile.trim() || tr("No phone provided", "கைபேசி எண் இல்லை")} · Main Gate`}
               confirmLabel={tr("Confirm", "உறுதி செய்")}
               busy={isRecording}
@@ -3655,8 +3654,8 @@ export const sampleMockUnauthorizedRecords: LogRecord[] = [
     actionTaken: "Person denied entry",
   },
   {
-    initials: "UV",
-    name: "Unknown Visitor",
+    initials: "PD",
+    name: "Praveen D",
     id: "UNREC-4012",
     institution: "Institution B",
     department: "Not Available",
@@ -3736,15 +3735,15 @@ const logRows: LogRecord[] = [
   { initials: "AK", name: "Ananya Krishnan", id: "23ECE0721", institution: "Institution B", department: "Electronics", block: "Main Gate", time: "10:42", dateTime: "2025-06-16T10:42", event: "Entry", tone: "green", personType: "Student", category: "Internal · Institution B", accessCategory: "Authorized", year: "Year II", batch: "2023–2027", residence: "Hosteller", hostel: "Bharathi Hostel", room: "B-214", logId: "ENT-•••-4082", guard: "Arun Kumar", guardNumber: "GRD-B-0017", decision: "Authorised" },
   { initials: "AK", name: "Ananya Krishnan", id: "23ECE0721", institution: "Institution B", department: "Electronics", block: "Bharathi Hostel", time: "10:18", dateTime: "2025-06-16T10:18", event: "Entry", tone: "green", personType: "Student", category: "Hostel resident", accessCategory: "Authorized", year: "Year II", batch: "2023–2027", residence: "Hosteller", hostel: "Bharathi Hostel", room: "B-214", logId: "HST-•••-3018", guard: "Lakshmi Iyer", guardNumber: "WRD-B-0011", decision: "Authorised" },
   { initials: "ST", name: "Sneha Thomas", id: "22MEC0617", institution: "Institution B", department: "Mechanical", block: "Bharathi Hostel", time: "09:46", dateTime: "2025-06-16T09:46", event: "Exit", tone: "gray", personType: "Student", category: "Hostel resident", accessCategory: "Authorized", year: "Year III", residence: "Hosteller", hostel: "Bharathi Hostel", room: "C-108", logId: "HST-•••-3012", guard: "Lakshmi Iyer", guardNumber: "WRD-B-0011", decision: "Authorised" },
-  { initials: "UP", name: "Unrecognized person", id: "Not available", institution: "Not identified", department: "Not available", block: "Bharathi Hostel", time: "09:21", dateTime: "2025-06-16T09:21", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unrecognized hostel entry", accessCategory: "Unauthorized", residence: "Hosteller", hostel: "Bharathi Hostel", logId: "HST-DEN-•••-3009", guard: "Lakshmi Iyer", guardNumber: "WRD-B-0011", guardNotes: "Unrecognized person attempted to enter Bharathi Hostel.", entries: 1, decision: "Denied", photo: "/faces/person1_rohit_crop.jpg" },
+  { initials: "BK", name: "Bharath K", id: "Not available", institution: "Not identified", department: "Not available", block: "Bharathi Hostel", time: "09:21", dateTime: "2025-06-16T09:21", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unrecognized hostel entry", accessCategory: "Unauthorized", residence: "Hosteller", hostel: "Bharathi Hostel", logId: "HST-DEN-•••-3009", guard: "Lakshmi Iyer", guardNumber: "WRD-B-0011", guardNotes: "External visitor attempted to enter Bharathi Hostel.", entries: 1, decision: "Denied", photo: "/faces/person1_rohit_crop.jpg" },
   { initials: "RM", name: "Rahul Menon", id: "22CSE1048", institution: "Institution A", department: "Computer Science", block: "Main Gate", time: "10:28", dateTime: "2025-06-16T10:28", event: "Entry", tone: "green", personType: "Student", category: "Internal · Other institution", accessCategory: "Authorized", year: "Year III", residence: "Day scholar", transport: "College Bus", pickup: "Central Railway Station", visitPurpose: "Meeting a campus host", logId: "ENT-•••-4071", guard: "Arun Kumar", guardNumber: "GRD-B-0017", decision: "Authorised" },
   { initials: "DV", name: "Deepa Varma", id: "VIS-2048", institution: "Greenfield College", department: "Architecture", block: "Main Gate", time: "10:06", dateTime: "2025-06-16T10:06", event: "Visitor", tone: "amber", personType: "External", category: "External", accessCategory: "Visitors", logId: "VIS-•••-2048", guard: "Arun Kumar", guardNumber: "GRD-B-0017", decision: "Authorised" },
   { initials: "SK", name: "Sanjay Kumar", id: "EMP-B-1084", institution: "Institution B", department: "Mechanical", block: "Block A", time: "09:51", dateTime: "2025-06-16T09:51", event: "Exit", tone: "gray", personType: "Staff", category: "Internal · Institution B", accessCategory: "Authorized", designation: "Professor", logId: "EXT-•••-4062", guard: "Kavya Rao", guardNumber: "GRD-B-0031", decision: "Authorised" },
   { initials: "NB", name: "Nila Bose", id: "EMP-C-0912", institution: "Institution C", department: "Administration", block: "Library Block", time: "09:32", dateTime: "2025-06-16T09:32", event: "Entry", tone: "green", personType: "Staff", category: "Internal · Other institution", accessCategory: "Authorized", designation: "Administrator", logId: "ENT-•••-4055", guard: "Imran Ali", guardNumber: "GRD-B-0044", decision: "Authorised" },
   { initials: "MJ", name: "Mohit Jain", id: "21MEC0184", institution: "Institution B", department: "Mechanical", block: "Block B", time: "09:14", dateTime: "2025-06-16T09:14", event: "Entry", tone: "green", personType: "Student", category: "Internal · Institution B", accessCategory: "Authorized", year: "Year IV", residence: "Day scholar", transport: "Own Vehicle", logId: "ENT-•••-4048", guard: "Joseph Mathew", guardNumber: "GRD-B-0038", decision: "Authorised" },
-  { initials: "RG", name: "Unrecognized person", id: "Not available", institution: "Not identified", department: "Not available", block: "Main Gate", time: "08:48", dateTime: "2025-06-16T08:48", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unauthorised visitor", accessCategory: "Unauthorized", logId: "DEN-•••-4039", guard: "Arun Kumar", guardNumber: "GRD-B-0017", guardNotes: "Identity could not be verified at the Main Gate.", entries: 1, decision: "Denied", photo: "/faces/intruder_den_4039.jpg" },
-  { initials: "UP", name: "Unrecognized person", id: "Not available", institution: "Not identified", department: "Not available", block: "Gate 1 Main Entrance", time: "08:35", dateTime: "2025-06-16T08:35", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unauthorised visitor", accessCategory: "Unauthorized", logId: "DEN-•••-4042", guard: "G. Selvam", guardNumber: "SG-101", guardNotes: "Identity could not be verified at Gate 1 Main Entrance.", entries: 1, decision: "Denied", photo: "/faces/person2_sanjay_crop.jpg" },
-  { initials: "UP", name: "Unrecognized person", id: "Not available", institution: "Not identified", department: "Not available", block: "Gate 2 Hospital Entrance", time: "09:15", dateTime: "2025-06-16T09:15", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unauthorised visitor", accessCategory: "Unauthorized", logId: "DEN-•••-4050", guard: "P. Murugan", guardNumber: "SG-102", guardNotes: "Person attempted entry without valid hospital/campus credentials.", entries: 1, decision: "Denied", photo: "/faces/person3_karthik_crop.jpg" },
+  { initials: "RD", name: "Rajeshwaran D", id: "Not available", institution: "Not identified", department: "Not available", block: "Main Gate", time: "08:48", dateTime: "2025-06-16T08:48", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unauthorised visitor", accessCategory: "Unauthorized", logId: "DEN-•••-4039", guard: "Arun Kumar", guardNumber: "GRD-B-0017", guardNotes: "Identity could not be verified at the Main Gate.", entries: 1, decision: "Denied", photo: "/faces/intruder_den_4039.jpg" },
+  { initials: "SK", name: "Saravanan K", id: "Not available", institution: "Not identified", department: "Not available", block: "Gate 1 Main Entrance", time: "08:35", dateTime: "2025-06-16T08:35", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unauthorised visitor", accessCategory: "Unauthorized", logId: "DEN-•••-4042", guard: "G. Selvam", guardNumber: "SG-101", guardNotes: "Identity could not be verified at Gate 1 Main Entrance.", entries: 1, decision: "Denied", photo: "/faces/person2_sanjay_crop.jpg" },
+  { initials: "SR", name: "Surya R", id: "Not available", institution: "Not identified", department: "Not available", block: "Gate 2 Hospital Entrance", time: "09:15", dateTime: "2025-06-16T09:15", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unauthorised visitor", accessCategory: "Unauthorized", logId: "DEN-•••-4050", guard: "P. Murugan", guardNumber: "SG-102", guardNotes: "Person attempted entry without valid hospital/campus credentials.", entries: 1, decision: "Denied", photo: "/faces/person3_karthik_crop.jpg" },
 ];
 
 const assignedGuardNumbers = new Set(["GRD-B-0017", "GRD-B-0031", "GRD-B-0038", "GRD-B-0044", "GRD-B-0052", "SG-101", "SG-102", "SG-103", "SG-104", "WRD-B-0011"]);
@@ -3792,8 +3791,8 @@ function mapBackendAccessLogToRecord(item: any): LogRecord {
       )
     : undefined;
   return {
-    initials: item.name ? item.name.split(" ").map((w: string) => w[0]).join("").slice(0, 2).toUpperCase() || "UP" : "UP",
-    name: item.name || "Unrecognized person",
+    initials: item.name && !/unrecogni[sz]ed|unknown/i.test(item.name) ? item.name.split(" ").map((w: string) => w[0]).join("").slice(0, 2).toUpperCase() || "EV" : "EV",
+    name: item.name && !/unrecogni[sz]ed|unknown/i.test(item.name) ? item.name : "External Visitor",
     id: item.identifier_value || "Not available",
     institution: matchedStudent?.institute || "SRM GROUP OF INSTITUTIONS TRICHY",
     department: item.department || matchedStudent?.department || "Not available",
@@ -4042,9 +4041,8 @@ export function getUnauthorizedAction(reviews: Record<string, ReviewRecord>, row
 export function getUnauthorizedName(row: LogRecord, reviews: Record<string, ReviewRecord>): string {
   const action = getUnauthorizedReviewAction(reviews, row);
   const val = action?.full_name || row.name;
-  if (!val || !val.trim() || val.trim().toLowerCase() === "unrecognized person" || val.trim().toLowerCase() === "unknown person") {
-    if (val && val.trim()) return val.trim();
-    return "Not Available";
+  if (!val || !val.trim() || /unrecogni[sz]ed|unknown person|unknown individual/i.test(val.trim())) {
+    return "External Visitor";
   }
   return val.trim();
 }
@@ -8258,7 +8256,7 @@ function Alerts({
     (row.voiceNote ? 4 : 0) +
     (row.proofPhoto ? 3 : 0) +
     (row.phoneNumber ? 2 : 0) +
-    (row.name && row.name.toLowerCase() !== "unrecognized person" && row.name.toLowerCase() !== "unknown person" ? 2 : 0) +
+    (row.name && !/unrecogni[sz]ed|unknown person|external visitor/i.test(row.name) ? 2 : 0) +
     (row.guardNotes && !row.guardNotes.startsWith("Face does not match") ? 1 : 0);
   const alertRowsMap = new Map<string, LogRecord>();
   rawAlertRows.forEach(row => {
@@ -8460,7 +8458,7 @@ function Alerts({
   const openIncidentDialog = (nextDialog: "unauthorised" | "revoke") => {
     if (!selected) return;
     setUnauthFullName(
-      selected.name && !missingValues.includes(selected.name.trim().toLowerCase()) && selected.name !== "Unrecognized person" && selected.name !== "Unknown Person"
+      selected.name && !missingValues.includes(selected.name.trim().toLowerCase()) && !/unrecogni[sz]ed|unknown person|external visitor/i.test(selected.name)
         ? selected.name
         : ""
     );
@@ -14596,7 +14594,7 @@ export default function App() {
     const dateTimeStr = `${dateStr}T${timeStr}`;
     const randNum = Date.now().toString().slice(-4) + Math.floor(10 + Math.random() * 90);
     const logId = `DEN-•••-${randNum}`;
-    const personName = fullName?.trim() || "Unrecognized person";
+    const personName = fullName?.trim() || "External Visitor";
     const initials = fullName?.trim() ? (fullName.trim().split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase() || "UP") : "UP";
     const combinedNotes = [
       purpose?.trim() ? `Purpose of Visit: ${purpose.trim()}` : "",

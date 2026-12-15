@@ -143,7 +143,7 @@ def review_access_log(
         log_entry = AccessLog(
             record_identifier=rec_id,
             person_type="Unauthorized",
-            name=review.name or "Unrecognized Person",
+            name=review.name or "External Visitor",
             identifier_value="UNREC-FACE",
             location_block=review.location_block or "Gate 1 Main Entrance",
             guard_name=review.guard_name or "G. Selvam",
