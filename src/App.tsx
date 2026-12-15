@@ -2340,7 +2340,7 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
           />
         </>
       ) : (
-        <Button onClick={() => go("success")} icon={<Check size={17} />}>{tr(`Confirm entry into ${location}`, `${location} நுழைவை உறுதி செய்`)}</Button>
+        <Button onClick={() => go("success")} icon={<Check size={17} />}>{tr("Confirm", "உறுதி செய்")}</Button>
       )}
     </div>
   </>;
@@ -2810,7 +2810,7 @@ function UnauthorizedForm({
           />
         )}
       </div>
-      <Button onClick={handleSubmit} icon={<ShieldAlert size={17} />}>{(role === "supervisor" || role === "cso") ? tr("Unauthorized", "அனுமதியற்றது") : tr("Record & notify CSO", "பதிவு செய்து CSO-க்கு அனுப்பு")}</Button>
+      <Button onClick={handleSubmit} icon={<ShieldAlert size={17} />}>{tr("Submit", "சமர்ப்பி")}</Button>
     </div>
   </>;
 }
@@ -3442,7 +3442,7 @@ function BulkVisitorPass({ go, initialEvent, issuePasses }: { go: (screen: Scree
         <section className="bulk-event-summary"><strong>Event Summary</strong><dl><div><dt>Event</dt><dd>{eventDetails.eventName}</dd></div><div><dt>Purpose</dt><dd>{eventDetails.purpose}</dd></div><div><dt>Date Range</dt><dd>{displayVisitDate(eventDetails.fromDate)} – {displayVisitDate(eventDetails.toDate)}</dd></div><div><dt>Venue</dt><dd>{eventDetails.venue}</dd></div><div><dt>Coordinator</dt><dd>{eventDetails.coordinatorName} · {eventDetails.coordinatorNumber}</dd></div></dl></section>
         <section className="bulk-issue-panel"><div><strong>{selectedValidRecords.length} Valid Students</strong><span>{invalidRecords.length} invalid record{invalidRecords.length === 1 ? "" : "s"}</span></div><Button disabled={selectedValidRecords.length === 0} onClick={() => setConfirming(true)} icon={<TicketCheck size={17} />}>Review Confirmation</Button></section>
       </div>
-      {confirming && <div className="dialog-backdrop"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="bulk-dialog-title"><div className="dialog-icon"><TicketCheck size={23} /></div><h2 id="bulk-dialog-title">Confirm Bulk Student Entry</h2><p>No entries will be issued until you confirm.</p><div className="dialog-summary"><strong>{eventDetails.eventName}</strong><span>{eventDetails.purpose} · {eventDetails.venue}</span><span>{displayVisitDate(eventDetails.fromDate)} – {displayVisitDate(eventDetails.toDate)}</span><span>{eventDetails.coordinatorName} · {eventDetails.coordinatorNumber}</span><small>Total {records.length} · Valid {validRecords.length} · Invalid {invalidRecords.length}</small></div><div className="dialog-actions three"><Button variant="secondary" onClick={() => setConfirming(false)}>Back</Button><Button variant="danger" onClick={() => { setConfirming(false); go("visitor-pass"); }}>Cancel</Button><Button onClick={confirmIssue} disabled={issuing}>{issuing ? "Issuing..." : "Confirm and Issue Entries"}</Button></div></section></div>}
+      {confirming && <div className="dialog-backdrop"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="bulk-dialog-title"><div className="dialog-icon"><TicketCheck size={23} /></div><h2 id="bulk-dialog-title">Confirm Bulk Student Entry</h2><p>No entries will be issued until you confirm.</p><div className="dialog-summary"><strong>{eventDetails.eventName}</strong><span>{eventDetails.purpose} · {eventDetails.venue}</span><span>{displayVisitDate(eventDetails.fromDate)} – {displayVisitDate(eventDetails.toDate)}</span><span>{eventDetails.coordinatorName} · {eventDetails.coordinatorNumber}</span><small>Total {records.length} · Valid {validRecords.length} · Invalid {invalidRecords.length}</small></div><div className="dialog-actions three"><Button variant="secondary" onClick={() => setConfirming(false)}>Back</Button><Button variant="danger" onClick={() => { setConfirming(false); go("visitor-pass"); }}>Cancel</Button><Button onClick={confirmIssue} disabled={issuing}>{issuing ? "Issuing..." : "Confirm"}</Button></div></section></div>}
     </>;
   }
 
@@ -3527,7 +3527,7 @@ function VisitorPassDetails({ pass, title = "Visitor Pass Details", subtitle = "
       {(pass.status === "Cancelled" || pass.status === "Revoked") && <section className="info-card cancellation-details"><div className="card-kicker"><ShieldAlert size={15} />{pass.status === "Revoked" ? "REVOCATION DETAILS" : "CANCELLATION DETAILS"}</div><dl><div><dt>Reason</dt><dd>{pass.cancellationReason}</dd></div><div><dt>{pass.status === "Revoked" ? "Revoked On" : "Cancelled On"}</dt><dd>{pass.cancelledAt && displayPassTime(pass.cancelledAt)}</dd></div><div><dt>{pass.status === "Revoked" ? "Revoked By" : "Cancelled By"}</dt><dd>{pass.cancelledBy} · {pass.cancelledByNumber}</dd></div><div><dt>Original Issuance</dt><dd>{displayPassTime(pass.createdAt)}</dd></div></dl></section>}
       {pass.status !== "Cancelled" && pass.status !== "Revoked" && <Button variant="danger" onClick={() => setShowCancel(true)} icon={<ShieldAlert size={17} />}>Cancel Pass</Button>}
     </div>
-    {showCancel && <div className="dialog-backdrop"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="cancel-pass-title"><div className="dialog-icon danger"><ShieldAlert size={23} /></div><h2 id="cancel-pass-title">Cancel Visitor Pass</h2><p>This pass will no longer be valid for entry. Its original issuance details will remain in Records.</p><div className="dialog-summary"><strong>{pass.visitorName}</strong><span>{pass.passNumber} · {pass.eventName || pass.purpose}</span><small>Current status: {pass.status}</small></div><label className="field"><span>Cancellation Reason *</span><textarea className={reasonError ? "invalid" : ""} value={reason} onChange={event => { setReason(event.target.value); setReasonError(false); }} rows={3} placeholder="Enter the reason for cancelling this pass" />{reasonError && <small className="field-error">A cancellation reason is required.</small>}</label><div className="dialog-actions"><Button variant="secondary" onClick={() => { setShowCancel(false); setReasonError(false); }}>Keep Pass</Button><Button variant="danger" onClick={confirmCancellation}>Confirm Cancellation</Button></div></section></div>}
+    {showCancel && <div className="dialog-backdrop"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="cancel-pass-title"><div className="dialog-icon danger"><ShieldAlert size={23} /></div><h2 id="cancel-pass-title">Cancel Visitor Pass</h2><p>This pass will no longer be valid for entry. Its original issuance details will remain in Records.</p><div className="dialog-summary"><strong>{pass.visitorName}</strong><span>{pass.passNumber} · {pass.eventName || pass.purpose}</span><small>Current status: {pass.status}</small></div><label className="field"><span>Cancellation Reason *</span><textarea className={reasonError ? "invalid" : ""} value={reason} onChange={event => { setReason(event.target.value); setReasonError(false); }} rows={3} placeholder="Enter the reason for cancelling this pass" />{reasonError && <small className="field-error">A cancellation reason is required.</small>}</label><div className="dialog-actions"><Button variant="secondary" onClick={() => { setShowCancel(false); setReasonError(false); }}>Keep Pass</Button><Button variant="danger" onClick={confirmCancellation}>Confirm</Button></div></section></div>}
   </>;
 }
 
@@ -5397,7 +5397,7 @@ function Assignments({
           </div>
           <div className="dialog-actions">
             <Button variant="secondary" onClick={() => setEditing(null)}>{tr("Cancel", "ரத்து செய்")}</Button>
-            <Button onClick={() => reassign(editing)}>{tr("Confirm reassignment", "மறு ஒதுக்கீட்டை உறுதி செய்")}</Button>
+            <Button onClick={() => reassign(editing)}>{tr("Confirm", "உறுதி செய்")}</Button>
           </div>
         </section>
       </div>
@@ -7831,6 +7831,10 @@ function Audit({
   const [locationFilter, setLocationFilter] = useState("all");
   const [auditFrom, setAuditFrom] = useState("2025-06-16");
   const [auditTo, setAuditTo] = useState(() => getLocalIsoDate());
+  const [worklogDesignation, setWorklogDesignation] = useState("All designations");
+  const [scanSummaryByName, setScanSummaryByName] = useState<
+    Record<string, { authorized: number; unauthorized: number; misbehaviors: number; scans: number }>
+  >({});
   const [selectedOfficerName, setSelectedOfficerName] = useState<string | null>(null);
   const [misbehaviourReports, setMisbehaviourReports] = useState<SecurityReport[]>([]);
   const [dbUnauthorizedLogs, setDbUnauthorizedLogs] = useState<LogRecord[]>([]);
@@ -7863,6 +7867,25 @@ function Audit({
               .filter((item: any) => item.verification_status === "Unauthorized" || item.review_status === "Unauthorised")
               .map(mapBackendAccessLogToRecord)
           );
+        }
+        const summaryRes = await fetch(`${API_BASE_URL}/api/v1/access-logs/worklog-scan-summary`, { headers });
+        if (active && summaryRes.ok) {
+          const summaryData = await summaryRes.json();
+          if (Array.isArray(summaryData)) {
+            const nextSummary: Record<string, { authorized: number; unauthorized: number; misbehaviors: number; scans: number }> = {};
+            summaryData.forEach((row: any) => {
+              const key = String(row.officer_name || "").trim().toLowerCase();
+              if (key) {
+                nextSummary[key] = {
+                  authorized: Number(row.authorized || 0),
+                  unauthorized: Number(row.unauthorized || 0),
+                  misbehaviors: Number(row.misbehaviors || 0),
+                  scans: Number(row.scans || 0),
+                };
+              }
+            });
+            setScanSummaryByName(nextSummary);
+          }
         }
       } catch {
         // retain fallback local unauthorized entries
@@ -7948,10 +7971,14 @@ function Audit({
   );
 
   const worklogRows = supervisorWorklogEntries.filter(
-    item => item.date >= auditFrom && item.date <= auditTo
+    item =>
+      item.date >= auditFrom &&
+      item.date <= auditTo &&
+      (worklogDesignation === "All designations" || item.designation === worklogDesignation)
   );
 
   const totalMinutes = worklogRows.reduce((total, item) => total + item.durationMinutes, 0);
+  const activeShiftCount = worklogRows.filter(item => item.exit === "—").length;
 
   const handleFromDateChange = (val: string) => {
     setAuditFrom(val);
@@ -7972,6 +7999,7 @@ function Audit({
     setAuditTo(getLocalIsoDate());
     setRecordFilter("all");
     setLocationFilter("all");
+    setWorklogDesignation("All designations");
     setSelectedOfficerName(null);
   };
 
@@ -8079,6 +8107,19 @@ function Audit({
               </div>
             </>
           )}
+        {activeTab === "worklog" && (
+          <>
+            <div className="filter-fields single-field" style={{ marginTop: "10px" }}>
+              <Field label={tr("Designation", "பதவி")}>
+                <select value={worklogDesignation} onChange={event => setWorklogDesignation(event.target.value)}>
+                  <option value="All designations">{tr("All designations", "அனைத்துப் பதவிகளும்")}</option>
+                  <option value="Campus Supervisor">{tr("Campus Supervisor", "வளாக மேற்பார்வையாளர்")}</option>
+                  <option value="Security">{tr("Security", "பாதுகாப்பு")}</option>
+                </select>
+              </Field>
+            </div>
+          </>
+        )}
         </section>
 
         {activeTab === "misbehaviour" && (
@@ -8105,23 +8146,33 @@ function Audit({
 
         {activeTab === "worklog" && (
           <>
-            <div className="login-summary">
-              <div>
+            <div className="cso-kpi-grid three supervisor-worklog-kpis" style={{ marginBottom: "12px" }}>
+              <div className="cso-kpi-card">
+                <span className="cso-kpi-label">{tr("TOTAL USERS", "மொத்த பயனர்கள்")}</span>
                 <strong>{worklogRows.length}</strong>
-                <span>{tr("Worklog sessions", "பணிப் பதிவு அமர்வுகள்")}</span>
+                <small>{tr("Filtered shift entries", "வடிகட்டப்பட்ட ஷிஃப்ட் பதிவுகள்")}</small>
               </div>
-              <div>
+              <div className="cso-kpi-card auth">
+                <span className="cso-kpi-label">{tr("TOTAL LOGGED TIME", "மொத்த பதிவு நேரம்")}</span>
                 <strong>{formatDuration(totalMinutes)}</strong>
-                <span>{tr("Total logged time", "மொத்த பதிவு நேரம்")}</span>
+                <small>{tr("Cumulative active hours", "மொத்த செயல்பாட்டு நேரம்")}</small>
+              </div>
+              <div className="cso-kpi-card pending">
+                <span className="cso-kpi-label">{tr("ACTIVE SHIFT", "செயலில் உள்ள ஷிஃப்ட்")}</span>
+                <strong>{activeShiftCount}</strong>
+                <small>{tr("Currently active on shift", "தற்போது பணியில் உள்ளவர்கள்")}</small>
               </div>
             </div>
-            <div className="result-count">
-              <strong>{worklogRows.length} {tr("results", "முடிவுகள்")}</strong>
+            <div className="cso-entries-result-bar" style={{ marginBottom: "8px" }}>
+              <div><strong>{worklogRows.length}</strong> <span>{tr(worklogRows.length === 1 ? "worklog entry" : "worklog entries", "பணிப் பதிவுகள்")}</span></div>
+              <span>{tr("Click any officer name to view detailed sessions & scans", "விரிவான அமர்வுகள் & ஸ்கேன்களைப் பார்க்க பெயரைக் கிளிக் செய்க")}</span>
             </div>
             <SecurityWorklogTable
               rows={worklogRows}
               scans={currentLogs}
               onSelectOfficer={name => setSelectedOfficerName(name)}
+              showMisbehaviors
+              scanSummaryByName={scanSummaryByName}
             />
             {worklogRows.length === 0 && (
               <div className="empty-state">
@@ -8177,8 +8228,8 @@ function Alerts({
   const { isTamil, tr } = useLanguage();
   const currentLogs = logs ?? logRows;
   const rawAlertRows = currentLogs.filter(row => {
-    // Unauthorised notifications and records are visible to CSO, Supervisor, and Security
-    if (role !== "cso" && role !== "supervisor" && role !== "security") return false;
+    // Unauthorised notifications and records are visible across security oversight roles
+    if (!["cso", "supervisor", "security", "admin", "warden"].includes(role)) return false;
     return row.accessCategory === "Unauthorized";
   });
   const unauthScore = (row: LogRecord) =>
@@ -8218,8 +8269,8 @@ function Alerts({
   const [dialog, setDialog] = useState<"unauthorised" | "revoke" | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Security Reports state (Security, Supervisor, Manager & CSO Portals share live DB reports)
-  const isReportPortal = role === "security" || role === "supervisor" || role === "cso" || role === "manager";
+  // Security Reports state (Security, Supervisor, Manager, Admin & CSO Portals share live DB reports)
+  const isReportPortal = role === "security" || role === "supervisor" || role === "cso" || role === "manager" || role === "admin";
   const [reportsList, setReportsList] = useState<SecurityReport[]>([]);
   const [selectedReport, setSelectedReport] = useState<SecurityReport | null>(null);
   const [reportFilter, setReportFilter] = useState<"all" | "reports" | "alerts">("all");
@@ -8879,9 +8930,7 @@ function Alerts({
               >
                 {isSubmitting
                   ? tr("Confirming...", "உறுதிப்படுத்தப்படுகிறது...")
-                  : dialog === "unauthorised"
-                  ? tr("Confirm Unauthorized", "அனுமதியற்றது உறுதி செய்")
-                  : tr("Confirm Revoke", "ரத்து உறுதி செய்")}
+                  : tr("Confirm", "உறுதி செய்")}
               </Button>
             </div>
           </section>
@@ -8941,73 +8990,68 @@ function Alerts({
       />
     )}
     <div className={`page-content ${role === "cso" || role === "admin" ? "cso-web-page cso-alerts-web-page" : ""}`}>
-      {role === "admin" && (
-        <div style={{ display: "flex", gap: "8px", margin: "0 0 12px 0", overflowX: "auto" }}>
-          <button
-            type="button"
-            className={`filter-chip ${activeFilter === "all" ? "active" : ""}`}
-            onClick={() => setActiveFilter("all")}
-            style={{
-              padding: "6px 14px",
-              borderRadius: "20px",
-              border: "1px solid var(--line)",
-              background: activeFilter === "all" ? "var(--blue)" : "#fff",
-              color: activeFilter === "all" ? "#fff" : "#475569",
-              fontSize: "12px",
-              fontWeight: "600",
-            }}
-          >
-            All Notifications ({alertRows.length + requestsList.length})
-          </button>
-          <button
-            type="button"
-            className={`filter-chip ${activeFilter === "alerts" ? "active" : ""}`}
-            onClick={() => setActiveFilter("alerts")}
-            style={{
-              padding: "6px 14px",
-              borderRadius: "20px",
-              border: "1px solid var(--line)",
-              background: activeFilter === "alerts" ? "var(--blue)" : "#fff",
-              color: activeFilter === "alerts" ? "#fff" : "#475569",
-              fontSize: "12px",
-              fontWeight: "600",
-            }}
-          >
-            Security Alerts ({alertRows.length})
-          </button>
-          <button
-            type="button"
-            className={`filter-chip ${activeFilter === "requests" ? "active" : ""}`}
-            onClick={() => setActiveFilter("requests")}
-            style={{
-              padding: "6px 14px",
-              borderRadius: "20px",
-              border: "1px solid var(--line)",
-              background: activeFilter === "requests" ? "var(--blue)" : "#fff",
-              color: activeFilter === "requests" ? "#fff" : "#475569",
-              fontSize: "12px",
-              fontWeight: "600",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-            }}
-          >
-            Requests ({requestsList.length})
-            {unreadRequestCount > 0 && (
-              <span style={{
-                background: "#ef4444",
-                color: "#fff",
-                borderRadius: "10px",
-                padding: "1px 6px",
-                fontSize: "10px",
-                fontWeight: "700",
-              }}>
-                {unreadRequestCount} new
-              </span>
-            )}
-          </button>
-        </div>
-      )}
+      {role === "admin" && (() => {
+        const misbehaveCount = reportsList.filter(r => r.classification === "AUTHORISED").length;
+        const unauthReportCount = reportsList.length - misbehaveCount;
+        const totalUnauthCount = unauthReportCount + alertRows.length;
+        return (
+          <div className="alerts-filter-pills">
+            <button
+              type="button"
+              className={`filter-chip ${activeFilter === "all" && reportFilter === "all" ? "active" : ""}`}
+              onClick={() => {
+                setActiveFilter("all");
+                setReportFilter("all");
+              }}
+            >
+              All Notifications ({misbehaveCount + totalUnauthCount + requestsList.length})
+            </button>
+            <button
+              type="button"
+              className={`filter-chip ${activeFilter === "all" && reportFilter === "reports" ? "active" : ""}`}
+              onClick={() => {
+                setActiveFilter("all");
+                setReportFilter("reports");
+              }}
+            >
+              Misbehaviour ({misbehaveCount})
+            </button>
+            <button
+              type="button"
+              className={`filter-chip ${activeFilter === "all" && reportFilter === "alerts" ? "active" : ""}`}
+              onClick={() => {
+                setActiveFilter("all");
+                setReportFilter("alerts");
+              }}
+            >
+              Unauthorised ({totalUnauthCount})
+            </button>
+            <button
+              type="button"
+              className={`filter-chip ${activeFilter === "requests" ? "active" : ""}`}
+              onClick={() => {
+                setActiveFilter("requests");
+                setReportFilter("all");
+              }}
+            >
+              Requests ({requestsList.length})
+              {unreadRequestCount > 0 && (
+                <span style={{
+                  background: "#ef4444",
+                  color: "#fff",
+                  borderRadius: "10px",
+                  padding: "1px 6px",
+                  fontSize: "10px",
+                  fontWeight: "700",
+                  marginLeft: "6px",
+                }}>
+                  {unreadRequestCount} new
+                </span>
+              )}
+            </button>
+          </div>
+        );
+      })()}
 
       {role === "manager" && (
         <div style={{ display: "flex", gap: "8px", margin: "0 0 12px 0", overflowX: "auto" }}>
@@ -9086,7 +9130,7 @@ function Alerts({
         </div>
       )}
 
-      {isReportPortal && role !== "manager" && (() => {
+      {isReportPortal && role !== "manager" && role !== "admin" && (() => {
         const misbehaveCount = reportsList.filter(r => r.classification === "AUTHORISED").length;
         const unauthReportCount = reportsList.length - misbehaveCount;
         const totalUnauthCount = unauthReportCount + alertRows.length;
@@ -9125,7 +9169,7 @@ function Alerts({
 
       <div className="alert-list">
         {/* REQUEST CARDS FOR ADMIN PORTAL */}
-        {role === "admin" && activeFilter !== "alerts" && requestsList.map(req => {
+        {role === "admin" && (activeFilter === "requests" || (activeFilter === "all" && reportFilter === "all")) && requestsList.map(req => {
           const isSent = req.status === "Sent";
           return (
             <article
@@ -9166,7 +9210,7 @@ function Alerts({
         })}
 
         {/* REQUEST & REPLY CARDS FOR MANAGER PORTAL */}
-        {role === "manager" && activeFilter !== "alerts" && requestsList.map(req => {
+        {role === "manager" && (activeFilter === "requests" || (activeFilter === "all" && reportFilter === "all")) && requestsList.map(req => {
           const isReplied = req.status === "Replied";
           return (
             <article

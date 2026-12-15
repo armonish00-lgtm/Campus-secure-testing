@@ -659,7 +659,7 @@ export function ReportFormModal({
               </button>
               <button type="submit" className="btn btn-report-red" disabled={isSubmitting || (classification === "AUTHORISED" && lookupLoading)}>
                 <Send size={15} />
-                {isSubmitting ? tr("Submitting...", "சமர்ப்பிக்கப்படுகிறது...") : tr("Submit Report", "அறிக்கை சமர்ப்பி")}
+                {isSubmitting ? tr("Submitting...", "சமர்ப்பிக்கப்படுகிறது...") : tr("Submit", "சமர்ப்பி")}
               </button>
             </div>
           </form>
@@ -1037,11 +1037,7 @@ export function ReportDetailModal({
                 >
                   {isSubmitting
                     ? tr("Saving...", "சேமிக்கப்படுகிறது...")
-                    : actionMode === "escalate"
-                    ? tr("Confirm Escalate to CSO", "CSO-வுக்கு மேல்முறையீட்டை உறுதி செய்")
-                    : actionMode === "action"
-                    ? tr("Confirm Report", "அறிக்கையை உறுதி செய்")
-                    : tr("Confirm Revoke", "ரத்தை உறுதி செய்")}
+                    : tr("Confirm", "உறுதி செய்")}
                 </button>
               </div>
             </div>
