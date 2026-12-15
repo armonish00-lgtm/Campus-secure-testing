@@ -1105,6 +1105,7 @@ export function ReportAlertCard({
 }) {
   const { isTamil, tr } = useLanguage();
   const isClosed = report.status === "REVOKED" || report.status === "ACTION TAKEN";
+  const isMisbehave = report.classification === "AUTHORISED";
   const tone = reportStatusTone(report.status);
   const previewText =
     report.cso_comments?.trim() ||
@@ -1115,7 +1116,7 @@ export function ReportAlertCard({
 
   return (
     <article
-      className={`alert-card misbehave-theme high ${isClosed ? "muted" : "unread"}`}
+      className={`alert-card ${isMisbehave ? "misbehave-theme high" : "unauthorized-theme"} ${isClosed ? "muted" : "unread"}`}
       onClick={() => onOpen(report)}
       style={{ cursor: "pointer" }}
     >

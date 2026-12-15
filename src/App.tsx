@@ -2621,7 +2621,7 @@ function UnrecognizedResult({
               )}
               summaryTitle={restrictName.trim() || tr("Unrecognized person", "அடையாளம் தெரியாத நபர்")}
               summaryDetail={`${restrictMobile.trim() || tr("No phone provided", "கைபேசி எண் இல்லை")} · Main Gate`}
-              confirmLabel={tr("Confirm Unauthorized", "அனுமதியற்றவர் உறுதி செய்")}
+              confirmLabel={tr("Confirm", "உறுதி செய்")}
               busy={isRecording}
               onCancel={() => setPendingConfirmUnauthorized(false)}
               onConfirm={() => {
@@ -8177,8 +8177,8 @@ function Alerts({
   const { isTamil, tr } = useLanguage();
   const currentLogs = logs ?? logRows;
   const alertRows = currentLogs.filter(row => {
-    // Unauthorised notifications and records are visible to CSO and Supervisor
-    if (role !== "cso" && role !== "supervisor") return false;
+    // Unauthorised notifications and records are visible to CSO, Supervisor, and Security
+    if (role !== "cso" && role !== "supervisor" && role !== "security") return false;
     return row.accessCategory === "Unauthorized";
   });
   const [readKeys, setReadKeys] = useState<string[]>([]);
@@ -9057,33 +9057,38 @@ function Alerts({
         </div>
       )}
 
-      {isReportPortal && role !== "manager" && (
-        <div className="alerts-filter-pills">
-          <button
-            type="button"
-            className={`filter-chip ${reportFilter === "all" ? "active" : ""}`}
-            onClick={() => setReportFilter("all")}
-          >
-            {tr(`All (${reportsList.length + alertRows.length})`, `அனைத்தும் (${reportsList.length + alertRows.length})`)}
-          </button>
-          <button
-            type="button"
-            className={`filter-chip ${reportFilter === "reports" ? "active" : ""}`}
-            onClick={() => setReportFilter("reports")}
-          >
-            {tr(`Misbehaviour (${reportsList.length})`, `தவறான நடத்தை (${reportsList.length})`)}
-          </button>
-          {(role === "cso" || role === "supervisor") && (
+      {isReportPortal && role !== "manager" && (() => {
+        const misbehaveCount = reportsList.filter(r => r.classification === "AUTHORISED").length;
+        const unauthReportCount = reportsList.length - misbehaveCount;
+        const totalUnauthCount = unauthReportCount + alertRows.length;
+        return (
+          <div className="alerts-filter-pills">
             <button
               type="button"
-              className={`filter-chip ${reportFilter === "alerts" ? "active" : ""}`}
-              onClick={() => setReportFilter("alerts")}
+              className={`filter-chip ${reportFilter === "all" ? "active" : ""}`}
+              onClick={() => setReportFilter("all")}
             >
-              {tr(`Unauthorised (${alertRows.length})`, `அனுமதியற்றவை (${alertRows.length})`)}
+              {tr(`All (${misbehaveCount + totalUnauthCount})`, `அனைத்தும் (${misbehaveCount + totalUnauthCount})`)}
             </button>
-          )}
-        </div>
-      )}
+            <button
+              type="button"
+              className={`filter-chip ${reportFilter === "reports" ? "active" : ""}`}
+              onClick={() => setReportFilter("reports")}
+            >
+              {tr(`Misbehaviour (${misbehaveCount})`, `தவறான நடத்தை (${misbehaveCount})`)}
+            </button>
+            {(role === "cso" || role === "supervisor" || role === "security") && (
+              <button
+                type="button"
+                className={`filter-chip ${reportFilter === "alerts" ? "active" : ""}`}
+                onClick={() => setReportFilter("alerts")}
+              >
+                {tr(`Unauthorised (${totalUnauthCount})`, `அனுமதியற்றவை (${totalUnauthCount})`)}
+              </button>
+            )}
+          </div>
+        );
+      })()}
 
       {(role === "cso" || role === "supervisor") && (
         <div className="notification-legend"><span><i />{tr("Unread", "படிக்காதவை")}</span><strong>{alertRows.filter(row => reviewFor(reviews, row).status === "Pending Verification").length} {tr("pending verification", "சரிபார்ப்பு நிலுவையில்")}</strong></div>
@@ -9180,14 +9185,27 @@ function Alerts({
           );
         })}
 
-        {/* SUBMITTED SECURITY REPORTS (DIRECT CSO, MANAGER & SUPERVISOR ROUTING) */}
-        {isReportPortal && activeFilter !== "requests" && reportFilter !== "alerts" && reportsList.map(report => (
-          <ReportAlertCard
-            key={report.report_id}
-            report={report}
-            onOpen={(item) => setSelectedReport(item)}
-          />
-        ))}
+        {/* SUBMITTED MISBEHAVE REPORTS AT TOP (RED) */}
+        {isReportPortal && activeFilter !== "requests" && reportFilter !== "alerts" && reportsList
+          .filter(report => report.classification === "AUTHORISED")
+          .map(report => (
+            <ReportAlertCard
+              key={report.report_id}
+              report={report}
+              onOpen={(item) => setSelectedReport(item)}
+            />
+          ))}
+
+        {/* SUBMITTED UNAUTHORISED REPORTS BELOW MISBEHAVE (YELLOW) */}
+        {isReportPortal && activeFilter !== "requests" && reportFilter !== "reports" && reportsList
+          .filter(report => report.classification !== "AUTHORISED")
+          .map(report => (
+            <ReportAlertCard
+              key={report.report_id}
+              report={report}
+              onOpen={(item) => setSelectedReport(item)}
+            />
+          ))}
 
         {/* SECURITY ALERTS */}
         {activeFilter !== "requests" && (!isReportPortal || reportFilter !== "reports") && alertOrder.map(key => alertRows.find(row => recordKey(row) === key)).filter((row): row is LogRecord => Boolean(row)).map(row => {
