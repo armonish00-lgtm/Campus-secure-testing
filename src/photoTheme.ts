@@ -12,12 +12,12 @@ export function resolvePhotoDeviationCategory(opts: {
 
   const transportVal = (opts.transportationType || opts.transport || "").trim().toLowerCase();
   const hasBusRoute = Boolean(opts.routeNumber && opts.routeNumber.trim());
-  if (transportVal === "college bus" || transportVal === "transport" || hasBusRoute) {
+  if (transportVal === "college bus" || transportVal === "transport" || transportVal === "transporter" || hasBusRoute) {
     return "transport";
   }
 
   const acc = (opts.accommodationType || opts.residence || "").trim().toLowerCase();
-  if (acc === "hosteller" || acc === "hostel") {
+  if (acc === "hosteller" || acc === "hosteler" || acc === "hostel") {
     return "hosteller";
   }
   if (acc === "day scholar" || acc === "dayscholar" || acc === "pg") {
