@@ -7143,8 +7143,8 @@ function CreateGuard({
       <div className="form-section-title"><span>1</span><div><strong>{tr("Select user role", "பயனர் பதவியைத் தேர்ந்தெடுக்கவும்")}</strong></div></div>
       <div className="form-stack guard-form" style={{ marginBottom: "14px" }}>
         <label className="field" style={{ gridColumn: "1 / -1" }}>
-          <span>{tr("Account type", "கணக்கு வகை")} <b>*</b></span>
-          <div className="report-classification-row" role="group" aria-label={tr("Account type", "கணக்கு வகை")}>
+          <span>{tr("Employment Type", "வேலை வகை")} <b>*</b></span>
+          <div className="report-classification-row" role="group" aria-label={tr("Employment Type", "வேலை வகை")}>
             <button
               type="button"
               className={`report-class-pill ${selectedType === "security" ? "active auth" : ""}`}
@@ -7575,13 +7575,16 @@ function UnauthorizedEntryDetailModal({
   reviews,
   onClose,
   isCsoEntries = false,
+  isCsoPortal = false,
 }: {
   row: LogRecord;
   reviews: Record<string, ReviewRecord>;
   onClose: () => void;
   isCsoEntries?: boolean;
+  isCsoPortal?: boolean;
 }) {
   const { isTamil, tr } = useLanguage();
+  const showCsoActionLabel = isCsoPortal || isCsoEntries;
   const rev = reviewFor(reviews, row);
   const dec = getDecisionDetails(reviews, row);
   const purposeVal = getUnauthorizedPurpose(row, reviews);
@@ -7702,7 +7705,11 @@ function UnauthorizedEntryDetailModal({
 
             {notesText && (
               <div className="report-sub-block">
-                <span className="report-sub-label">{tr("Notes / Report", "குறிப்புகள் / அறிக்கை")}</span>
+                <span className="report-sub-label">
+                  {showCsoActionLabel
+                    ? tr("Notes / Action Taken", "குறிப்புகள் / எடுக்கப்பட்ட நடவடிக்கை")
+                    : tr("Notes / Report", "குறிப்புகள் / அறிக்கை")}
+                </span>
                 <p className="report-comment-text">{notesText}</p>
               </div>
             )}
@@ -8199,6 +8206,7 @@ function Audit({
         <UnauthorizedEntryDetailModal
           row={selectedAccessRow}
           reviews={reviews}
+          isCsoPortal={scope === "cso"}
           onClose={() => setSelectedAccessRow(null)}
         />
       )}
@@ -8474,7 +8482,10 @@ function Alerts({
       errors.purpose = tr("Purpose is required.", "நோக்கம் கட்டாயம்.");
     }
     if (!actionTaken.trim()) {
-      errors.actionTaken = tr("Report is required.", "அறிக்கை கட்டாயம்.");
+      errors.actionTaken =
+        role === "cso"
+          ? tr("Action Taken is required.", "எடுக்கப்பட்ட நடவடிக்கை கட்டாயம்.")
+          : tr("Report is required.", "அறிக்கை கட்டாயம்.");
     }
 
     if (Object.keys(errors).length > 0) {
@@ -8785,7 +8796,7 @@ function Alerts({
                 {latestUnauth.purpose && <div><dt>{tr("Purpose", "நோக்கம்")}</dt><dd>{latestUnauth.purpose}</dd></div>}
                 <div><dt>{tr("Incident location", "சம்பவ இடம்")}</dt><dd>{latestUnauth.location || selected.block}</dd></div>
                 <div><dt>{tr("Incident date & time", "சம்பவ தேதி & நேரம்")}</dt><dd>{latestUnauth.incident_datetime ? latestUnauth.incident_datetime.replace("T", " ") : selected.dateTime.replace("T", " ")}</dd></div>
-                <div><dt>{tr("Report", "அறிக்கை")}</dt><dd>{latestUnauth.action_taken || latestUnauth.reason}</dd></div>
+                <div><dt>{role === "cso" ? tr("Action Taken", "எடுக்கப்பட்ட நடவடிக்கை") : tr("Report", "அறிக்கை")}</dt><dd>{latestUnauth.action_taken || latestUnauth.reason}</dd></div>
                 <div><dt>{tr("Decision recorded by", "முடிவைப் பதிவு செய்தவர்")}</dt><dd>{latestUnauth.actor} · {latestUnauth.actorNumber}</dd></div>
               </dl>
             </section>
@@ -8898,7 +8909,7 @@ function Alerts({
               </label>
 
               <label className="field">
-                <span>{tr("Report", "அறிக்கை")} *</span>
+                <span>{role === "cso" ? tr("Action Taken", "எடுக்கப்பட்ட நடவடிக்கை") : tr("Report", "அறிக்கை")} *</span>
                 <VoiceCommentField
                   fieldId={`alert-action-taken-${recordKey(selected)}`}
                   value={actionTaken}
@@ -8907,7 +8918,11 @@ function Alerts({
                     if (val.trim()) setFormErrors(prev => ({ ...prev, actionTaken: "" }));
                   }}
                   rows={2}
-                  placeholder={tr("Enter the report...", "அறிக்கையை உள்ளிடவும்...")}
+                  placeholder={
+                    role === "cso"
+                      ? tr("Enter the action taken...", "எடுக்கப்பட்ட நடவடிக்கையை உள்ளிடவும்...")
+                      : tr("Enter the report...", "அறிக்கையை உள்ளிடவும்...")
+                  }
                 />
                 {formErrors.actionTaken && <small className="field-error">{formErrors.actionTaken}</small>}
               </label>
@@ -10604,6 +10619,7 @@ function CsoOverviewDashboard({
         <UnauthorizedEntryDetailModal
           row={selectedAccessRow}
           reviews={reviews}
+          isCsoPortal
           onClose={() => setSelectedAccessRow(null)}
         />
       )}
