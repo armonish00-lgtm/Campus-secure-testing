@@ -11,7 +11,15 @@ def log_access_event(
     db: Session,
     log_data: AccessLogCreate,
 ) -> AccessLog:
-    if not log_data.record_identifier:
+    if log_data.record_identifier:
+        existing = (
+            db.query(AccessLog)
+            .filter(AccessLog.record_identifier == log_data.record_identifier)
+            .first()
+        )
+        if existing:
+            return existing
+    else:
         now_str = datetime.now().strftime("%Y%m%d%H%M%S")
         suffix = uuid.uuid4().hex[:4].upper()
         prefix = "ENT" if log_data.verification_status == "Authorized" else "SEC"

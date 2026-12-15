@@ -598,23 +598,6 @@ def verify_face_endpoint(
         )
 
     elif decision == "UNCERTAIN_REVIEW" and best_candidate:
-        # Flag for supervisor review
-        log_access_event(
-            db,
-            AccessLogCreate(
-                person_type="Unauthorized",
-                name=f"Possible: {best_candidate['name']}",
-                identifier_value=best_candidate["identifier"],
-                department=best_candidate["department"],
-                location_block=req.location_block,
-                guard_name=guard_display_name,
-                event_type="ENTRY",
-                verification_method="Face Recognition",
-                verification_status="Flagged",
-                review_status="Pending Verification",
-                flag_reason=f"Similarity score {score} falls in uncertain threshold (0.50 - {settings.FACE_MATCH_THRESHOLD})",
-            ),
-        )
         return FaceVerifyResponse(
             success=False,
             is_recognized=False,
@@ -624,11 +607,11 @@ def verify_face_endpoint(
             candidate_scores=candidate_scores,
             landmarks=landmarks,
             liveness_details=LivenessCheckResult(**liveness_res),
-            message="Low confidence similarity. Logged for supervisor verification.",
+            message="Low confidence similarity. Awaiting officer verification or confirmation.",
         )
 
     else:
-        # Unrecognized face (below threshold)
+        # Unrecognized face (below threshold): capture preview image only; record is written once officer confirms
         intruder_photo_url = None
         if probe_img is not None:
             ts_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
@@ -646,23 +629,6 @@ def verify_face_endpoint(
             cv2.imwrite(public_path, probe_img)
             intruder_photo_url = f"/faces/captured/{filename}"
 
-        logged = log_access_event(
-            db,
-            AccessLogCreate(
-                person_type="Unauthorized",
-                name="Unrecognized Person",
-                identifier_value="UNREC-FACE",
-                department="N/A",
-                location_block=req.location_block,
-                guard_name=guard_display_name,
-                event_type="ENTRY",
-                verification_method="Face Recognition",
-                verification_status="Unauthorized",
-                review_status="Pending Verification",
-                flag_reason=f"Face does not match any enrolled record above {int(settings.FACE_MATCH_THRESHOLD * 100)}% threshold",
-                snapshot_url=intruder_photo_url,
-            ),
-        )
         return FaceVerifyResponse(
             success=False,
             is_recognized=False,
@@ -673,7 +639,6 @@ def verify_face_endpoint(
             landmarks=landmarks,
             liveness_details=LivenessCheckResult(**liveness_res),
             snapshot_url=intruder_photo_url,
-            log_id=logged.record_identifier,
             message=f"Face not recognized in institution database. All scores below {int(settings.FACE_MATCH_THRESHOLD * 100)}% threshold.",
         )
 

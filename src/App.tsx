@@ -8176,11 +8176,34 @@ function Alerts({
 }) {
   const { isTamil, tr } = useLanguage();
   const currentLogs = logs ?? logRows;
-  const alertRows = currentLogs.filter(row => {
+  const rawAlertRows = currentLogs.filter(row => {
     // Unauthorised notifications and records are visible to CSO, Supervisor, and Security
     if (role !== "cso" && role !== "supervisor" && role !== "security") return false;
     return row.accessCategory === "Unauthorized";
   });
+  const unauthScore = (row: LogRecord) =>
+    (row.voiceNote ? 4 : 0) +
+    (row.proofPhoto ? 3 : 0) +
+    (row.phoneNumber ? 2 : 0) +
+    (row.name && row.name.toLowerCase() !== "unrecognized person" && row.name.toLowerCase() !== "unknown person" ? 2 : 0) +
+    (row.guardNotes && !row.guardNotes.startsWith("Face does not match") ? 1 : 0);
+  const alertRowsMap = new Map<string, LogRecord>();
+  rawAlertRows.forEach(row => {
+    const captureSig = row.photo && (row.photo.includes("/faces/captured/") || row.photo.startsWith("data:image/"))
+      ? `photo:${row.photo.trim()}`
+      : `key:${recordKey(row)}`;
+    const existing = alertRowsMap.get(captureSig);
+    if (!existing) {
+      alertRowsMap.set(captureSig, row);
+    } else {
+      const existingScore = unauthScore(existing);
+      const nextScore = unauthScore(row);
+      if (nextScore > existingScore || (nextScore === existingScore && (row.dateTime || "") > (existing.dateTime || ""))) {
+        alertRowsMap.set(captureSig, row);
+      }
+    }
+  });
+  const alertRows = Array.from(alertRowsMap.values());
   const [readKeys, setReadKeys] = useState<string[]>([]);
   const [alertOrder, setAlertOrder] = useState(() => alertRows.map(recordKey));
   useEffect(() => {
@@ -8215,10 +8238,16 @@ function Alerts({
       fetchReports()
         .then(data => {
           if (Array.isArray(data)) {
+            const seenIds = new Set<string>();
+            const deduped = data.filter(r => {
+              if (!r?.report_id || seenIds.has(r.report_id)) return false;
+              seenIds.add(r.report_id);
+              return true;
+            });
             if (role === "manager") {
-              setReportsList(data.filter(r => r.classification === "AUTHORISED"));
+              setReportsList(deduped.filter(r => r.classification === "AUTHORISED"));
             } else {
-              setReportsList(data);
+              setReportsList(deduped);
             }
           }
         })
@@ -9185,113 +9214,172 @@ function Alerts({
           );
         })}
 
-        {/* SUBMITTED MISBEHAVE REPORTS AT TOP (RED) */}
-        {isReportPortal && activeFilter !== "requests" && reportFilter !== "alerts" && reportsList
-          .filter(report => report.classification === "AUTHORISED")
-          .map(report => (
-            <ReportAlertCard
-              key={report.report_id}
-              report={report}
-              onOpen={(item) => setSelectedReport(item)}
-            />
-          ))}
+        {/* UNIFIED ORDERED FEED: PENDING CASES AT TOP (MISBEHAVE RED -> UNAUTHORISED YELLOW), COMPLETED BELOW */}
+        {activeFilter !== "requests" && (() => {
+          type FeedEntry =
+            | {
+                kind: "report";
+                key: string;
+                report: SecurityReport;
+                isPending: boolean;
+                statusRank: number;
+                isMisbehave: boolean;
+                ts: number;
+              }
+            | {
+                kind: "log";
+                key: string;
+                row: LogRecord;
+                isPending: boolean;
+                statusRank: number;
+                isMisbehave: boolean;
+                ts: number;
+              };
 
-        {/* SUBMITTED UNAUTHORISED REPORTS BELOW MISBEHAVE (YELLOW) */}
-        {isReportPortal && activeFilter !== "requests" && reportFilter !== "reports" && reportsList
-          .filter(report => report.classification !== "AUTHORISED")
-          .map(report => (
-            <ReportAlertCard
-              key={report.report_id}
-              report={report}
-              onOpen={(item) => setSelectedReport(item)}
-            />
-          ))}
+          const entries: FeedEntry[] = [];
 
-        {/* SECURITY ALERTS */}
-        {activeFilter !== "requests" && (!isReportPortal || reportFilter !== "reports") && alertOrder.map(key => alertRows.find(row => recordKey(row) === key)).filter((row): row is LogRecord => Boolean(row)).map(row => {
-          const review = reviewFor(reviews, row);
-          const unread = !readKeys.includes(recordKey(row));
-          const notificationType = role === "warden"
-            ? tr("Unrecognized Hostel Entry", "அடையாளம் தெரியாத விடுதி நுழைவு")
-            : review.status === "Verified"
-            ? tr("Verification Completed", "சரிபார்ப்பு முடிந்தது")
-            : review.status === "Unauthorised"
-            ? tr("Marked Unauthorised", "அனுமதியற்றது எனக் குறிக்கப்பட்டது")
-            : review.status === "Revoked"
-            ? tr("Unauthorized Decision Revoked", "அனுமதியற்ற முடிவு ரத்து செய்யப்பட்டது")
-            : tr(`${row.accessCategory} Event Alert`, `${translateStatusText(isTamil, row.accessCategory)} நிகழ்வு எச்சரிக்கை`);
-          const hasPhoto = Boolean(row.photo);
-          return (
-            <article
-              key={recordKey(row)}
-              className={`alert-card unauthorized-theme ${unread ? "unread" : "muted"} ${hasPhoto ? "with-intruder-photo" : ""}`}
-              onClick={() => openAlert(row)}
-            >
-              {hasPhoto ? (
-                <div className="alert-intruder-col photo-ring-unauthorised">
-                  <img
-                    src={row.photo}
-                    alt="Captured Intruder"
-                    className="alert-intruder-photo"
-                    onError={e => {
-                      const img = e.currentTarget as HTMLImageElement;
-                      img.style.display = "none";
-                    }}
-                  />
-                </div>
-              ) : (
-                <div className="alert-symbol blue-bg">
-                  {row.accessCategory === "Authorized" ? <ShieldCheck size={20} /> : <ShieldAlert size={20} />}
-                </div>
-              )}
-              <div className="alert-card-body">
-                <div className="alert-heading-row">
-                  {hasPhoto && (
-                    <div className="alert-symbol-mini blue-bg">
-                      {row.accessCategory === "Authorized" ? <ShieldCheck size={12} /> : <ShieldAlert size={12} />}
-                    </div>
-                  )}
-                  <span>{notificationType.toUpperCase()}</span>
-                </div>
-                <h3>{row.name}</h3>
-                <p>{translateStatusText(isTamil, row.personType)} · {row.guard} ({row.guardNumber})</p>
-                <div className="notification-location">
-                  <MapPin size={12} />{row.block} — {["Not identified", "Not available"].includes(row.institution) ? "Institution B" : row.institution}
-                </div>
-                <div className="alert-meta">
-                  <b>{row.dateTime.replace("T", " ")}</b>
-                  <Status tone={reviewTone(review.status)}>{translateStatusText(isTamil, review.status)}</Status>
-                  {deleteLog && (
-                    <button
-                      type="button"
-                      title={tr("Remove alert", "எச்சரிக்கையை நீக்கு")}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        deleteLog(row);
+          if (isReportPortal) {
+            reportsList.forEach(report => {
+              const isMisbehave = report.classification === "AUTHORISED";
+              if (reportFilter === "alerts" && isMisbehave) return;
+              if (reportFilter === "reports" && !isMisbehave) return;
+              const isClosed = report.status === "ACTION TAKEN" || report.status === "REVOKED";
+              const statusRank = report.status === "PENDING REVIEW" ? 0 : !isClosed ? 1 : 2;
+              const parsedTs = Date.parse(report.created_at || "") || 0;
+              entries.push({
+                kind: "report",
+                key: `report-${report.report_id}`,
+                report,
+                isPending: !isClosed,
+                statusRank,
+                isMisbehave,
+                ts: parsedTs,
+              });
+            });
+          }
+
+          if (!isReportPortal || reportFilter !== "reports") {
+            alertOrder
+              .map(key => alertRows.find(row => recordKey(row) === key))
+              .filter((row): row is LogRecord => Boolean(row))
+              .forEach(row => {
+                const rev = reviewFor(reviews, row);
+                const isPending = rev.status === "Pending Verification";
+                const parsedTs = Date.parse((row.dateTime || "").replace(" ", "T")) || 0;
+                entries.push({
+                  kind: "log",
+                  key: `log-${recordKey(row)}`,
+                  row,
+                  isPending,
+                  statusRank: isPending ? 0 : 2,
+                  isMisbehave: false,
+                  ts: parsedTs,
+                });
+              });
+          }
+
+          entries.sort((a, b) => {
+            if (a.isPending !== b.isPending) return a.isPending ? -1 : 1;
+            if (a.isMisbehave !== b.isMisbehave) return a.isMisbehave ? -1 : 1;
+            if (a.statusRank !== b.statusRank) return a.statusRank - b.statusRank;
+            return b.ts - a.ts;
+          });
+
+          return entries.map(entry => {
+            if (entry.kind === "report") {
+              return (
+                <ReportAlertCard
+                  key={entry.key}
+                  report={entry.report}
+                  onOpen={(item) => setSelectedReport(item)}
+                />
+              );
+            }
+            const row = entry.row;
+            const review = reviewFor(reviews, row);
+            const unread = !readKeys.includes(recordKey(row));
+            const notificationType = role === "warden"
+              ? tr("Unrecognized Hostel Entry", "அடையாளம் தெரியாத விடுதி நுழைவு")
+              : review.status === "Verified"
+              ? tr("Verification Completed", "சரிபார்ப்பு முடிந்தது")
+              : review.status === "Unauthorised"
+              ? tr("Marked Unauthorised", "அனுமதியற்றது எனக் குறிக்கப்பட்டது")
+              : review.status === "Revoked"
+              ? tr("Unauthorized Decision Revoked", "அனுமதியற்ற முடிவு ரத்து செய்யப்பட்டது")
+              : tr(`${row.accessCategory} Event Alert`, `${translateStatusText(isTamil, row.accessCategory)} நிகழ்வு எச்சரிக்கை`);
+            const hasPhoto = Boolean(row.photo);
+            return (
+              <article
+                key={entry.key}
+                className={`alert-card unauthorized-theme ${unread && entry.isPending ? "unread" : "muted"} ${hasPhoto ? "with-intruder-photo" : ""}`}
+                onClick={() => openAlert(row)}
+              >
+                {hasPhoto ? (
+                  <div className="alert-intruder-col photo-ring-unauthorised">
+                    <img
+                      src={row.photo}
+                      alt="Captured Intruder"
+                      className="alert-intruder-photo"
+                      onError={e => {
+                        const img = e.currentTarget as HTMLImageElement;
+                        img.style.display = "none";
                       }}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: '#ef4444',
-                        cursor: 'pointer',
-                        padding: '4px',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        borderRadius: '4px',
-                      }}
-                    >
-                      <Trash2 size={14} />
+                    />
+                  </div>
+                ) : (
+                  <div className="alert-symbol blue-bg">
+                    {row.accessCategory === "Authorized" ? <ShieldCheck size={20} /> : <ShieldAlert size={20} />}
+                  </div>
+                )}
+                <div className="alert-card-body">
+                  <div className="alert-heading-row">
+                    {hasPhoto && (
+                      <div className="alert-symbol-mini blue-bg">
+                        {row.accessCategory === "Authorized" ? <ShieldCheck size={12} /> : <ShieldAlert size={12} />}
+                      </div>
+                    )}
+                    <span>{notificationType.toUpperCase()}</span>
+                  </div>
+                  <h3>{row.name}</h3>
+                  <p>{translateStatusText(isTamil, row.personType)} · {row.guard} ({row.guardNumber})</p>
+                  <div className="notification-location">
+                    <MapPin size={12} />{row.block} — {["Not identified", "Not available"].includes(row.institution) ? "Institution B" : row.institution}
+                  </div>
+                  <div className="alert-meta">
+                    <b>{row.dateTime.replace("T", " ")}</b>
+                    <Status tone={reviewTone(review.status)}>{translateStatusText(isTamil, review.status)}</Status>
+                    {deleteLog && (
+                      <button
+                        type="button"
+                        title={tr("Remove alert", "எச்சரிக்கையை நீக்கு")}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          deleteLog(row);
+                        }}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: '#ef4444',
+                          cursor: 'pointer',
+                          padding: '4px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderRadius: '4px',
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                    <button onClick={(event) => { event.stopPropagation(); openAlert(row); }}>
+                      {tr("Open", "திற")}<ChevronRight size={13} />
                     </button>
-                  )}
-                  <button onClick={(event) => { event.stopPropagation(); openAlert(row); }}>
-                    {tr("Open", "திற")}<ChevronRight size={13} />
-                  </button>
+                  </div>
                 </div>
-              </div>
-            </article>
-          );
-        })}
+              </article>
+            );
+          });
+        })()}
         {role === "cso" && (!isReportPortal || reportFilter !== "reports") && <article className="alert-card muted" onClick={() => setReadKeys(current => current.includes("location-alert") ? current : [...current, "location-alert"])}><div className="alert-symbol amber-bg"><MapPin size={20} /></div><div><span>{tr("LOCATION ACCESS ALERT", "இட அணுகல் எச்சரிக்கை")}</span><h3>{tr("Device location unavailable", "சாதன இருப்பிடம் கிடைக்கவில்லை")}</h3><p>{tr("Live device location permission is unavailable. Recorded gate locations remain available in logs.", "நேரலை சாதன இருப்பிட அனுமதி இல்லை. பதிவு செய்யப்பட்ட வாயில் இடங்கள் பதிவுகளில் உள்ளன.")}</p><div className="notification-location"><MapPin size={12} />Main Gate — Institution B</div><div className="alert-meta"><b>2025-06-16 10:45</b><Status tone="amber">{tr("Permission unavailable", "அனுமதி இல்லை")}</Status></div></div></article>}
       </div>
     </div>
@@ -14530,13 +14618,7 @@ export default function App() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(postPayload),
-    }).catch(() => {
-      fetch(`${API_BASE_URL}/api/v1/access-logs/unauthorized`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(postPayload),
-      }).catch(err => console.warn("Background log save to API failed:", err));
-    });
+    }).catch(err => console.warn("Background log save to API failed:", err));
   };
   const [authorizedFaces, setAuthorizedFaces] = useState<AuthorizedFaceProfile[]>([]);
   const [visitorPasses, setVisitorPasses] = useState<VisitorPass[]>(initialVisitorPasses);
@@ -14577,7 +14659,25 @@ export default function App() {
           });
           const apiKeys = new Set(hydratedMapped.map(recordKey));
           const preservedLocal = prevLogs.filter(local => !apiKeys.has(recordKey(local)));
-          return [...hydratedMapped, ...preservedLocal];
+          const combined = [...hydratedMapped, ...preservedLocal];
+          const seenCaptured = new Map<string, number>();
+          const result: LogRecord[] = [];
+          combined.forEach(item => {
+            if (item.accessCategory === "Unauthorized" && item.photo && (item.photo.includes("/faces/captured/") || item.photo.startsWith("data:image/"))) {
+              const sig = item.photo.trim();
+              const prevIdx = seenCaptured.get(sig);
+              const score = (item.voiceNote ? 4 : 0) + (item.proofPhoto ? 3 : 0) + (item.phoneNumber ? 2 : 0) + (item.guardNotes && !item.guardNotes.startsWith("Face does not match") ? 1 : 0);
+              if (prevIdx !== undefined) {
+                const prevItem = result[prevIdx];
+                const prevScore = (prevItem.voiceNote ? 4 : 0) + (prevItem.proofPhoto ? 3 : 0) + (prevItem.phoneNumber ? 2 : 0) + (prevItem.guardNotes && !prevItem.guardNotes.startsWith("Face does not match") ? 1 : 0);
+                if (score > prevScore) result[prevIdx] = item;
+                return;
+              }
+              seenCaptured.set(sig, result.length);
+            }
+            result.push(item);
+          });
+          return result;
         });
         setReviews(prevReviews => {
           const next = { ...prevReviews };
@@ -14657,49 +14757,7 @@ export default function App() {
       return;
     }
 
-    // Unrecognized face (e.g. arbitrary live webcam scan with no matching enrolled embedding)
-    if (capturedImage) {
-      const now = new Date();
-      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-      const dateStr = getLocalIsoDate(now);
-      const dateTimeStr = `${dateStr}T${timeStr}`;
-      const randNum = Math.floor(1000 + Math.random() * 9000);
-      const logId = `DEN-•••-${randNum}`;
-
-      const newUnrecRecord: LogRecord = {
-        initials: "UP",
-        name: "Unrecognized person",
-        id: "Not available",
-        institution: "SRM GROUP OF INSTITUTIONS TRICHY",
-        department: "Not available",
-        block: role === "warden" ? "Bharathi Hostel" : role === "staff" ? "Block A" : role === "cso" ? "Institution A" : role === "supervisor" ? "Institution B Campus" : "Main Gate",
-        time: timeStr,
-        dateTime: dateTimeStr,
-        event: "Denied",
-        tone: "red",
-        personType: "Unauthorised",
-        category: "Unauthorised visitor",
-        accessCategory: "Unauthorized",
-        logId: logId,
-        guard: role === "warden" ? roleMeta.warden.name : role === "staff" ? roleMeta.staff.name : role === "cso" ? roleMeta.cso.name : role === "supervisor" ? roleMeta.supervisor.name : "G. Selvam",
-        guardNumber: role === "warden" ? (roleMeta.warden.supervisorNumber || "WRD-B-0011") : role === "cso" ? (roleMeta.cso.supervisorNumber || "CSO-0001") : role === "supervisor" ? (roleMeta.supervisor.supervisorNumber || "SUP-B-0004") : "GRD-B-0017",
-        guardNotes: "Face recognition score below threshold. Person unrecognized.",
-        entries: 1,
-        decision: "Denied",
-        photo: capturedImage,
-      };
-
-      setLogs(current => {
-        const updated = [newUnrecRecord, ...current.filter(c => c.logId !== logId)];
-        try {
-          localStorage.setItem("campus_secure_custom_logs", JSON.stringify(updated.slice(0, 30)));
-        } catch (e) {
-          console.warn("Could not save custom logs to storage", e);
-        }
-        return updated;
-      });
-    }
-
+    // Wait for officer confirmation (Unauthorized -> Confirm, or Register ID verification) before recording log
     go("unrecognized");
   };
   const verifyRegister = async (registerNumber: string) => {
