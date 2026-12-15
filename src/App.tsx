@@ -1258,6 +1258,7 @@ function extractCandidateScores(rawScores?: Record<string, unknown> | null): Rec
 function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) => void; completeScan: (capturedImage: string | null, matchResult?: StudentMatch | null, scores?: Record<string, number> | null) => void; role: "security" | "warden" | "staff" | "supervisor" | "cso"; logs?: LogRecord[] }) {
   const { tr } = useLanguage();
   const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -1387,6 +1388,7 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
 
   const triggerScan = async () => {
     if (scanning) return;
+    setScanError(null);
     setScanning(true);
 
     let capturedDataUrl: string | null = null;
@@ -1488,6 +1490,17 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
       }
     }
 
+    if (!capturedDataUrl) {
+      setScanning(false);
+      setScanError(
+        tr(
+          "Live camera frame could not be captured. Enable camera access or upload a face photo below to scan.",
+          "நேரலை கேமரா படம் பிடிக்க முடியவில்லை. கேமரா அனுமதியை இயக்கவும் அல்லது கீழே புகைப்படத்தைப் பதிவேற்றி ஸ்கேன் செய்யவும்.",
+        ),
+      );
+      return;
+    }
+
     window.setTimeout(() => {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop());
@@ -1500,6 +1513,7 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
   const handleTestProfile = (profile: StudentMatch) => {
     if (scanning) return;
     setScanning(true);
+
     window.setTimeout(() => {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop());
@@ -1625,6 +1639,7 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
         }
 
         setScanning(true);
+
         window.setTimeout(() => {
           if (streamRef.current) {
             streamRef.current.getTracks().forEach((track) => track.stop());
@@ -1707,6 +1722,12 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
       <Button onClick={triggerScan} disabled={scanning} icon={<ScanFace size={18} />}>
         {scanning ? tr("Analyzing face biometrics…", "முக பயோமெட்ரிக் ஆய்வு செய்யப்படுகிறது…") : tr("Scan face with live camera", "நேரலை கேமராவில் முகத்தை ஸ்கேன் செய்")}
       </Button>
+      {scanError && (
+        <div className="report-error-banner" role="alert" style={{ marginTop: 10 }}>
+          <AlertTriangle size={15} />
+          <span>{scanError}</span>
+        </div>
+      )}
 
       <section className="scan-history-section">
         <div className="scan-history-head">
@@ -3715,15 +3736,15 @@ const logRows: LogRecord[] = [
   { initials: "AK", name: "Ananya Krishnan", id: "23ECE0721", institution: "Institution B", department: "Electronics", block: "Main Gate", time: "10:42", dateTime: "2025-06-16T10:42", event: "Entry", tone: "green", personType: "Student", category: "Internal · Institution B", accessCategory: "Authorized", year: "Year II", batch: "2023–2027", residence: "Hosteller", hostel: "Bharathi Hostel", room: "B-214", logId: "ENT-•••-4082", guard: "Arun Kumar", guardNumber: "GRD-B-0017", decision: "Authorised" },
   { initials: "AK", name: "Ananya Krishnan", id: "23ECE0721", institution: "Institution B", department: "Electronics", block: "Bharathi Hostel", time: "10:18", dateTime: "2025-06-16T10:18", event: "Entry", tone: "green", personType: "Student", category: "Hostel resident", accessCategory: "Authorized", year: "Year II", batch: "2023–2027", residence: "Hosteller", hostel: "Bharathi Hostel", room: "B-214", logId: "HST-•••-3018", guard: "Lakshmi Iyer", guardNumber: "WRD-B-0011", decision: "Authorised" },
   { initials: "ST", name: "Sneha Thomas", id: "22MEC0617", institution: "Institution B", department: "Mechanical", block: "Bharathi Hostel", time: "09:46", dateTime: "2025-06-16T09:46", event: "Exit", tone: "gray", personType: "Student", category: "Hostel resident", accessCategory: "Authorized", year: "Year III", residence: "Hosteller", hostel: "Bharathi Hostel", room: "C-108", logId: "HST-•••-3012", guard: "Lakshmi Iyer", guardNumber: "WRD-B-0011", decision: "Authorised" },
-  { initials: "UP", name: "Unrecognized person", id: "Not available", institution: "Not identified", department: "Not available", block: "Bharathi Hostel", time: "09:21", dateTime: "2025-06-16T09:21", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unrecognized hostel entry", accessCategory: "Unauthorized", residence: "Hosteller", hostel: "Bharathi Hostel", logId: "HST-DEN-•••-3009", guard: "Lakshmi Iyer", guardNumber: "WRD-B-0011", guardNotes: "Unrecognized person attempted to enter Bharathi Hostel.", entries: 1, decision: "Denied" },
+  { initials: "UP", name: "Unrecognized person", id: "Not available", institution: "Not identified", department: "Not available", block: "Bharathi Hostel", time: "09:21", dateTime: "2025-06-16T09:21", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unrecognized hostel entry", accessCategory: "Unauthorized", residence: "Hosteller", hostel: "Bharathi Hostel", logId: "HST-DEN-•••-3009", guard: "Lakshmi Iyer", guardNumber: "WRD-B-0011", guardNotes: "Unrecognized person attempted to enter Bharathi Hostel.", entries: 1, decision: "Denied", photo: "/faces/person1_rohit_crop.jpg" },
   { initials: "RM", name: "Rahul Menon", id: "22CSE1048", institution: "Institution A", department: "Computer Science", block: "Main Gate", time: "10:28", dateTime: "2025-06-16T10:28", event: "Entry", tone: "green", personType: "Student", category: "Internal · Other institution", accessCategory: "Authorized", year: "Year III", residence: "Day scholar", transport: "College Bus", pickup: "Central Railway Station", visitPurpose: "Meeting a campus host", logId: "ENT-•••-4071", guard: "Arun Kumar", guardNumber: "GRD-B-0017", decision: "Authorised" },
   { initials: "DV", name: "Deepa Varma", id: "VIS-2048", institution: "Greenfield College", department: "Architecture", block: "Main Gate", time: "10:06", dateTime: "2025-06-16T10:06", event: "Visitor", tone: "amber", personType: "External", category: "External", accessCategory: "Visitors", logId: "VIS-•••-2048", guard: "Arun Kumar", guardNumber: "GRD-B-0017", decision: "Authorised" },
   { initials: "SK", name: "Sanjay Kumar", id: "EMP-B-1084", institution: "Institution B", department: "Mechanical", block: "Block A", time: "09:51", dateTime: "2025-06-16T09:51", event: "Exit", tone: "gray", personType: "Staff", category: "Internal · Institution B", accessCategory: "Authorized", designation: "Professor", logId: "EXT-•••-4062", guard: "Kavya Rao", guardNumber: "GRD-B-0031", decision: "Authorised" },
   { initials: "NB", name: "Nila Bose", id: "EMP-C-0912", institution: "Institution C", department: "Administration", block: "Library Block", time: "09:32", dateTime: "2025-06-16T09:32", event: "Entry", tone: "green", personType: "Staff", category: "Internal · Other institution", accessCategory: "Authorized", designation: "Administrator", logId: "ENT-•••-4055", guard: "Imran Ali", guardNumber: "GRD-B-0044", decision: "Authorised" },
   { initials: "MJ", name: "Mohit Jain", id: "21MEC0184", institution: "Institution B", department: "Mechanical", block: "Block B", time: "09:14", dateTime: "2025-06-16T09:14", event: "Entry", tone: "green", personType: "Student", category: "Internal · Institution B", accessCategory: "Authorized", year: "Year IV", residence: "Day scholar", transport: "Own Vehicle", logId: "ENT-•••-4048", guard: "Joseph Mathew", guardNumber: "GRD-B-0038", decision: "Authorised" },
   { initials: "RG", name: "Unrecognized person", id: "Not available", institution: "Not identified", department: "Not available", block: "Main Gate", time: "08:48", dateTime: "2025-06-16T08:48", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unauthorised visitor", accessCategory: "Unauthorized", logId: "DEN-•••-4039", guard: "Arun Kumar", guardNumber: "GRD-B-0017", guardNotes: "Identity could not be verified at the Main Gate.", entries: 1, decision: "Denied", photo: "/faces/intruder_den_4039.jpg" },
-  { initials: "UP", name: "Unrecognized person", id: "Not available", institution: "Not identified", department: "Not available", block: "Gate 1 Main Entrance", time: "08:35", dateTime: "2025-06-16T08:35", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unauthorised visitor", accessCategory: "Unauthorized", logId: "DEN-•••-4042", guard: "G. Selvam", guardNumber: "SG-101", guardNotes: "Identity could not be verified at Gate 1 Main Entrance.", entries: 1, decision: "Denied" },
-  { initials: "UP", name: "Unrecognized person", id: "Not available", institution: "Not identified", department: "Not available", block: "Gate 2 Hospital Entrance", time: "09:15", dateTime: "2025-06-16T09:15", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unauthorised visitor", accessCategory: "Unauthorized", logId: "DEN-•••-4050", guard: "P. Murugan", guardNumber: "SG-102", guardNotes: "Person attempted entry without valid hospital/campus credentials.", entries: 1, decision: "Denied" },
+  { initials: "UP", name: "Unrecognized person", id: "Not available", institution: "Not identified", department: "Not available", block: "Gate 1 Main Entrance", time: "08:35", dateTime: "2025-06-16T08:35", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unauthorised visitor", accessCategory: "Unauthorized", logId: "DEN-•••-4042", guard: "G. Selvam", guardNumber: "SG-101", guardNotes: "Identity could not be verified at Gate 1 Main Entrance.", entries: 1, decision: "Denied", photo: "/faces/person2_sanjay_crop.jpg" },
+  { initials: "UP", name: "Unrecognized person", id: "Not available", institution: "Not identified", department: "Not available", block: "Gate 2 Hospital Entrance", time: "09:15", dateTime: "2025-06-16T09:15", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unauthorised visitor", accessCategory: "Unauthorized", logId: "DEN-•••-4050", guard: "P. Murugan", guardNumber: "SG-102", guardNotes: "Person attempted entry without valid hospital/campus credentials.", entries: 1, decision: "Denied", photo: "/faces/person3_karthik_crop.jpg" },
 ];
 
 const assignedGuardNumbers = new Set(["GRD-B-0017", "GRD-B-0031", "GRD-B-0038", "GRD-B-0044", "GRD-B-0052", "SG-101", "SG-102", "SG-103", "SG-104", "WRD-B-0011"]);
@@ -14674,7 +14695,11 @@ export default function App() {
             return fallbackPhoto ? { ...item, photo: fallbackPhoto } : item;
           });
           const apiKeys = new Set(hydratedMapped.map(recordKey));
-          const preservedLocal = prevLogs.filter(local => !apiKeys.has(recordKey(local)));
+          const preservedLocal = prevLogs.filter(local => {
+            if (apiKeys.has(recordKey(local))) return false;
+            if (local.accessCategory === "Unauthorized" && !local.photo && !local.proofPhoto) return false;
+            return true;
+          });
           const combined = [...hydratedMapped, ...preservedLocal];
           const seenCaptured = new Map<string, number>();
           const result: LogRecord[] = [];

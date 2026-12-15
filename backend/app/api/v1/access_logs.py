@@ -361,30 +361,34 @@ def record_unauthorized_report(
 ):
     from app.services.notification_service import create_notification
     snapshot_url = None
-    if req.image_base64:
-        try:
-            b64_str = req.image_base64
-            if "," in b64_str:
-                _, b64_str = b64_str.split(",", 1)
-            raw_bytes = base64.b64decode(b64_str)
-            ts_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-            rand_hex = uuid.uuid4().hex[:6]
-            filename = f"intruder_{ts_str}_{rand_hex}.jpg"
-            upload_path = os.path.abspath(
-                os.path.join(os.path.dirname(__file__), f"../../../../uploads/intruders/{filename}")
-            )
-            public_path = os.path.abspath(
-                os.path.join(os.path.dirname(__file__), f"../../../../public/faces/captured/{filename}")
-            )
-            os.makedirs(os.path.dirname(upload_path), exist_ok=True)
-            os.makedirs(os.path.dirname(public_path), exist_ok=True)
-            with open(upload_path, "wb") as f:
-                f.write(raw_bytes)
-            with open(public_path, "wb") as f:
-                f.write(raw_bytes)
-            snapshot_url = f"/faces/captured/{filename}"
-        except Exception as e:
-            print(f"Error saving intruder image: {e}")
+    if req.image_base64 and req.image_base64.strip():
+        raw_img = req.image_base64.strip()
+        if raw_img.startswith(("/", "http://", "https://")):
+            snapshot_url = raw_img
+        else:
+            try:
+                b64_str = raw_img
+                if "," in b64_str:
+                    _, b64_str = b64_str.split(",", 1)
+                raw_bytes = base64.b64decode(b64_str)
+                ts_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+                rand_hex = uuid.uuid4().hex[:6]
+                filename = f"intruder_{ts_str}_{rand_hex}.jpg"
+                upload_path = os.path.abspath(
+                    os.path.join(os.path.dirname(__file__), f"../../../../uploads/intruders/{filename}")
+                )
+                public_path = os.path.abspath(
+                    os.path.join(os.path.dirname(__file__), f"../../../../public/faces/captured/{filename}")
+                )
+                os.makedirs(os.path.dirname(upload_path), exist_ok=True)
+                os.makedirs(os.path.dirname(public_path), exist_ok=True)
+                with open(upload_path, "wb") as f:
+                    f.write(raw_bytes)
+                with open(public_path, "wb") as f:
+                    f.write(raw_bytes)
+                snapshot_url = f"/faces/captured/{filename}"
+            except Exception as e:
+                print(f"Error saving intruder image: {e}")
 
     saved_proof_photo = _persist_proof_photo(req.proof_photo) if req.proof_photo else None
     saved_voice_note = _persist_voice_note(req.voice_note)
