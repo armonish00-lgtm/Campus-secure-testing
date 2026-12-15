@@ -944,7 +944,6 @@ export function ReportDetailModal({
                     color="#8b0000"
                     fill={report.is_flagged ? "#8b0000" : "none"}
                   />
-                  {report.is_flagged && <span>[CVRT HIGH]</span>}
                 </button>
               )}
               <span className={`status ${reportStatusTone(report.status)}`}>{translateStatusText(isTamil, report.status)}</span>
