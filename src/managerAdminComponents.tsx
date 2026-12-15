@@ -3040,11 +3040,38 @@ export function AuditLogsTable({
     return lower.includes("trichy") || lower === "institution b" || lower.startsWith("institution b ");
   };
 
+  const ACTION_GROUPS: Record<string, string[]> = {
+    "Student Updates": [
+      "Student Added",
+      "Student Details Updated",
+      "Accommodation Updated",
+      "Bulk Students Imported",
+    ],
+    "User & Security": [
+      "User Created",
+      "User Details Updated",
+      "User Status Changed",
+      "Security Assignment Updated",
+    ],
+    "Requests & Settings": [
+      "Request Sent to Admin",
+      "Request Viewed by Admin",
+      "Admin Reply Sent",
+      "Notification Delivered",
+      "Settings Modified",
+      "Access Permissions Updated",
+    ],
+    "Action Reports": ["Action Report Submitted"],
+  };
+
   const filteredLogs = auditLogs.filter(log => {
     const dt = formatAuditDateParts(log.timestamp, log.dateTime);
     const text = `${dt.full} ${log.editedBy} ${log.editorRole} ${log.action} ${log.institution} ${log.actionDetails} ${log.comments}`.toLowerCase();
     const matchQuery = !query || text.includes(query.toLowerCase());
-    const matchAction = actionFilter === "All Actions" || log.action === actionFilter;
+    const matchAction =
+      actionFilter === "All Actions" ||
+      log.action === actionFilter ||
+      Boolean(ACTION_GROUPS[actionFilter]?.includes(log.action));
     const matchInst =
       scope === "institution"
         ? isManagersInstitutionLog(log.institution)
@@ -3110,21 +3137,10 @@ export function AuditLogsTable({
             <span>Action Type</span>
             <select value={actionFilter} onChange={e => setActionFilter(e.target.value)}>
               <option>All Actions</option>
-              <option>Student Added</option>
-              <option>Student Details Updated</option>
-              <option>Accommodation Updated</option>
-              <option>Bulk Students Imported</option>
-              <option>User Created</option>
-              <option>User Details Updated</option>
-              <option>User Status Changed</option>
-              <option>Security Assignment Updated</option>
-              <option>Settings Modified</option>
-              <option>Access Permissions Updated</option>
-              <option>Request Sent to Admin</option>
-              <option>Request Viewed by Admin</option>
-              <option>Admin Reply Sent</option>
-              <option>Notification Delivered</option>
-              <option>Action Report Submitted</option>
+              <option>Student Updates</option>
+              <option>User &amp; Security</option>
+              <option>Requests &amp; Settings</option>
+              <option>Action Reports</option>
             </select>
           </div>
 

@@ -6726,9 +6726,22 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 
 .manager-users-filter-row {
   display: grid;
-  grid-template-columns: minmax(190px, 1.35fr) minmax(150px, 1fr) minmax(150px, 1fr) auto;
+  grid-template-columns: minmax(220px, 1fr) auto;
   gap: 12px;
   align-items: end;
+}
+
+.manager-fixed-inst-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #d5e0ef;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: default;
 }
 
 .manager-users-filter-actions {
