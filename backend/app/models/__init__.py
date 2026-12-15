@@ -11,6 +11,7 @@ from app.models.notification import Notification
 from app.models.biometric import BiometricTemplate
 from app.models.manager_request import ManagerRequest
 from app.models.report import Report, ReportHistory
+from app.models.admin_setting import AdminPermissionSetting
 
 __all__ = [
     "Base",
@@ -29,4 +30,5 @@ __all__ = [
     "ManagerRequest",
     "Report",
     "ReportHistory",
+    "AdminPermissionSetting",
 ]

@@ -12,6 +12,7 @@ from app.api.v1.ai_recognition import router as ai_router
 from app.api.v1.manager_requests import router as manager_requests_router
 from app.api.v1.reports import router as reports_router
 from app.api.v1.speech import router as speech_router
+from app.api.v1.admin_settings import router as admin_settings_router
 
 api_router = APIRouter()
 
@@ -28,3 +29,4 @@ api_router.include_router(ai_router)
 api_router.include_router(manager_requests_router)
 api_router.include_router(reports_router)
 api_router.include_router(speech_router)
+api_router.include_router(admin_settings_router)

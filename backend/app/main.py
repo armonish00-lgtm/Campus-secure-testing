@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
 from app.core.database import Base, engine
 import app.models.user_device  # noqa: F401
+import app.models.admin_setting  # noqa: F401
 from app.api.v1.api import api_router
 
 # Ensure local storage directory exists

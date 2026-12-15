@@ -2008,16 +2008,26 @@ export function ManagerStudentDirectory({
                     {(draft.transportationType || "Own Vehicle") === "College Bus" ? (
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
                         <label className="field">
-                          <span>Bus Route Number</span>
+                          <span>
+                            Bus Route Number
+                            {!permissions.routeNumber && <span className="lock-tag"><Lock size={12} /> Locked</span>}
+                          </span>
                           <input
+                            disabled={!permissions.routeNumber}
+                            className={!permissions.routeNumber ? "locked-input" : ""}
                             value={draft.routeNumber || ""}
                             onChange={e => setDraft({ ...draft, routeNumber: e.target.value })}
                             placeholder="e.g. Route M-14"
                           />
                         </label>
                         <label className="field">
-                          <span>Boarding Point</span>
+                          <span>
+                            Boarding Point
+                            {!permissions.boardingPoint && <span className="lock-tag"><Lock size={12} /> Locked</span>}
+                          </span>
                           <input
+                            disabled={!permissions.boardingPoint}
+                            className={!permissions.boardingPoint ? "locked-input" : ""}
                             value={draft.boardingPoint || ""}
                             onChange={e => setDraft({ ...draft, boardingPoint: e.target.value })}
                             placeholder="e.g. Trichy Junction"
@@ -3391,18 +3401,28 @@ export function AdminAccessSettings({
 }: {
   go: (screen: Screen) => void;
   fieldVisibility: LogFieldVisibility;
-  onSaveFieldVisibility: (next: LogFieldVisibility, comment: string) => void;
+  onSaveFieldVisibility: (next: LogFieldVisibility, comment: string) => Promise<void> | void;
   permissions: ManagerEditPermissions;
-  onSavePermissions: (next: ManagerEditPermissions, comment: string) => void;
+  onSavePermissions: (next: ManagerEditPermissions, comment: string) => Promise<void> | void;
 }) {
   const [activeTab, setActiveTab] = useState<"visibility" | "manager">("visibility");
 
-  // Local drafts
+  // Local drafts synced with backend state
   const [visDraft, setVisDraft] = useState<LogFieldVisibility>({ ...fieldVisibility });
   const [permDraft, setPermDraft] = useState<ManagerEditPermissions>({ ...permissions });
   const [visComment, setVisComment] = useState("");
   const [permComment, setPermComment] = useState("");
   const [savedNotice, setSavedNotice] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    setVisDraft({ ...fieldVisibility });
+  }, [fieldVisibility]);
+
+  useEffect(() => {
+    setPermDraft({ ...permissions });
+  }, [permissions]);
 
   const toggleVis = (key: keyof LogFieldVisibility) => {
     setVisDraft(prev => ({ ...prev, [key]: !prev[key] }));
@@ -3412,18 +3432,36 @@ export function AdminAccessSettings({
     setPermDraft(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const saveVisibility = () => {
-    onSaveFieldVisibility(visDraft, visComment.trim());
-    setVisComment("");
-    setSavedNotice("Log & identity field visibility updated successfully!");
-    setTimeout(() => setSavedNotice(""), 3000);
+  const saveVisibility = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    setSaveError("");
+    try {
+      await onSaveFieldVisibility(visDraft, visComment.trim());
+      setVisComment("");
+      setSavedNotice("Log & identity field visibility updated successfully!");
+      setTimeout(() => setSavedNotice(""), 3000);
+    } catch (err: any) {
+      setSaveError(err?.message || "Failed to persist field visibility settings to server.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const savePermissions = () => {
-    onSavePermissions(permDraft, permComment.trim());
-    setPermComment("");
-    setSavedNotice("Institute Manager edit permissions updated successfully!");
-    setTimeout(() => setSavedNotice(""), 3000);
+  const savePermissions = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    setSaveError("");
+    try {
+      await onSavePermissions(permDraft, permComment.trim());
+      setPermComment("");
+      setSavedNotice("Institute Manager edit permissions updated successfully!");
+      setTimeout(() => setSavedNotice(""), 3000);
+    } catch (err: any) {
+      setSaveError(err?.message || "Failed to persist manager edit permissions to server.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const fieldLabels: Record<keyof LogFieldVisibility, string> = {
@@ -3484,6 +3522,12 @@ export function AdminAccessSettings({
           </div>
         )}
 
+        {saveError && (
+          <div style={{ padding: "10px 14px", background: "#fee2e2", color: "#991b1b", borderRadius: "10px", fontSize: "12px", marginBottom: "14px", display: "flex", alignItems: "center", gap: "8px" }}>
+            <AlertTriangle size={16} /> {saveError}
+          </div>
+        )}
+
         {activeTab === "visibility" && (
           <div>
             <div style={{ padding: "12px", background: "#eff6ff", borderRadius: "12px", marginBottom: "12px" }}>
@@ -3540,8 +3584,8 @@ export function AdminAccessSettings({
             </label>
 
             <div className="admin-settings-submit-row">
-              <button className="cso-primary-toolbar-btn manager-filter-btn" onClick={saveVisibility}>
-                <Check size={16} /> Save Field Visibility Settings
+              <button className="cso-primary-toolbar-btn manager-filter-btn" disabled={isSaving} onClick={() => { void saveVisibility(); }}>
+                <Check size={16} /> {isSaving ? "Saving..." : "Save Field Visibility Settings"}
               </button>
             </div>
           </div>
@@ -3606,8 +3650,8 @@ export function AdminAccessSettings({
             </label>
 
             <div className="admin-settings-submit-row">
-              <button className="cso-primary-toolbar-btn manager-filter-btn" onClick={savePermissions}>
-                <Check size={16} /> Save Manager Edit Permissions
+              <button className="cso-primary-toolbar-btn manager-filter-btn" disabled={isSaving} onClick={() => { void savePermissions(); }}>
+                <Check size={16} /> {isSaving ? "Saving..." : "Save Manager Edit Permissions"}
               </button>
             </div>
           </div>

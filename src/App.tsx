@@ -14343,6 +14343,32 @@ export default function App() {
     return DEFAULT_MANAGER_EDIT_PERMISSIONS;
   });
 
+  useEffect(() => {
+    let active = true;
+    const loadPermissions = async () => {
+      try {
+        const storedSession = await getStoredSession().catch(() => null);
+        const tok = storedSession?.token || session?.token || localStorage.getItem("campus_token") || "";
+        const headers: Record<string, string> = tok ? { Authorization: `Bearer ${tok}` } : {};
+        const res = await fetch(`${API_BASE_URL}/api/v1/admin-settings/permissions`, { headers });
+        if (!active || !res.ok) return;
+        const data = await res.json();
+        if (data?.log_field_visibility && typeof data.log_field_visibility === "object") {
+          const nextVis: LogFieldVisibility = { ...DEFAULT_LOG_FIELD_VISIBILITY, ...data.log_field_visibility };
+          setAdminLogFieldVisibility(nextVis);
+          try { localStorage.setItem("campus_secure_log_field_visibility", JSON.stringify(nextVis)); } catch {}
+        }
+        if (data?.manager_edit_permissions && typeof data.manager_edit_permissions === "object") {
+          const nextPerm: ManagerEditPermissions = { ...DEFAULT_MANAGER_EDIT_PERMISSIONS, ...data.manager_edit_permissions };
+          setManagerEditPermissions(nextPerm);
+          try { localStorage.setItem("campus_secure_manager_edit_permissions", JSON.stringify(nextPerm)); } catch {}
+        }
+      } catch {}
+    };
+    loadPermissions();
+    return () => { active = false; };
+  }, [session?.token, screen]);
+
   const handleAddStudent = async (newStudent: StudentMatch, auditLog: AuditLogItem): Promise<StudentMatch> => {
     let savedStudent: StudentMatch = newStudent;
     let storedToken = "";
@@ -14617,26 +14643,45 @@ export default function App() {
     } catch {}
   };
 
-  const handleSaveFieldVisibility = (next: LogFieldVisibility, comment?: string) => {
+  const handleSaveFieldVisibility = async (next: LogFieldVisibility, comment?: string) => {
     const prev = adminLogFieldVisibility;
+    const storedSession = await getStoredSession().catch(() => null);
+    const tok = storedSession?.token || session?.token || localStorage.getItem("campus_token") || "";
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (tok) headers["Authorization"] = `Bearer ${tok}`;
+
+    const res = await fetch(`${API_BASE_URL}/api/v1/admin-settings/field-visibility`, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({ config: next, comments: comment?.trim() || null }),
+    });
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => null);
+      throw new Error(errBody?.detail || `Failed to save visibility settings (${res.status})`);
+    }
+    const saved = await res.json().catch(() => null);
+    const syncedVis: LogFieldVisibility = saved?.log_field_visibility
+      ? { ...DEFAULT_LOG_FIELD_VISIBILITY, ...saved.log_field_visibility }
+      : next;
+
     const changes: { field: string; oldVal: string; newVal: string }[] = [];
-    (Object.keys(next) as (keyof LogFieldVisibility)[]).forEach(key => {
-      if (prev[key] !== next[key]) {
+    (Object.keys(syncedVis) as (keyof LogFieldVisibility)[]).forEach(key => {
+      if (prev[key] !== syncedVis[key]) {
         changes.push({
           field: String(key),
           oldVal: prev[key] ? "Visible" : "Hidden",
-          newVal: next[key] ? "Visible" : "Hidden",
+          newVal: syncedVis[key] ? "Visible" : "Hidden",
         });
       }
     });
-    setAdminLogFieldVisibility(next);
-    try { localStorage.setItem("campus_secure_log_field_visibility", JSON.stringify(next)); } catch (e) {}
+    setAdminLogFieldVisibility(syncedVis);
+    try { localStorage.setItem("campus_secure_log_field_visibility", JSON.stringify(syncedVis)); } catch (e) {}
     const { timestamp, dateTime } = nowLocalAuditTimestamps();
     addAuditLog({
       id: `AUD-VIS-${Date.now()}`,
       timestamp,
       dateTime,
-      editedBy: "Avery Williams",
+      editedBy: roleMeta.admin.name || "A. Balaji",
       editorRole: "Super admin",
       action: "Settings Modified",
       institution: "SRM GROUP OF INSTITUTIONS TRICHY",
@@ -14649,26 +14694,45 @@ export default function App() {
     });
   };
 
-  const handleSaveManagerPermissions = (next: ManagerEditPermissions, comment?: string) => {
+  const handleSaveManagerPermissions = async (next: ManagerEditPermissions, comment?: string) => {
     const prev = managerEditPermissions;
+    const storedSession = await getStoredSession().catch(() => null);
+    const tok = storedSession?.token || session?.token || localStorage.getItem("campus_token") || "";
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (tok) headers["Authorization"] = `Bearer ${tok}`;
+
+    const res = await fetch(`${API_BASE_URL}/api/v1/admin-settings/manager-permissions`, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({ config: next, comments: comment?.trim() || null }),
+    });
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => null);
+      throw new Error(errBody?.detail || `Failed to save manager permissions (${res.status})`);
+    }
+    const saved = await res.json().catch(() => null);
+    const syncedPerms: ManagerEditPermissions = saved?.manager_edit_permissions
+      ? { ...DEFAULT_MANAGER_EDIT_PERMISSIONS, ...saved.manager_edit_permissions }
+      : next;
+
     const changes: { field: string; oldVal: string; newVal: string }[] = [];
-    (Object.keys(next) as (keyof ManagerEditPermissions)[]).forEach(key => {
-      if (prev[key] !== next[key]) {
+    (Object.keys(syncedPerms) as (keyof ManagerEditPermissions)[]).forEach(key => {
+      if (prev[key] !== syncedPerms[key]) {
         changes.push({
           field: String(key),
           oldVal: prev[key] ? "Editable" : "Locked",
-          newVal: next[key] ? "Editable" : "Locked",
+          newVal: syncedPerms[key] ? "Editable" : "Locked",
         });
       }
     });
-    setManagerEditPermissions(next);
-    try { localStorage.setItem("campus_secure_manager_edit_permissions", JSON.stringify(next)); } catch (e) {}
+    setManagerEditPermissions(syncedPerms);
+    try { localStorage.setItem("campus_secure_manager_edit_permissions", JSON.stringify(syncedPerms)); } catch (e) {}
     const { timestamp, dateTime } = nowLocalAuditTimestamps();
     addAuditLog({
       id: `AUD-PERM-${Date.now()}`,
       timestamp,
       dateTime,
-      editedBy: "Avery Williams",
+      editedBy: roleMeta.admin.name || "A. Balaji",
       editorRole: "Super admin",
       action: "Access Permissions Updated",
       institution: "SRM GROUP OF INSTITUTIONS TRICHY",

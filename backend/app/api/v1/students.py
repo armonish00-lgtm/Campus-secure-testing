@@ -19,6 +19,11 @@ from app.services.student_service import (
     update_student_accommodation,
 )
 from app.api.deps import get_current_user, get_current_user_optional
+from app.api.v1.admin_settings import (
+    DEFAULT_MANAGER_EDIT_PERMISSIONS,
+    KEY_MANAGER_PERMISSIONS,
+    get_permission_config,
+)
 from app.models.user import User
 
 router = APIRouter(prefix="/students", tags=["Students"])
@@ -137,6 +142,61 @@ def update_student_endpoint(
     _forbid_cso(current_user)
     if current_user and current_user.role in ("security", "staff"):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not permitted to update student records.")
+    if current_user and current_user.role == "manager":
+        perm_cfg, _ = get_permission_config(db, KEY_MANAGER_PERMISSIONS, DEFAULT_MANAGER_EDIT_PERMISSIONS)
+        existing_student = get_student_by_register_number(db, register_number)
+        if not existing_student:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found.")
+
+        def _norm_cmp(key: str, val: Optional[str]) -> str:
+            s = (val or "").strip()
+            if key == "residence_type" and s.lower() in ("hostel", "hosteller", "hosteler"):
+                return "Hosteller"
+            if key == "residence_type" and s.lower() in ("day scholar", "dayscholar"):
+                return "Day Scholar"
+            return s
+
+        perm_to_field = (
+            ("name", "name", "Student Name"),
+            ("department", "department", "Department"),
+            ("year", "year_roman", "Year of Study"),
+            ("batch", "batch", "Batch"),
+            ("accommodationType", "residence_type", "Accommodation Type"),
+            ("hostelName", "hostel_name", "Hostel Name"),
+            ("roomNumber", "room_number", "Room Number"),
+            ("transportationType", "transportation_type", "Mode of Transport"),
+            ("residentialLocation", "residential_address", "Residential Location"),
+            ("vehicleNumber", "vehicle_number", "Vehicle Number"),
+            ("boardingPoint", "bus_boarding_point", "Bus Boarding Point"),
+            ("routeNumber", "bus_route", "Bus Route Number"),
+        )
+        sent = payload.model_dump(exclude_unset=True)
+        accomm_switched = (
+            perm_cfg.get("accommodationType", True)
+            and "residence_type" in sent
+            and _norm_cmp("residence_type", sent.get("residence_type"))
+            != _norm_cmp("residence_type", existing_student.residence_type)
+        )
+        switch_cleared_fields = {
+            "hostel_name",
+            "room_number",
+            "transportation_type",
+            "residential_address",
+            "vehicle_number",
+            "bus_boarding_point",
+            "bus_route",
+        }
+        for perm_key, col_name, label in perm_to_field:
+            if not perm_cfg.get(perm_key, True) and col_name in sent:
+                new_cmp = _norm_cmp(col_name, sent.get(col_name))
+                old_cmp = _norm_cmp(col_name, getattr(existing_student, col_name, None))
+                if accomm_switched and col_name in switch_cleared_fields and new_cmp == "":
+                    continue
+                if new_cmp != old_cmp:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail=f"Field '{label}' is locked by Super admin.",
+                    )
     if current_user and current_user.full_name and not payload.updated_by:
         payload.updated_by = current_user.full_name
     try:
