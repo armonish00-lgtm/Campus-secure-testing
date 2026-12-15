@@ -36,6 +36,164 @@ def search_students(
     return q.offset(skip).limit(limit).all()
 
 
+def _normalize_residence_type(raw_type: Optional[str]) -> str:
+    raw = (raw_type or "").strip().lower()
+    if raw in ("hostel", "hosteller", "hosteler"):
+        return "Hosteller"
+    if raw == "pg":
+        return "PG"
+    if raw in ("dayscholar", "day scholar"):
+        return "Day Scholar"
+    raise ValueError("Invalid residence type. Must be Hosteller, PG, or Day Scholar.")
+
+
+def _clean_opt(val: Optional[str]) -> Optional[str]:
+    if val is None:
+        return None
+    stripped = val.strip()
+    return stripped if stripped else None
+
+
+def _snapshot_student_accommodation(student: Student) -> Dict[str, Any]:
+    prev_raw = (student.residence_type or "Hosteller").strip()
+    prev_type = (
+        "Hosteller"
+        if prev_raw.lower() in ("hostel", "hosteller", "hosteler")
+        else ("PG" if prev_raw.lower() == "pg" else "Day Scholar")
+    )
+    return {
+        "residence_type": prev_type,
+        "hostel_name": student.hostel_name,
+        "hostel_block": student.hostel_block,
+        "room_number": student.room_number,
+        "hostel_address": student.hostel_address,
+        "pg_name": student.pg_name,
+        "pg_address": student.pg_address,
+        "pg_contact": student.pg_contact,
+        "distance_from_campus": student.distance_from_campus,
+        "residential_address": student.residential_address,
+        "contact_number": student.contact_number,
+        "phone_number": getattr(student, "phone_number", None) or student.contact_number or getattr(student, "pg_contact", None) or None,
+        "transportation_type": student.transportation_type,
+        "bus_route": student.bus_route,
+        "bus_boarding_point": student.bus_boarding_point,
+        "vehicle_type": student.vehicle_type,
+        "vehicle_number": student.vehicle_number,
+        "transport_description": student.transport_description,
+        "accommodation_notes": student.accommodation_notes,
+    }
+
+
+def _apply_residence_details(
+    student: Student,
+    norm_type: str,
+    *,
+    hostel_name: Optional[str] = None,
+    hostel_block: Optional[str] = None,
+    room_number: Optional[str] = None,
+    hostel_address: Optional[str] = None,
+    pg_name: Optional[str] = None,
+    pg_address: Optional[str] = None,
+    pg_contact: Optional[str] = None,
+    distance_from_campus: Optional[str] = None,
+    residential_address: Optional[str] = None,
+    contact_number: Optional[str] = None,
+    transportation_type: Optional[str] = None,
+    bus_route: Optional[str] = None,
+    bus_boarding_point: Optional[str] = None,
+    vehicle_type: Optional[str] = None,
+    vehicle_number: Optional[str] = None,
+    transport_description: Optional[str] = None,
+) -> None:
+    student.residence_type = norm_type
+    if norm_type == "Hosteller":
+        student.hostel_name = _clean_opt(hostel_name)
+        student.hostel_block = _clean_opt(hostel_block)
+        student.room_number = _clean_opt(room_number)
+        student.hostel_address = _clean_opt(hostel_address) or "Campus Hostel Zone, SRM Trichy"
+        student.pg_name = None
+        student.pg_address = None
+        student.pg_contact = None
+        student.distance_from_campus = None
+        student.residential_address = None
+        student.transportation_type = None
+        student.bus_route = None
+        student.bus_boarding_point = None
+        student.vehicle_type = None
+        student.vehicle_number = None
+        student.transport_description = None
+    elif norm_type == "PG":
+        student.pg_name = _clean_opt(pg_name)
+        student.pg_address = _clean_opt(pg_address)
+        student.pg_contact = _clean_opt(pg_contact)
+        student.distance_from_campus = _clean_opt(distance_from_campus)
+        student.hostel_name = None
+        student.hostel_block = None
+        student.room_number = None
+        student.hostel_address = None
+        student.residential_address = None
+        student.transportation_type = None
+        student.bus_route = None
+        student.bus_boarding_point = None
+        student.vehicle_type = None
+        student.vehicle_number = None
+        student.transport_description = None
+    elif norm_type == "Day Scholar":
+        student.hostel_name = None
+        student.hostel_block = None
+        student.room_number = None
+        student.hostel_address = None
+        student.pg_name = None
+        student.pg_address = None
+        student.pg_contact = None
+        student.distance_from_campus = None
+
+        student.residential_address = _clean_opt(residential_address)
+        if _clean_opt(contact_number):
+            student.contact_number = _clean_opt(contact_number)
+
+        clean_transport = _clean_opt(transportation_type)
+        clean_route = _clean_opt(bus_route)
+        clean_boarding = _clean_opt(bus_boarding_point)
+        clean_vtype = _clean_opt(vehicle_type)
+        clean_vnum = _clean_opt(vehicle_number)
+        clean_tdesc = _clean_opt(transport_description)
+
+        if not clean_transport:
+            if clean_route or clean_boarding:
+                clean_transport = "College Bus"
+            elif clean_vnum or clean_vtype:
+                clean_transport = "Own Vehicle"
+            elif clean_tdesc:
+                clean_transport = "Other"
+
+        student.transportation_type = clean_transport
+        if clean_transport == "Own Vehicle":
+            student.vehicle_type = clean_vtype
+            student.vehicle_number = clean_vnum
+            student.bus_route = None
+            student.bus_boarding_point = None
+            student.transport_description = None
+        elif clean_transport == "College Bus":
+            student.bus_route = clean_route
+            student.bus_boarding_point = clean_boarding
+            student.vehicle_type = None
+            student.vehicle_number = None
+            student.transport_description = None
+        elif clean_transport == "Other":
+            student.transport_description = clean_tdesc
+            student.bus_route = None
+            student.bus_boarding_point = None
+            student.vehicle_type = None
+            student.vehicle_number = None
+        else:
+            student.bus_route = clean_route
+            student.bus_boarding_point = clean_boarding
+            student.vehicle_type = clean_vtype
+            student.vehicle_number = clean_vnum
+            student.transport_description = clean_tdesc
+
+
 def create_student(db: Session, student_in: StudentCreate) -> Student:
     from app.services.face_enrollment_service import enroll_student_biometrics
 
@@ -43,7 +201,29 @@ def create_student(db: Session, student_in: StudentCreate) -> Student:
     if payload.get("register_number"):
         payload["register_number"] = payload["register_number"].strip().upper()
 
+    norm_type = _normalize_residence_type(payload.get("residence_type") or "Hosteller")
     student = Student(**payload)
+    _apply_residence_details(
+        student,
+        norm_type,
+        hostel_name=payload.get("hostel_name"),
+        hostel_block=payload.get("hostel_block"),
+        room_number=payload.get("room_number"),
+        hostel_address=payload.get("hostel_address"),
+        pg_name=payload.get("pg_name"),
+        pg_address=payload.get("pg_address"),
+        pg_contact=payload.get("pg_contact"),
+        distance_from_campus=payload.get("distance_from_campus"),
+        residential_address=payload.get("residential_address") or payload.get("local_address"),
+        contact_number=payload.get("contact_number") or payload.get("phone_number"),
+        transportation_type=payload.get("transportation_type"),
+        bus_route=payload.get("bus_route"),
+        bus_boarding_point=payload.get("bus_boarding_point"),
+        vehicle_type=payload.get("vehicle_type"),
+        vehicle_number=payload.get("vehicle_number"),
+        transport_description=payload.get("transport_description"),
+    )
+
     strict_face_check = bool(student.photo_url and student.photo_url.strip().startswith("data:"))
     enroll_student_biometrics(db, student, photo_input=student.photo_url, strict=strict_face_check)
 
@@ -112,24 +292,13 @@ def update_student_accommodation(
     if not student:
         raise ValueError(f"Student with register number {register_number} not found.")
 
-    # 1. Normalize residence type
-    raw_type = (data.residence_type or "").strip()
-    if raw_type.lower() in ("hostel", "hosteller"):
-        norm_type = "Hosteller"
-    elif raw_type.lower() == "pg":
-        norm_type = "PG"
-    elif raw_type.lower() in ("dayscholar", "day scholar"):
-        norm_type = "Day Scholar"
-    else:
-        raise ValueError("Invalid residence type. Must be Hosteller, PG, or Day Scholar.")
+    norm_type = _normalize_residence_type(data.residence_type)
 
-    # 2. Validation based on residence type
     if norm_type == "Hosteller":
         if not data.hostel_name or not data.hostel_name.strip():
             raise ValueError("Hostel name is required.")
         if not data.room_number or not data.room_number.strip():
             raise ValueError("Room number is required.")
-
     elif norm_type == "PG":
         if not data.pg_name or not data.pg_name.strip():
             raise ValueError("PG name is required.")
@@ -138,82 +307,59 @@ def update_student_accommodation(
         if not data.pg_contact or not data.pg_contact.strip():
             raise ValueError("Contact number is required.")
         clean_phone = re.sub(r"[\s\-]", "", data.pg_contact.strip())
-        is_valid_phone = bool(
+        if not (
             re.match(r"^(?:\+?91)?[6-9]\d{9}$", clean_phone)
             or re.match(r"^\+?[1-9]\d{9,14}$", clean_phone)
-        )
-        if not is_valid_phone:
+        ):
             raise ValueError("Please enter a valid 10-digit mobile or international contact number.")
-
     elif norm_type == "Day Scholar":
         if not data.residential_address or not data.residential_address.strip():
             raise ValueError("Complete residential address is required.")
         if not data.contact_number or not data.contact_number.strip():
             raise ValueError("Contact number is required.")
         clean_phone = re.sub(r"[\s\-]", "", data.contact_number.strip())
-        is_valid_phone = bool(
+        if not (
             re.match(r"^(?:\+?91)?[6-9]\d{9}$", clean_phone)
             or re.match(r"^\+?[1-9]\d{9,14}$", clean_phone)
-        )
-        if not is_valid_phone:
+        ):
             raise ValueError("Please enter a valid 10-digit mobile or international contact number.")
         if not data.transportation_type or not data.transportation_type.strip():
             raise ValueError("Transportation type is required.")
 
-    # 3. Snapshot previous accommodation details
-    prev_type = student.residence_type or "Hosteller"
-    if prev_type.lower() == "hostel":
-        prev_type = "Hosteller"
-
-    previous_details = {
-        "residence_type": prev_type,
-        "hostel_name": student.hostel_name,
-        "hostel_block": student.hostel_block,
-        "room_number": student.room_number,
-        "hostel_address": student.hostel_address,
-        "pg_name": student.pg_name,
-        "pg_address": student.pg_address,
-        "pg_contact": student.pg_contact,
-        "distance_from_campus": student.distance_from_campus,
-        "residential_address": student.residential_address,
-        "contact_number": student.contact_number,
-        "phone_number": getattr(student, "phone_number", None) or student.contact_number or getattr(student, "pg_contact", None) or None,
-        "transportation_type": student.transportation_type,
-        "bus_route": student.bus_route,
-        "bus_boarding_point": student.bus_boarding_point,
-        "vehicle_type": student.vehicle_type,
-        "vehicle_number": student.vehicle_number,
-        "transport_description": student.transport_description,
-        "accommodation_notes": student.accommodation_notes,
-    }
-
-    # 4. Build new details snapshot
-    new_details = {
-        "residence_type": norm_type,
-        "hostel_name": data.hostel_name.strip() if data.hostel_name else None,
-        "hostel_block": data.hostel_block.strip() if data.hostel_block else None,
-        "room_number": data.room_number.strip() if data.room_number else None,
-        "hostel_address": data.hostel_address.strip() if data.hostel_address else None,
-        "pg_name": data.pg_name.strip() if data.pg_name else None,
-        "pg_address": data.pg_address.strip() if data.pg_address else None,
-        "pg_contact": data.pg_contact.strip() if data.pg_contact else None,
-        "distance_from_campus": data.distance_from_campus.strip() if data.distance_from_campus else None,
-        "residential_address": data.residential_address.strip() if data.residential_address else None,
-        "contact_number": data.contact_number.strip() if data.contact_number else None,
-        "transportation_type": data.transportation_type.strip() if data.transportation_type else None,
-        "bus_route": data.bus_route.strip() if data.bus_route else None,
-        "bus_boarding_point": data.bus_boarding_point.strip() if data.bus_boarding_point else None,
-        "vehicle_type": data.vehicle_type.strip() if data.vehicle_type else None,
-        "vehicle_number": data.vehicle_number.strip() if data.vehicle_number else None,
-        "transport_description": data.transport_description.strip() if data.transport_description else None,
-        "accommodation_notes": data.notes.strip() if data.notes else None,
-    }
+    previous_details = _snapshot_student_accommodation(student)
+    prev_type = previous_details["residence_type"]
 
     now_utc = datetime.now(timezone.utc)
     effective_date = data.effective_date or datetime.now().strftime("%d-%m-%Y")
     updated_by = data.updated_by or "Dr. Kavitha Rao"
 
-    # 5. Insert history record
+    _apply_residence_details(
+        student,
+        norm_type,
+        hostel_name=data.hostel_name,
+        hostel_block=data.hostel_block,
+        room_number=data.room_number,
+        hostel_address=data.hostel_address,
+        pg_name=data.pg_name,
+        pg_address=data.pg_address,
+        pg_contact=data.pg_contact,
+        distance_from_campus=data.distance_from_campus,
+        residential_address=data.residential_address,
+        contact_number=data.contact_number,
+        transportation_type=data.transportation_type,
+        bus_route=data.bus_route,
+        bus_boarding_point=data.bus_boarding_point,
+        vehicle_type=data.vehicle_type,
+        vehicle_number=data.vehicle_number,
+        transport_description=data.transport_description,
+    )
+    if data.notes:
+        student.accommodation_notes = data.notes.strip()
+
+    student.residence_updated_at = now_utc
+    student.residence_updated_by = updated_by
+
+    new_details = _snapshot_student_accommodation(student)
     history_record = AccommodationHistory(
         student_id=student.id,
         register_number=student.register_number,
@@ -226,50 +372,128 @@ def update_student_accommodation(
         updated_timestamp=now_utc,
     )
     db.add(history_record)
-
-    # 6. Update student record
-    student.residence_type = norm_type
-    if norm_type == "Hosteller":
-        student.hostel_name = data.hostel_name.strip() if data.hostel_name else None
-        student.hostel_block = data.hostel_block.strip() if data.hostel_block else None
-        student.room_number = data.room_number.strip() if data.room_number else None
-        student.hostel_address = data.hostel_address.strip() if data.hostel_address else "Campus Hostel Zone, SRM Trichy"
-        # Clear other types
-        student.pg_name = None
-        student.pg_address = None
-        student.pg_contact = None
-        student.distance_from_campus = None
-    elif norm_type == "PG":
-        student.pg_name = data.pg_name.strip() if data.pg_name else None
-        student.pg_address = data.pg_address.strip() if data.pg_address else None
-        student.pg_contact = data.pg_contact.strip() if data.pg_contact else None
-        student.distance_from_campus = data.distance_from_campus.strip() if data.distance_from_campus else None
-        # Clear hostel room specifics
-        student.hostel_name = None
-        student.hostel_block = None
-        student.room_number = None
-    elif norm_type == "Day Scholar":
-        student.residential_address = data.residential_address.strip() if data.residential_address else None
-        student.contact_number = data.contact_number.strip() if data.contact_number else None
-        student.transportation_type = data.transportation_type.strip() if data.transportation_type else None
-        student.bus_route = data.bus_route.strip() if data.bus_route else None
-        student.bus_boarding_point = data.bus_boarding_point.strip() if data.bus_boarding_point else None
-        student.vehicle_type = data.vehicle_type.strip() if data.vehicle_type else None
-        student.vehicle_number = data.vehicle_number.strip() if data.vehicle_number else None
-        student.transport_description = data.transport_description.strip() if data.transport_description else None
-        # Clear hostel room specifics
-        student.hostel_name = None
-        student.hostel_block = None
-        student.room_number = None
-
-    if data.notes:
-        student.accommodation_notes = data.notes.strip()
-
-    student.residence_updated_at = now_utc
-    student.residence_updated_by = updated_by
-
     db.commit()
     db.refresh(student)
 
     return get_student_accommodation(db, register_number)
+
+
+def update_student_record(
+    db: Session,
+    register_number: str,
+    data: StudentUpdate,
+) -> Optional[Student]:
+    """Update general student profile fields and/or accommodation details from Manager/Admin portals."""
+    student = get_student_by_register_number(db, register_number)
+    if not student:
+        return None
+
+    previous_details = _snapshot_student_accommodation(student)
+    prev_type = previous_details["residence_type"]
+
+    update_dict = data.model_dump(exclude_unset=True)
+    updated_by = update_dict.pop("updated_by", None) or "Institute Manager"
+
+    scalar_fields = (
+        "name",
+        "initials",
+        "date_of_birth",
+        "department",
+        "year_roman",
+        "batch",
+        "institution_id",
+        "photo_url",
+        "local_address",
+        "permanent_address",
+        "contact_number",
+        "phone_number",
+        "accommodation_notes",
+        "is_active",
+    )
+    for field in scalar_fields:
+        if field in update_dict:
+            val = update_dict[field]
+            if isinstance(val, str):
+                val = val.strip() or None
+            if field in ("name", "department", "batch", "year_roman") and val is None:
+                continue
+            setattr(student, field, val)
+
+    if "name" in update_dict and "initials" not in update_dict and student.name:
+        parts = [p[0] for p in student.name.split() if p]
+        if parts:
+            student.initials = "".join(parts).upper()[:4]
+
+    if "photo_url" in update_dict and update_dict["photo_url"]:
+        from app.services.face_enrollment_service import enroll_student_biometrics
+        strict_face_check = str(update_dict["photo_url"]).strip().startswith("data:")
+        enroll_student_biometrics(db, student, photo_input=update_dict["photo_url"], strict=strict_face_check)
+
+    accomm_keys = {
+        "residence_type",
+        "hostel_name",
+        "hostel_block",
+        "room_number",
+        "hostel_address",
+        "pg_name",
+        "pg_address",
+        "pg_contact",
+        "distance_from_campus",
+        "residential_address",
+        "transportation_type",
+        "bus_route",
+        "bus_boarding_point",
+        "vehicle_type",
+        "vehicle_number",
+        "transport_description",
+    }
+    if any(k in update_dict for k in accomm_keys):
+        norm_type = (
+            _normalize_residence_type(update_dict["residence_type"])
+            if update_dict.get("residence_type")
+            else prev_type
+        )
+        _apply_residence_details(
+            student,
+            norm_type,
+            hostel_name=update_dict.get("hostel_name", student.hostel_name),
+            hostel_block=update_dict.get("hostel_block", student.hostel_block),
+            room_number=update_dict.get("room_number", student.room_number),
+            hostel_address=update_dict.get("hostel_address", student.hostel_address),
+            pg_name=update_dict.get("pg_name", student.pg_name),
+            pg_address=update_dict.get("pg_address", student.pg_address),
+            pg_contact=update_dict.get("pg_contact", student.pg_contact),
+            distance_from_campus=update_dict.get("distance_from_campus", student.distance_from_campus),
+            residential_address=update_dict.get("residential_address", student.residential_address or student.local_address),
+            contact_number=update_dict.get("contact_number", student.contact_number or student.phone_number),
+            transportation_type=update_dict.get("transportation_type", student.transportation_type),
+            bus_route=update_dict.get("bus_route", student.bus_route),
+            bus_boarding_point=update_dict.get("bus_boarding_point", student.bus_boarding_point),
+            vehicle_type=update_dict.get("vehicle_type", student.vehicle_type),
+            vehicle_number=update_dict.get("vehicle_number", student.vehicle_number),
+            transport_description=update_dict.get("transport_description", student.transport_description),
+        )
+
+        now_utc = datetime.now(timezone.utc)
+        student.residence_updated_at = now_utc
+        student.residence_updated_by = updated_by
+        new_details = _snapshot_student_accommodation(student)
+        if new_details != previous_details:
+            db.add(
+                AccommodationHistory(
+                    student_id=student.id,
+                    register_number=student.register_number,
+                    previous_residence_type=prev_type,
+                    previous_details=previous_details,
+                    new_residence_type=norm_type,
+                    new_details=new_details,
+                    effective_date=datetime.now().strftime("%d-%m-%Y"),
+                    updated_by=updated_by,
+                    updated_timestamp=now_utc,
+                )
+            )
+
+    db.commit()
+    db.refresh(student)
+    return student
 

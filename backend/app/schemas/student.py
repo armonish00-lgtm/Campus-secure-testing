@@ -11,20 +11,31 @@ class StudentBase(BaseModel):
     department: str
     year_roman: str = "I Year"
     batch: str
-    residence_type: str = "Hostel"
+    residence_type: str = "Hosteller"
     hostel_name: Optional[str] = None
+    hostel_block: Optional[str] = None
     room_number: Optional[str] = None
+    hostel_address: Optional[str] = None
+    pg_name: Optional[str] = None
+    pg_address: Optional[str] = None
+    pg_contact: Optional[str] = None
+    distance_from_campus: Optional[str] = None
+    residential_address: Optional[str] = None
+    transportation_type: Optional[str] = None
     bus_route: Optional[str] = None
     bus_boarding_point: Optional[str] = None
+    vehicle_type: Optional[str] = None
     vehicle_number: Optional[str] = None
+    transport_description: Optional[str] = None
+    accommodation_notes: Optional[str] = None
+    residence_updated_at: Optional[datetime] = None
+    residence_updated_by: Optional[str] = None
     photo_url: Optional[str] = None
     local_address: Optional[str] = None
     permanent_address: Optional[str] = None
     institution_id: Optional[int] = None
     contact_number: Optional[str] = None
     phone_number: Optional[str] = None
-    local_address: Optional[str] = None
-    permanent_address: Optional[str] = None
 
 
 class StudentCreate(StudentBase):
@@ -33,18 +44,36 @@ class StudentCreate(StudentBase):
 
 class StudentUpdate(BaseModel):
     name: Optional[str] = None
+    initials: Optional[str] = None
+    date_of_birth: Optional[str] = None
     department: Optional[str] = None
     year_roman: Optional[str] = None
     batch: Optional[str] = None
+    institution_id: Optional[int] = None
     residence_type: Optional[str] = None
     hostel_name: Optional[str] = None
+    hostel_block: Optional[str] = None
     room_number: Optional[str] = None
+    hostel_address: Optional[str] = None
+    pg_name: Optional[str] = None
+    pg_address: Optional[str] = None
+    pg_contact: Optional[str] = None
+    distance_from_campus: Optional[str] = None
+    residential_address: Optional[str] = None
+    transportation_type: Optional[str] = None
     bus_route: Optional[str] = None
     bus_boarding_point: Optional[str] = None
+    vehicle_type: Optional[str] = None
     vehicle_number: Optional[str] = None
+    transport_description: Optional[str] = None
     photo_url: Optional[str] = None
     local_address: Optional[str] = None
     permanent_address: Optional[str] = None
+    contact_number: Optional[str] = None
+    phone_number: Optional[str] = None
+    accommodation_notes: Optional[str] = None
+    updated_by: Optional[str] = None
+    is_active: Optional[bool] = None
 
 
 class StudentOut(StudentBase):

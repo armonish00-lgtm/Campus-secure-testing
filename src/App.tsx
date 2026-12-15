@@ -239,6 +239,56 @@ export type StudentMatch = {
   photo?: string;
 };
 
+function normalizeAccommodationType(
+  raw?: string | null,
+  fallback: StudentMatch["accommodationType"] = "Day Scholar",
+): StudentMatch["accommodationType"] {
+  const clean = (raw || "").trim().toLowerCase();
+  if (clean === "pg") return "PG";
+  if (clean === "hosteller" || clean === "hosteler" || clean === "hostel" || clean.includes("hostel")) {
+    return "Hosteller";
+  }
+  if (clean === "day scholar" || clean === "dayscholar") return "Day Scholar";
+  return fallback;
+}
+
+function buildAuthoritativeStudentMatch(
+  base: StudentMatch,
+  mp: any,
+  opts?: { similarity?: number; photoOverride?: string | null },
+): StudentMatch {
+  const nextAccomm = normalizeAccommodationType(mp.residence_type, base.accommodationType);
+  const nextTransport: StudentMatch["transportationType"] =
+    nextAccomm !== "Day Scholar"
+      ? undefined
+      : (mp.transportation_type as StudentMatch["transportationType"]) ||
+        (mp.vehicle_number ? "Own Vehicle" : mp.bus_route || mp.bus_boarding_point ? "College Bus" : base.accommodationType === "Day Scholar" ? base.transportationType : undefined);
+  return {
+    ...base,
+    name: mp.name || base.name,
+    registerNumber: mp.identifier || mp.register_number || base.registerNumber,
+    department: mp.department || base.department,
+    year: mp.year_roman || base.year,
+    batch: mp.batch || base.batch,
+    similarity: opts?.similarity ?? base.similarity,
+    photo: opts?.photoOverride || mp.photo_url || base.photo,
+    accommodationType: nextAccomm,
+    hostelName: nextAccomm === "Hosteller" ? (mp.hostel_name || undefined) : undefined,
+    roomNumber: nextAccomm === "Hosteller" ? (mp.room_number || undefined) : undefined,
+    transportationType: nextTransport,
+    transport: nextTransport === "College Bus" || nextTransport === "Own Vehicle" ? nextTransport : undefined,
+    routeNumber: nextAccomm === "Day Scholar" ? (mp.bus_route || undefined) : undefined,
+    boardingPoint: nextAccomm === "Day Scholar" ? (mp.bus_boarding_point || undefined) : undefined,
+    vehicleNumber: nextAccomm === "Day Scholar" ? (mp.vehicle_number || undefined) : undefined,
+    residentialAddress: nextAccomm === "Day Scholar" ? (mp.residential_address || undefined) : undefined,
+    residentialLocation: nextAccomm === "Day Scholar" ? (mp.residential_address || mp.local_address || base.residentialLocation) : undefined,
+    localAddress: mp.local_address ?? base.localAddress,
+    permanentAddress: mp.permanent_address ?? base.permanentAddress,
+    phoneNumber: mp.phone_number || mp.contact_number || base.phoneNumber,
+    contactNumber: mp.contact_number || mp.phone_number || base.contactNumber,
+  };
+}
+
 const roleMeta: Record<Role, { label: string; name: string; initials: string; scope: string; guardNumber?: string; supervisorNumber?: string; phoneNumber?: string }> = {
   security: { label: "Security", name: "Arun Kumar", initials: "AK", scope: "Main Gate · Institution B", guardNumber: "GRD-B-0017", phoneNumber: "1234567890" },
   warden: { label: "Warden", name: "Lakshmi Iyer", initials: "LI", scope: "Bharathi Hostel · Institution B", guardNumber: "WRD-B-0011", phoneNumber: "1234567895" },
@@ -1448,23 +1498,9 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
                       photo: mp.photo_url || capturedDataUrl || "/faces/sur_crop.jpg",
                     };
                   }
-                  evalMatch = {
-                    ...student,
-                    name: mp.name || student.name,
-                    registerNumber: mp.identifier || student.registerNumber,
-                    department: mp.department || student.department,
-                    year: mp.year_roman || student.year,
-                    batch: mp.batch || student.batch,
+                  evalMatch = buildAuthoritativeStudentMatch(student, mp, {
                     similarity: Math.round(data.similarity_score * 100),
-                    photo: mp.photo_url || student.photo,
-                    accommodationType: (mp.residence_type as any) || student.accommodationType,
-                    hostelName: mp.hostel_name || student.hostelName,
-                    roomNumber: mp.room_number || student.roomNumber,
-                    transportationType: (mp.transportation_type as any) || student.transportationType,
-                    routeNumber: mp.bus_route || student.routeNumber,
-                    boardingPoint: mp.bus_boarding_point || student.boardingPoint,
-                    vehicleNumber: mp.vehicle_number || student.vehicleNumber,
-                  };
+                  });
                 }
               }
             } catch (err) {
@@ -1584,23 +1620,9 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
                     photo: mp.photo_url || dataUrl,
                   };
                 }
-                match = {
-                  ...found,
-                  name: mp.name || found.name,
-                  registerNumber: mp.identifier || found.registerNumber,
-                  department: mp.department || found.department,
-                  year: mp.year_roman || found.year,
-                  batch: mp.batch || found.batch,
+                match = buildAuthoritativeStudentMatch(found, mp, {
                   similarity: Math.round(data.similarity_score * 100),
-                  photo: mp.photo_url || found.photo || dataUrl,
-                  accommodationType: (mp.residence_type === "PG" ? "PG" : mp.residence_type?.toLowerCase().includes("hostel") ? "Hosteller" : found.accommodationType) as any,
-                  hostelName: mp.hostel_name || found.hostelName,
-                  roomNumber: mp.room_number || found.roomNumber,
-                  transportationType: (mp.transportation_type as any) || found.transportationType,
-                  routeNumber: mp.bus_route || found.routeNumber,
-                  boardingPoint: mp.bus_boarding_point || found.boardingPoint,
-                  vehicleNumber: mp.vehicle_number || found.vehicleNumber,
-                };
+                });
               }
             }
           } catch (err) {
@@ -2018,22 +2040,32 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
         .then(res => res.ok ? res.json() : null)
         .then(data => {
           if (data && isMounted) {
+            const nextAccomm = normalizeAccommodationType(data.residence_type, student.accommodationType);
+            const nextTransport =
+              nextAccomm !== "Day Scholar"
+                ? undefined
+                : (data.transportation_type as StudentMatch["transportationType"]) ||
+                  (data.vehicle_number ? "Own Vehicle" : data.bus_route || data.bus_boarding_point ? "College Bus" : undefined);
             setDbStudent({
               name: data.name,
               department: data.department,
               year: data.year_roman,
               batch: data.batch,
-              accommodationType: data.residence_type === "Day Scholar" ? "Day Scholar" : "Hosteller",
-              hostelName: data.hostel_name,
-              roomNumber: data.room_number,
-              boardingPoint: data.bus_boarding_point,
-              routeNumber: data.bus_route,
-              dateOfBirth: data.date_of_birth,
-              transportationType: data.vehicle_number ? "Own Vehicle" : (data.bus_route ? "College Bus" : undefined),
-              vehicleNumber: data.vehicle_number,
-              phoneNumber: data.phone_number,
-              contactNumber: data.contact_number,
-              residentialLocation: (data as any).residential_location,
+              accommodationType: nextAccomm,
+              hostelName: nextAccomm === "Hosteller" ? (data.hostel_name || undefined) : undefined,
+              roomNumber: nextAccomm === "Hosteller" ? (data.room_number || undefined) : undefined,
+              boardingPoint: nextAccomm === "Day Scholar" ? (data.bus_boarding_point || undefined) : undefined,
+              routeNumber: nextAccomm === "Day Scholar" ? (data.bus_route || undefined) : undefined,
+              dateOfBirth: data.date_of_birth ?? undefined,
+              transportationType: nextTransport,
+              transport: nextTransport === "College Bus" || nextTransport === "Own Vehicle" ? nextTransport : undefined,
+              vehicleNumber: nextAccomm === "Day Scholar" ? (data.vehicle_number || undefined) : undefined,
+              phoneNumber: data.phone_number ?? undefined,
+              contactNumber: data.contact_number ?? undefined,
+              residentialAddress: nextAccomm === "Day Scholar" ? (data.residential_address || undefined) : undefined,
+              residentialLocation: nextAccomm === "Day Scholar" ? (data.residential_address || data.local_address || undefined) : undefined,
+              localAddress: data.local_address ?? undefined,
+              permanentAddress: data.permanent_address ?? undefined,
               section: (data as any).section,
               classCode: (data as any).class_code,
             });
@@ -14179,7 +14211,14 @@ export default function App() {
       .then(res => (res.ok ? res.json() : null))
       .then(data => {
         if (!active || !Array.isArray(data)) return;
-        const dbMapped: StudentMatch[] = data.map((item: any) => ({
+        const dbMapped: StudentMatch[] = data.map((item: any) => {
+          const nextAccomm = normalizeAccommodationType(item.residence_type);
+          const nextTransport: StudentMatch["transportationType"] =
+            nextAccomm !== "Day Scholar"
+              ? undefined
+              : (item.transportation_type as StudentMatch["transportationType"]) ||
+                (item.vehicle_number ? "Own Vehicle" : item.bus_route || item.bus_boarding_point ? "College Bus" : undefined);
+          return {
           initials:
             item.initials ||
             (item.name
@@ -14198,24 +14237,23 @@ export default function App() {
           batch: item.batch,
           institute: "SRM GROUP OF INSTITUTIONS TRICHY",
           similarity: 100,
-          accommodationType: (
-            item.residence_type === "PG"
-              ? "PG"
-              : item.residence_type?.toLowerCase().includes("hostel")
-              ? "Hosteller"
-              : "Day Scholar"
-          ) as any,
-          hostelName: item.hostel_name,
-          roomNumber: item.room_number,
-          routeNumber: item.bus_route,
-          boardingPoint: item.bus_boarding_point,
-          vehicleNumber: item.vehicle_number,
+          accommodationType: nextAccomm,
+          hostelName: nextAccomm === "Hosteller" ? (item.hostel_name || undefined) : undefined,
+          roomNumber: nextAccomm === "Hosteller" ? (item.room_number || undefined) : undefined,
+          transportationType: nextTransport,
+          transport: nextTransport === "College Bus" || nextTransport === "Own Vehicle" ? nextTransport : undefined,
+          routeNumber: nextAccomm === "Day Scholar" ? (item.bus_route || undefined) : undefined,
+          boardingPoint: nextAccomm === "Day Scholar" ? (item.bus_boarding_point || undefined) : undefined,
+          vehicleNumber: nextAccomm === "Day Scholar" ? (item.vehicle_number || undefined) : undefined,
+          residentialAddress: nextAccomm === "Day Scholar" ? (item.residential_address || undefined) : undefined,
+          residentialLocation: nextAccomm === "Day Scholar" ? (item.residential_address || item.local_address || undefined) : undefined,
           photo: item.photo_url,
           phoneNumber: item.phone_number || item.contact_number,
           contactNumber: item.contact_number,
           localAddress: item.local_address,
           permanentAddress: item.permanent_address,
-        }));
+        };
+        });
         dbMapped.forEach(s => {
           const idx = studentMatches.findIndex(
             existing => existing.registerNumber.toUpperCase() === s.registerNumber.toUpperCase(),
@@ -14332,12 +14370,14 @@ export default function App() {
           department: newStudent.department,
           year_roman: newStudent.year,
           batch: newStudent.batch,
-          residence_type: newStudent.accommodationType === "Hosteller" ? "Hostel" : newStudent.accommodationType,
-          hostel_name: newStudent.hostelName || "Bharathi Hostel",
-          room_number: newStudent.roomNumber || "B-204",
-          bus_route: newStudent.routeNumber,
-          bus_boarding_point: newStudent.boardingPoint,
-          vehicle_number: newStudent.vehicleNumber,
+          residence_type: newStudent.accommodationType,
+          hostel_name: newStudent.accommodationType === "Hosteller" ? (newStudent.hostelName || "Bharathi Hostel") : null,
+          room_number: newStudent.accommodationType === "Hosteller" ? (newStudent.roomNumber || "B-204") : null,
+          transportation_type: newStudent.accommodationType === "Day Scholar" ? (newStudent.transportationType || newStudent.transport || null) : null,
+          bus_route: newStudent.accommodationType === "Day Scholar" ? newStudent.routeNumber : null,
+          bus_boarding_point: newStudent.accommodationType === "Day Scholar" ? newStudent.boardingPoint : null,
+          vehicle_number: newStudent.accommodationType === "Day Scholar" ? newStudent.vehicleNumber : null,
+          residential_address: newStudent.accommodationType === "Day Scholar" ? (newStudent.residentialAddress || newStudent.residentialLocation || newStudent.location || newStudent.localAddress) : null,
           photo_url: newStudent.photo,
           institution_id: 1,
           phone_number: newStudent.phoneNumber || newStudent.contactNumber || "+91 98765 43219",
@@ -14390,13 +14430,41 @@ export default function App() {
   };
 
   const handleUpdateStudent = async (updatedStudent: StudentMatch, auditLog: AuditLogItem) => {
+    const normAccomm = normalizeAccommodationType(updatedStudent.accommodationType);
+    const cleanedTransport =
+      normAccomm === "Day Scholar"
+        ? (updatedStudent.transportationType || updatedStudent.transport || (updatedStudent.routeNumber || updatedStudent.boardingPoint ? "College Bus" : updatedStudent.vehicleNumber ? "Own Vehicle" : undefined))
+        : undefined;
+    const normalizedStudent: StudentMatch = {
+      ...updatedStudent,
+      accommodationType: normAccomm,
+      hostelName: normAccomm === "Hosteller" ? updatedStudent.hostelName : undefined,
+      hostelBlock: normAccomm === "Hosteller" ? updatedStudent.hostelBlock : undefined,
+      roomNumber: normAccomm === "Hosteller" ? updatedStudent.roomNumber : undefined,
+      hostelAddress: normAccomm === "Hosteller" ? updatedStudent.hostelAddress : undefined,
+      pgName: normAccomm === "PG" ? updatedStudent.pgName : undefined,
+      pgAddress: normAccomm === "PG" ? updatedStudent.pgAddress : undefined,
+      pgContact: normAccomm === "PG" ? updatedStudent.pgContact : undefined,
+      distanceFromCampus: normAccomm === "PG" ? updatedStudent.distanceFromCampus : undefined,
+      transportationType: cleanedTransport,
+      transport: cleanedTransport === "College Bus" || cleanedTransport === "Own Vehicle" ? cleanedTransport : undefined,
+      routeNumber: normAccomm === "Day Scholar" ? updatedStudent.routeNumber : undefined,
+      boardingPoint: normAccomm === "Day Scholar" ? updatedStudent.boardingPoint : undefined,
+      vehicleType: normAccomm === "Day Scholar" ? updatedStudent.vehicleType : undefined,
+      vehicleNumber: normAccomm === "Day Scholar" ? updatedStudent.vehicleNumber : undefined,
+      residentialAddress: normAccomm === "Day Scholar" ? (updatedStudent.residentialAddress || updatedStudent.residentialLocation || updatedStudent.location || updatedStudent.localAddress) : undefined,
+      residentialLocation: normAccomm === "Day Scholar" ? (updatedStudent.residentialLocation || updatedStudent.location || updatedStudent.residentialAddress) : undefined,
+      location: normAccomm === "Day Scholar" ? (updatedStudent.location || updatedStudent.residentialLocation) : undefined,
+    };
+
+    const targetRegUpper = normalizedStudent.registerNumber.trim().toUpperCase();
     setStudentsList(prev => {
-      const updated = prev.map(s => s.registerNumber === updatedStudent.registerNumber ? updatedStudent : s);
+      const updated = prev.map(s => s.registerNumber.trim().toUpperCase() === targetRegUpper ? normalizedStudent : s);
       try { localStorage.setItem("campus_secure_students", JSON.stringify(updated)); } catch (e) {}
       return updated;
     });
-    const idx = studentMatches.findIndex(s => s.registerNumber === updatedStudent.registerNumber);
-    if (idx !== -1) studentMatches[idx] = updatedStudent;
+    const idx = studentMatches.findIndex(s => s.registerNumber.trim().toUpperCase() === targetRegUpper);
+    if (idx !== -1) studentMatches[idx] = normalizedStudent;
     setAuditLogs(prev => {
       const updated = [auditLog, ...prev];
       try { localStorage.setItem("campus_secure_audit_logs", JSON.stringify(updated)); } catch (e) {}
@@ -14404,26 +14472,97 @@ export default function App() {
     });
 
     try {
-      const token = localStorage.getItem("campus_token");
+      let storedToken = "";
+      try {
+        const storedSession = await getStoredSession();
+        storedToken = storedSession?.token || localStorage.getItem("campus_token") || "";
+      } catch {
+        try { storedToken = localStorage.getItem("campus_token") || ""; } catch {}
+      }
       const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (token) headers["Authorization"] = `Bearer ${token}`;
-      await fetch(`${API_BASE_URL}/api/v1/students/accommodation/${encodeURIComponent(updatedStudent.registerNumber)}`, {
+      if (storedToken) headers["Authorization"] = `Bearer ${storedToken}`;
+
+      const updatePayload = {
+        name: normalizedStudent.name,
+        initials: normalizedStudent.initials,
+        department: normalizedStudent.department,
+        year_roman: normalizedStudent.year,
+        batch: normalizedStudent.batch,
+        residence_type: normalizedStudent.accommodationType,
+        hostel_name: normalizedStudent.hostelName || null,
+        hostel_block: normalizedStudent.hostelBlock || null,
+        room_number: normalizedStudent.roomNumber || null,
+        hostel_address: normalizedStudent.hostelAddress || null,
+        pg_name: normalizedStudent.pgName || null,
+        pg_address: normalizedStudent.pgAddress || null,
+        pg_contact: normalizedStudent.pgContact || null,
+        distance_from_campus: normalizedStudent.distanceFromCampus || null,
+        residential_address: normalizedStudent.residentialAddress || null,
+        transportation_type: normalizedStudent.transportationType || null,
+        bus_route: normalizedStudent.routeNumber || null,
+        bus_boarding_point: normalizedStudent.boardingPoint || null,
+        vehicle_type: normalizedStudent.vehicleType || null,
+        vehicle_number: normalizedStudent.vehicleNumber || null,
+        transport_description: normalizedStudent.transportDescription || null,
+        local_address: normalizedStudent.localAddress || null,
+        permanent_address: normalizedStudent.permanentAddress || null,
+        contact_number: normalizedStudent.contactNumber || normalizedStudent.phoneNumber || null,
+        phone_number: normalizedStudent.phoneNumber || normalizedStudent.contactNumber || null,
+        accommodation_notes: normalizedStudent.accommodationNotes || auditLog.comments || null,
+        updated_by: roleMeta[role]?.name || "Institute Manager",
+      };
+
+      let res = await fetch(`${API_BASE_URL}/api/v1/students/${encodeURIComponent(normalizedStudent.registerNumber)}`, {
         method: "PUT",
         headers,
-        body: JSON.stringify({
-          residence_type: updatedStudent.accommodationType,
-          hostel_name: updatedStudent.hostelName || null,
-          room_number: updatedStudent.roomNumber || null,
-          pg_name: (updatedStudent as any).pgName || (updatedStudent as any).pg_name || "Workflow Test PG",
-          pg_address: (updatedStudent as any).pgAddress || (updatedStudent as any).pg_address || "Tiruchirappalli",
-          pg_contact: (updatedStudent as any).pgContact || (updatedStudent as any).pg_contact || "+91 98765 43219",
-          notes: (updatedStudent as any).notes || "Accommodation workflow testing.",
-          effective_date: new Date().toLocaleDateString("en-GB"),
-          updated_by: roleMeta[role]?.name || "Student Welfare",
-        }),
+        body: JSON.stringify(updatePayload),
       });
+
+      if (res.status === 404) {
+        res = await fetch(`${API_BASE_URL}/api/v1/students/`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            register_number: normalizedStudent.registerNumber,
+            name: normalizedStudent.name,
+            initials: normalizedStudent.initials,
+            department: normalizedStudent.department || "General",
+            year_roman: normalizedStudent.year || "I Year",
+            batch: normalizedStudent.batch || "2023 - 2027",
+            residence_type: normalizedStudent.accommodationType,
+            hostel_name: normalizedStudent.hostelName || null,
+            room_number: normalizedStudent.roomNumber || null,
+            transportation_type: normalizedStudent.transportationType || null,
+            bus_route: normalizedStudent.routeNumber || null,
+            bus_boarding_point: normalizedStudent.boardingPoint || null,
+            vehicle_number: normalizedStudent.vehicleNumber || null,
+            residential_address: normalizedStudent.residentialAddress || null,
+            local_address: normalizedStudent.localAddress || null,
+            permanent_address: normalizedStudent.permanentAddress || null,
+            contact_number: normalizedStudent.contactNumber || normalizedStudent.phoneNumber || null,
+            phone_number: normalizedStudent.phoneNumber || normalizedStudent.contactNumber || null,
+            photo_url: normalizedStudent.photo || null,
+            institution_id: 1,
+          }),
+        });
+      }
+
+      if (res.ok) {
+        const savedDb = await res.json();
+        const synced = buildAuthoritativeStudentMatch(normalizedStudent, savedDb);
+        setStudentsList(prev => {
+          const updated = prev.map(s => s.registerNumber.trim().toUpperCase() === targetRegUpper ? synced : s);
+          try { localStorage.setItem("campus_secure_students", JSON.stringify(updated)); } catch (e) {}
+          return updated;
+        });
+        const syncIdx = studentMatches.findIndex(s => s.registerNumber.trim().toUpperCase() === targetRegUpper);
+        if (syncIdx !== -1) studentMatches[syncIdx] = synced;
+      } else {
+        const errBody = await res.json().catch(() => null);
+        console.warn("Backend student update rejected:", res.status, errBody);
+      }
     } catch (e) {
-      console.warn("Could not update student accommodation in backend API:", e);
+      console.warn("Could not update student record in backend API:", e);
     }
   };
 
@@ -14833,18 +14972,10 @@ export default function App() {
               photo: mp.photo_url || capturedPhoto || "/faces/sur_crop.jpg",
             };
             setIdentityCase("student");
-            setMatchedStudent({
-              ...found,
-              name: mp.name || found.name,
-              registerNumber: mp.identifier || found.registerNumber,
-              department: mp.department || found.department,
-              year: mp.year_roman || found.year,
-              batch: mp.batch || found.batch,
-              accommodationType: (mp.residence_type as any) || found.accommodationType,
-              hostelName: mp.hostel_name || found.hostelName,
-              roomNumber: mp.room_number || found.roomNumber,
-              photo: capturedPhoto || mp.photo_url || found.photo,
-            });
+            setMatchedStudent(buildAuthoritativeStudentMatch(found, mp, {
+              similarity: 100,
+              photoOverride: capturedPhoto,
+            }));
             setVerificationMethod("register");
             go("identity");
             return true;

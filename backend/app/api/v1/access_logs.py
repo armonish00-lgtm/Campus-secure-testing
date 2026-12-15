@@ -58,7 +58,7 @@ def record_access_log(
     current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     if not log_data.guard_name:
-        log_data.guard_name = current_user.full_name
+        log_data.guard_name = current_user.full_name if current_user else "G. Selvam"
     return log_access_event(db, log_data)
 
 

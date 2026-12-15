@@ -5,6 +5,7 @@ from app.core.database import get_db
 from app.schemas.student import (
     StudentOut,
     StudentCreate,
+    StudentUpdate,
     AccommodationUpdateRequest,
     StudentAccommodationOut,
     AccommodationHistoryOut,
@@ -13,6 +14,7 @@ from app.services.student_service import (
     get_student_by_register_number,
     search_students,
     create_student,
+    update_student_record,
     get_student_accommodation,
     update_student_accommodation,
 )
@@ -110,9 +112,11 @@ def get_student_by_register_endpoint(
 def create_student_endpoint(
     student_in: StudentCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     _forbid_cso(current_user)
+    if current_user and current_user.role in ("security", "staff"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not permitted to enroll students.")
     existing = get_student_by_register_number(db, student_in.register_number)
     if existing:
         raise HTTPException(status_code=400, detail="Student register number already exists.")
@@ -120,6 +124,28 @@ def create_student_endpoint(
         return create_student(db, student_in)
     except ValueError as ve:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+
+
+@router.put("/{register_number}", response_model=StudentOut)
+@router.patch("/{register_number}", response_model=StudentOut)
+def update_student_endpoint(
+    register_number: str,
+    payload: StudentUpdate,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    _forbid_cso(current_user)
+    if current_user and current_user.role in ("security", "staff"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not permitted to update student records.")
+    if current_user and current_user.full_name and not payload.updated_by:
+        payload.updated_by = current_user.full_name
+    try:
+        updated = update_student_record(db, register_number, payload)
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    if not updated:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found.")
+    return updated
 
 
 @router.post("/{register_number}/enroll-face", response_model=StudentOut)

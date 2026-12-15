@@ -103,24 +103,30 @@ def lookup_authorised_person(db: Session, identifier: str) -> Tuple[str, str, st
     )
     if student:
         mobile = (student.phone_number or student.contact_number or "Not on record").strip()
+        res_raw = (student.residence_type or "").strip()
+        norm_res = "Hosteller" if res_raw.lower() in ("hostel", "hosteller", "hosteler") else res_raw
         details: Dict[str, Any] = {
             "person_type": "Student",
             "register_number": student.register_number,
             "department": student.department,
             "year": student.year_roman,
             "batch": student.batch,
-            "residence_type": student.residence_type,
+            "residence_type": norm_res,
         }
         if student.hostel_name:
             details["hostel_name"] = student.hostel_name
         if student.room_number:
             details["room_number"] = student.room_number
+        if student.transportation_type:
+            details["transportation_type"] = student.transportation_type
         if student.bus_route:
             details["bus_route"] = student.bus_route
         if student.bus_boarding_point:
             details["bus_boarding_point"] = student.bus_boarding_point
         if student.vehicle_number:
             details["vehicle_number"] = student.vehicle_number
+        if student.residential_address:
+            details["residential_address"] = student.residential_address
         if student.photo_url:
             details["photo_url"] = student.photo_url
         return student.name, student.register_number, mobile, details

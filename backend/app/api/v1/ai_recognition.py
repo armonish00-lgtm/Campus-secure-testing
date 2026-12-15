@@ -38,6 +38,19 @@ matcher = FaceMatcher(match_threshold=settings.FACE_MATCH_THRESHOLD, uncertain_t
 liveness_evaluator = LivenessEvaluator()
 
 
+def _norm_residence_label(raw: Optional[str]) -> Optional[str]:
+    if not raw:
+        return None
+    low = raw.strip().lower()
+    if low in ("hostel", "hosteller", "hosteler"):
+        return "Hosteller"
+    if low in ("day scholar", "dayscholar"):
+        return "Day Scholar"
+    if low == "pg":
+        return "PG"
+    return raw.strip()
+
+
 def decode_base64_image(base64_str: str) -> np.ndarray:
     if "," in base64_str:
         base64_str = base64_str.split(",", 1)[1]
@@ -122,10 +135,10 @@ def verify_face_endpoint(
     # =========================================================================
     if req.register_number:
         reg_clean = req.register_number.strip().upper()
-        student = db.query(Student).filter(Student.register_number == reg_clean).first()
+        student = db.query(Student).filter(Student.register_number.ilike(reg_clean)).first()
         staff = None
         if not student:
-            staff = db.query(Staff).filter(Staff.employee_id == reg_clean).first()
+            staff = db.query(Staff).filter(Staff.employee_id.ilike(reg_clean)).first()
 
         if not student and not staff:
             # Register number not found in institution database records
@@ -198,7 +211,7 @@ def verify_face_endpoint(
                     department=target_obj.department,
                     year_roman=getattr(target_obj, "year_roman", None),
                     batch=getattr(target_obj, "batch", None),
-                    residence_type=getattr(target_obj, "residence_type", None),
+                    residence_type=_norm_residence_label(getattr(target_obj, "residence_type", None)),
                     hostel_name=getattr(target_obj, "hostel_name", None),
                     room_number=getattr(target_obj, "room_number", None),
                     transportation_type=getattr(target_obj, "transportation_type", None),
@@ -459,7 +472,7 @@ def verify_face_endpoint(
             "department": s.department,
             "year_roman": s.year_roman,
             "batch": s.batch,
-            "residence_type": s.residence_type,
+            "residence_type": _norm_residence_label(s.residence_type),
             "hostel_name": s.hostel_name,
             "room_number": s.room_number,
             "transportation_type": s.transportation_type,

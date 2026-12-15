@@ -1184,12 +1184,25 @@ export function ManagerStudentDirectory({
       try {
         const url = isCsoAllInstitutions
           ? `${API_BASE_URL}/api/v1/students/?limit=500`
-          : `${API_BASE_URL}/api/v1/students/?institution_id=1`;
+          : `${API_BASE_URL}/api/v1/students/?institution_id=1&limit=500`;
         const resp = await fetch(url);
         if (resp.ok && active) {
           const data = await resp.json();
           if (Array.isArray(data)) {
-            const mapped: StudentMatch[] = data.map((item: any) => ({
+            const mapped: StudentMatch[] = data.map((item: any) => {
+              const accommRaw = (item.residence_type || "").trim().toLowerCase();
+              const accommType: StudentMatch["accommodationType"] =
+                accommRaw === "pg"
+                  ? "PG"
+                  : accommRaw.includes("hostel")
+                  ? "Hosteller"
+                  : "Day Scholar";
+              const transportType: StudentMatch["transportationType"] =
+                accommType !== "Day Scholar"
+                  ? undefined
+                  : (item.transportation_type as StudentMatch["transportationType"]) ||
+                    (item.vehicle_number ? "Own Vehicle" : item.bus_route || item.bus_boarding_point ? "College Bus" : undefined);
+              return {
               initials: item.initials || (item.name ? item.name.split(" ").map((w: string) => w[0]).join("").slice(0, 2).toUpperCase() : "ST"),
               name: item.name,
               registerNumber: item.register_number,
@@ -1199,12 +1212,16 @@ export function ManagerStudentDirectory({
               batch: item.batch,
               institute: mapInstitutionLabel(item.institution_id),
               similarity: 100,
-              accommodationType: (item.residence_type === "PG" ? "PG" : item.residence_type?.toLowerCase().includes("hostel") ? "Hosteller" : "Day Scholar") as any,
-              hostelName: item.hostel_name,
-              roomNumber: item.room_number,
-              routeNumber: item.bus_route,
-              boardingPoint: item.bus_boarding_point,
-              vehicleNumber: item.vehicle_number,
+              accommodationType: accommType,
+              hostelName: accommType === "Hosteller" ? (item.hostel_name || undefined) : undefined,
+              roomNumber: accommType === "Hosteller" ? (item.room_number || undefined) : undefined,
+              transportationType: transportType,
+              transport: transportType === "College Bus" || transportType === "Own Vehicle" ? transportType : undefined,
+              routeNumber: accommType === "Day Scholar" ? (item.bus_route || undefined) : undefined,
+              boardingPoint: accommType === "Day Scholar" ? (item.bus_boarding_point || undefined) : undefined,
+              vehicleNumber: accommType === "Day Scholar" ? (item.vehicle_number || undefined) : undefined,
+              residentialAddress: accommType === "Day Scholar" ? (item.residential_address || undefined) : undefined,
+              residentialLocation: accommType === "Day Scholar" ? (item.residential_address || item.local_address || undefined) : undefined,
               photo: item.photo_url,
               phoneNumber: item.phone_number || item.contact_number,
               contactNumber: item.contact_number,
@@ -1212,7 +1229,8 @@ export function ManagerStudentDirectory({
               permanentAddress: item.permanent_address,
               section: item.section || "A",
               classCode: item.class_code || computeClassCode(item.department, item.year_roman, item.section || "A", item.register_number),
-            }));
+            };
+            });
             setDbStudents(mapped);
           }
         }
@@ -1352,12 +1370,28 @@ export function ManagerStudentDirectory({
     checkField("Local Address", editingStudent.localAddress, draft.localAddress);
     checkField("Permanent Address", editingStudent.permanentAddress, draft.permanentAddress);
 
-    // Recompute class code
+    // Recompute class code & normalize category-specific fields
     const updatedClass = computeClassCode(draft.department, draft.year, draft.section || "C", draft.registerNumber);
+    const nextAccomm = draft.accommodationType;
+    const resolvedTransport =
+      nextAccomm === "Day Scholar"
+        ? (draft.transportationType || draft.transport || "Own Vehicle")
+        : undefined;
     const updatedStudent: StudentMatch = {
       ...draft,
       classCode: updatedClass,
-      location: draft.residentialLocation || draft.location,
+      hostelName: nextAccomm === "Hosteller" ? draft.hostelName : undefined,
+      hostelBlock: nextAccomm === "Hosteller" ? draft.hostelBlock : undefined,
+      roomNumber: nextAccomm === "Hosteller" ? draft.roomNumber : undefined,
+      hostelAddress: nextAccomm === "Hosteller" ? draft.hostelAddress : undefined,
+      transportationType: resolvedTransport,
+      transport: resolvedTransport === "Own Vehicle" || resolvedTransport === "College Bus" ? resolvedTransport : undefined,
+      location: nextAccomm === "Day Scholar" ? (draft.residentialLocation || draft.location) : undefined,
+      residentialLocation: nextAccomm === "Day Scholar" ? (draft.residentialLocation || draft.location) : undefined,
+      residentialAddress: nextAccomm === "Day Scholar" ? (draft.residentialAddress || draft.residentialLocation || draft.location || draft.localAddress) : undefined,
+      vehicleNumber: nextAccomm === "Day Scholar" && resolvedTransport === "Own Vehicle" ? draft.vehicleNumber : undefined,
+      routeNumber: nextAccomm === "Day Scholar" && resolvedTransport === "College Bus" ? draft.routeNumber : undefined,
+      boardingPoint: nextAccomm === "Day Scholar" && resolvedTransport === "College Bus" ? draft.boardingPoint : undefined,
     };
 
     const { timestamp: timeStr, dateTime: isoDateTime } = nowLocalAuditTimestamps();
@@ -1971,18 +2005,39 @@ export function ManagerStudentDirectory({
                       />
                     </label>
 
-                    <label className="field">
-                      <span>
-                        Vehicle Registration Number
-                        {!permissions.vehicleNumber && <span className="lock-tag"><Lock size={12} /> Locked</span>}
-                      </span>
-                      <input
-                        disabled={!permissions.vehicleNumber}
-                        className={!permissions.vehicleNumber ? "locked-input" : ""}
-                        value={draft.vehicleNumber || ""}
-                        onChange={e => setDraft({ ...draft, vehicleNumber: e.target.value })}
-                      />
-                    </label>
+                    {(draft.transportationType || "Own Vehicle") === "College Bus" ? (
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                        <label className="field">
+                          <span>Bus Route Number</span>
+                          <input
+                            value={draft.routeNumber || ""}
+                            onChange={e => setDraft({ ...draft, routeNumber: e.target.value })}
+                            placeholder="e.g. Route M-14"
+                          />
+                        </label>
+                        <label className="field">
+                          <span>Boarding Point</span>
+                          <input
+                            value={draft.boardingPoint || ""}
+                            onChange={e => setDraft({ ...draft, boardingPoint: e.target.value })}
+                            placeholder="e.g. Trichy Junction"
+                          />
+                        </label>
+                      </div>
+                    ) : (
+                      <label className="field">
+                        <span>
+                          Vehicle Registration Number
+                          {!permissions.vehicleNumber && <span className="lock-tag"><Lock size={12} /> Locked</span>}
+                        </span>
+                        <input
+                          disabled={!permissions.vehicleNumber}
+                          className={!permissions.vehicleNumber ? "locked-input" : ""}
+                          value={draft.vehicleNumber || ""}
+                          onChange={e => setDraft({ ...draft, vehicleNumber: e.target.value })}
+                        />
+                      </label>
+                    )}
                   </>
                 )}
 
