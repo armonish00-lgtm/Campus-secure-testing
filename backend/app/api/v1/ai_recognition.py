@@ -47,6 +47,34 @@ def decode_base64_image(base64_str: str) -> np.ndarray:
     return img
 
 
+def _save_scan_snapshot(image_base64: Optional[str] = None, probe_img: Optional[np.ndarray] = None) -> Optional[str]:
+    try:
+        if image_base64 and image_base64.strip():
+            raw = image_base64.strip()
+            if raw.startswith(("/", "http://", "https://")):
+                return raw
+            if probe_img is None:
+                probe_img = decode_base64_image(raw)
+        if probe_img is not None and getattr(probe_img, "size", 0) > 0:
+            ts_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+            rand_hex = uuid.uuid4().hex[:6]
+            filename = f"intruder_{ts_str}_{rand_hex}.jpg"
+            upload_path = os.path.abspath(
+                os.path.join(os.path.dirname(__file__), f"../../../../uploads/intruders/{filename}")
+            )
+            public_path = os.path.abspath(
+                os.path.join(os.path.dirname(__file__), f"../../../../public/faces/captured/{filename}")
+            )
+            os.makedirs(os.path.dirname(upload_path), exist_ok=True)
+            os.makedirs(os.path.dirname(public_path), exist_ok=True)
+            cv2.imwrite(upload_path, probe_img)
+            cv2.imwrite(public_path, probe_img)
+            return f"/faces/captured/{filename}"
+    except Exception:
+        pass
+    return None
+
+
 def parse_embeddings_list(raw_data: Any) -> List[List[float]]:
     """
     Parses single or multi-reference deep face embeddings into a list of 128-d float lists.
@@ -101,11 +129,12 @@ def verify_face_endpoint(
 
         if not student and not staff:
             # Register number not found in institution database records
+            saved_snap = _save_scan_snapshot(req.image_base64)
             log_access_event(
                 db,
                 AccessLogCreate(
                     person_type="Unauthorized",
-                    name="Unknown Person",
+                    name="External Visitor",
                     identifier_value=reg_clean,
                     department="N/A",
                     location_block=req.location_block,
@@ -115,6 +144,7 @@ def verify_face_endpoint(
                     verification_status="Unauthorized",
                     review_status="Unauthorised",
                     flag_reason="Register number not found in institution database records",
+                    snapshot_url=saved_snap,
                 ),
             )
             return FaceVerifyResponse(
@@ -123,6 +153,7 @@ def verify_face_endpoint(
                 is_live=True,
                 verification_status="Unauthorized",
                 similarity_score=0.0,
+                snapshot_url=saved_snap,
                 message="Register number not found in institution database records.",
             )
 
@@ -133,6 +164,7 @@ def verify_face_endpoint(
         review_text = "Verified" if is_authorized else "Unauthorised"
 
         if not is_authorized:
+            saved_snap = _save_scan_snapshot(req.image_base64) or getattr(target_obj, "photo_url", None)
             log_access_event(
                 db,
                 AccessLogCreate(
@@ -147,6 +179,7 @@ def verify_face_endpoint(
                     verification_status="Unauthorized",
                     review_status="Unauthorised",
                     flag_reason="Person is marked as inactive or suspended in institution records",
+                    snapshot_url=saved_snap,
                     student_id=target_obj.id if is_student else None,
                     staff_id=target_obj.id if not is_student else None,
                 ),
@@ -371,11 +404,12 @@ def verify_face_endpoint(
     liveness_res = liveness_evaluator.evaluate(aligned_face)
     if not liveness_res["is_live"]:
         # Log unauthorized attempt due to presentation attack
+        spoof_snap = _save_scan_snapshot(req.image_base64, probe_img)
         log_access_event(
             db,
             AccessLogCreate(
                 person_type="Unauthorized",
-                name="Unknown Individual",
+                name="External Visitor",
                 identifier_value="SPOOF-ALERT",
                 department="N/A",
                 location_block=req.location_block,
@@ -385,6 +419,7 @@ def verify_face_endpoint(
                 verification_status="Unauthorized",
                 review_status="Unauthorised",
                 flag_reason="Liveness anti-spoofing check failed (possible print/screen attack)",
+                snapshot_url=spoof_snap,
             ),
         )
         return FaceVerifyResponse(
@@ -395,6 +430,7 @@ def verify_face_endpoint(
             similarity_score=0.0,
             liveness_details=LivenessCheckResult(**liveness_res),
             landmarks=landmarks,
+            snapshot_url=spoof_snap,
             message="Liveness check failed. Potential presentation attack detected.",
         )
 
@@ -499,6 +535,7 @@ def verify_face_endpoint(
         is_active = best_candidate.get("is_active", True)
         if not is_active:
             # Recognized person is inactive/revoked in database -> Unauthorized
+            inactive_snap = _save_scan_snapshot(req.image_base64, probe_img) or best_candidate.get("photo_url")
             log_access_event(
                 db,
                 AccessLogCreate(
@@ -513,6 +550,7 @@ def verify_face_endpoint(
                     verification_status="Unauthorized",
                     review_status="Unauthorised",
                     flag_reason="Recognized individual is marked inactive in institution records",
+                    snapshot_url=inactive_snap,
                     student_id=best_candidate["id"] if best_candidate["type"] == "student" else None,
                     staff_id=best_candidate["id"] if best_candidate["type"] == "staff" else None,
                 ),
@@ -549,6 +587,7 @@ def verify_face_endpoint(
 
         # Active and authorized
         person_type_display = "Student" if best_candidate["type"] == "student" else "Staff"
+        auth_snap = _save_scan_snapshot(req.image_base64, probe_img) or best_candidate.get("photo_url")
         log_access_event(
             db,
             AccessLogCreate(
@@ -562,6 +601,7 @@ def verify_face_endpoint(
                 verification_method="Face Recognition",
                 verification_status="Authorized",
                 review_status="Verified",
+                snapshot_url=auth_snap,
                 student_id=best_candidate["id"] if best_candidate["type"] == "student" else None,
                 staff_id=best_candidate["id"] if best_candidate["type"] == "staff" else None,
             ),
