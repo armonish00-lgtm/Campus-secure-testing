@@ -104,7 +104,14 @@ def escalate_report(
     current_user: User = Depends(get_current_user),
 ):
     _require_exact_roles(current_user, ("supervisor",))
-    return report_service.escalate_report(db, report_id, payload.comments, current_user)
+    return report_service.escalate_report(
+        db,
+        report_id,
+        payload.comments,
+        current_user,
+        proof_photo=payload.proof_photo,
+        voice_note=payload.voice_note,
+    )
 
 
 @router.post("/{report_id}/action", response_model=ReportOut)
@@ -114,7 +121,7 @@ def take_cso_action(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    _require_exact_roles(current_user, ("cso",))
+    _require_exact_roles(current_user, ("cso", "manager"))
     return report_service.take_cso_action(db, report_id, payload.comments, current_user)
 
 
@@ -125,5 +132,5 @@ def revoke_report(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    _require_exact_roles(current_user, ("cso",))
+    _require_exact_roles(current_user, ("cso", "manager"))
     return report_service.revoke_report(db, report_id, payload.reason or "", current_user)

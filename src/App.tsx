@@ -1258,6 +1258,7 @@ function extractCandidateScores(rawScores?: Record<string, unknown> | null): Rec
 function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) => void; completeScan: (capturedImage: string | null, matchResult?: StudentMatch | null, scores?: Record<string, number> | null) => void; role: "security" | "warden" | "staff" | "supervisor" | "cso"; logs?: LogRecord[] }) {
   const { tr } = useLanguage();
   const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -1387,6 +1388,7 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
 
   const triggerScan = async () => {
     if (scanning) return;
+    setScanError(null);
     setScanning(true);
 
     let capturedDataUrl: string | null = null;
@@ -1488,6 +1490,17 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
       }
     }
 
+    if (!capturedDataUrl) {
+      setScanning(false);
+      setScanError(
+        tr(
+          "Live camera frame could not be captured. Enable camera access or upload a face photo below to scan.",
+          "நேரலை கேமரா படம் பிடிக்க முடியவில்லை. கேமரா அனுமதியை இயக்கவும் அல்லது கீழே புகைப்படத்தைப் பதிவேற்றி ஸ்கேன் செய்யவும்.",
+        ),
+      );
+      return;
+    }
+
     window.setTimeout(() => {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop());
@@ -1500,6 +1513,7 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
   const handleTestProfile = (profile: StudentMatch) => {
     if (scanning) return;
     setScanning(true);
+
     window.setTimeout(() => {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop());
@@ -1625,6 +1639,7 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
         }
 
         setScanning(true);
+
         window.setTimeout(() => {
           if (streamRef.current) {
             streamRef.current.getTracks().forEach((track) => track.stop());
@@ -1707,6 +1722,12 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
       <Button onClick={triggerScan} disabled={scanning} icon={<ScanFace size={18} />}>
         {scanning ? tr("Analyzing face biometrics…", "முக பயோமெட்ரிக் ஆய்வு செய்யப்படுகிறது…") : tr("Scan face with live camera", "நேரலை கேமராவில் முகத்தை ஸ்கேன் செய்")}
       </Button>
+      {scanError && (
+        <div className="report-error-banner" role="alert" style={{ marginTop: 10 }}>
+          <AlertTriangle size={15} />
+          <span>{scanError}</span>
+        </div>
+      )}
 
       <section className="scan-history-section">
         <div className="scan-history-head">
@@ -2251,6 +2272,7 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
                   location_block: misbehaveLocation || location,
                   comments: misbehaveComment.trim(),
                   proof_photo: misbehaveProofPhoto || undefined,
+                  scan_photo: capturedPhoto || student.photo || undefined,
                   voice_note: misbehaveVoiceNote || undefined,
                   notify_cso: true,
                   client_submission_id: restrictSubmissionId,
@@ -3714,34 +3736,45 @@ const logRows: LogRecord[] = [
   { initials: "AK", name: "Ananya Krishnan", id: "23ECE0721", institution: "Institution B", department: "Electronics", block: "Main Gate", time: "10:42", dateTime: "2025-06-16T10:42", event: "Entry", tone: "green", personType: "Student", category: "Internal · Institution B", accessCategory: "Authorized", year: "Year II", batch: "2023–2027", residence: "Hosteller", hostel: "Bharathi Hostel", room: "B-214", logId: "ENT-•••-4082", guard: "Arun Kumar", guardNumber: "GRD-B-0017", decision: "Authorised" },
   { initials: "AK", name: "Ananya Krishnan", id: "23ECE0721", institution: "Institution B", department: "Electronics", block: "Bharathi Hostel", time: "10:18", dateTime: "2025-06-16T10:18", event: "Entry", tone: "green", personType: "Student", category: "Hostel resident", accessCategory: "Authorized", year: "Year II", batch: "2023–2027", residence: "Hosteller", hostel: "Bharathi Hostel", room: "B-214", logId: "HST-•••-3018", guard: "Lakshmi Iyer", guardNumber: "WRD-B-0011", decision: "Authorised" },
   { initials: "ST", name: "Sneha Thomas", id: "22MEC0617", institution: "Institution B", department: "Mechanical", block: "Bharathi Hostel", time: "09:46", dateTime: "2025-06-16T09:46", event: "Exit", tone: "gray", personType: "Student", category: "Hostel resident", accessCategory: "Authorized", year: "Year III", residence: "Hosteller", hostel: "Bharathi Hostel", room: "C-108", logId: "HST-•••-3012", guard: "Lakshmi Iyer", guardNumber: "WRD-B-0011", decision: "Authorised" },
-  { initials: "UP", name: "Unrecognized person", id: "Not available", institution: "Not identified", department: "Not available", block: "Bharathi Hostel", time: "09:21", dateTime: "2025-06-16T09:21", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unrecognized hostel entry", accessCategory: "Unauthorized", residence: "Hosteller", hostel: "Bharathi Hostel", logId: "HST-DEN-•••-3009", guard: "Lakshmi Iyer", guardNumber: "WRD-B-0011", guardNotes: "Unrecognized person attempted to enter Bharathi Hostel.", entries: 1, decision: "Denied" },
+  { initials: "UP", name: "Unrecognized person", id: "Not available", institution: "Not identified", department: "Not available", block: "Bharathi Hostel", time: "09:21", dateTime: "2025-06-16T09:21", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unrecognized hostel entry", accessCategory: "Unauthorized", residence: "Hosteller", hostel: "Bharathi Hostel", logId: "HST-DEN-•••-3009", guard: "Lakshmi Iyer", guardNumber: "WRD-B-0011", guardNotes: "Unrecognized person attempted to enter Bharathi Hostel.", entries: 1, decision: "Denied", photo: "/faces/person1_rohit_crop.jpg" },
   { initials: "RM", name: "Rahul Menon", id: "22CSE1048", institution: "Institution A", department: "Computer Science", block: "Main Gate", time: "10:28", dateTime: "2025-06-16T10:28", event: "Entry", tone: "green", personType: "Student", category: "Internal · Other institution", accessCategory: "Authorized", year: "Year III", residence: "Day scholar", transport: "College Bus", pickup: "Central Railway Station", visitPurpose: "Meeting a campus host", logId: "ENT-•••-4071", guard: "Arun Kumar", guardNumber: "GRD-B-0017", decision: "Authorised" },
   { initials: "DV", name: "Deepa Varma", id: "VIS-2048", institution: "Greenfield College", department: "Architecture", block: "Main Gate", time: "10:06", dateTime: "2025-06-16T10:06", event: "Visitor", tone: "amber", personType: "External", category: "External", accessCategory: "Visitors", logId: "VIS-•••-2048", guard: "Arun Kumar", guardNumber: "GRD-B-0017", decision: "Authorised" },
   { initials: "SK", name: "Sanjay Kumar", id: "EMP-B-1084", institution: "Institution B", department: "Mechanical", block: "Block A", time: "09:51", dateTime: "2025-06-16T09:51", event: "Exit", tone: "gray", personType: "Staff", category: "Internal · Institution B", accessCategory: "Authorized", designation: "Professor", logId: "EXT-•••-4062", guard: "Kavya Rao", guardNumber: "GRD-B-0031", decision: "Authorised" },
   { initials: "NB", name: "Nila Bose", id: "EMP-C-0912", institution: "Institution C", department: "Administration", block: "Library Block", time: "09:32", dateTime: "2025-06-16T09:32", event: "Entry", tone: "green", personType: "Staff", category: "Internal · Other institution", accessCategory: "Authorized", designation: "Administrator", logId: "ENT-•••-4055", guard: "Imran Ali", guardNumber: "GRD-B-0044", decision: "Authorised" },
   { initials: "MJ", name: "Mohit Jain", id: "21MEC0184", institution: "Institution B", department: "Mechanical", block: "Block B", time: "09:14", dateTime: "2025-06-16T09:14", event: "Entry", tone: "green", personType: "Student", category: "Internal · Institution B", accessCategory: "Authorized", year: "Year IV", residence: "Day scholar", transport: "Own Vehicle", logId: "ENT-•••-4048", guard: "Joseph Mathew", guardNumber: "GRD-B-0038", decision: "Authorised" },
   { initials: "RG", name: "Unrecognized person", id: "Not available", institution: "Not identified", department: "Not available", block: "Main Gate", time: "08:48", dateTime: "2025-06-16T08:48", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unauthorised visitor", accessCategory: "Unauthorized", logId: "DEN-•••-4039", guard: "Arun Kumar", guardNumber: "GRD-B-0017", guardNotes: "Identity could not be verified at the Main Gate.", entries: 1, decision: "Denied", photo: "/faces/intruder_den_4039.jpg" },
-  { initials: "UP", name: "Unrecognized person", id: "Not available", institution: "Not identified", department: "Not available", block: "Gate 1 Main Entrance", time: "08:35", dateTime: "2025-06-16T08:35", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unauthorised visitor", accessCategory: "Unauthorized", logId: "DEN-•••-4042", guard: "G. Selvam", guardNumber: "SG-101", guardNotes: "Identity could not be verified at Gate 1 Main Entrance.", entries: 1, decision: "Denied" },
-  { initials: "UP", name: "Unrecognized person", id: "Not available", institution: "Not identified", department: "Not available", block: "Gate 2 Hospital Entrance", time: "09:15", dateTime: "2025-06-16T09:15", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unauthorised visitor", accessCategory: "Unauthorized", logId: "DEN-•••-4050", guard: "P. Murugan", guardNumber: "SG-102", guardNotes: "Person attempted entry without valid hospital/campus credentials.", entries: 1, decision: "Denied" },
+  { initials: "UP", name: "Unrecognized person", id: "Not available", institution: "Not identified", department: "Not available", block: "Gate 1 Main Entrance", time: "08:35", dateTime: "2025-06-16T08:35", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unauthorised visitor", accessCategory: "Unauthorized", logId: "DEN-•••-4042", guard: "G. Selvam", guardNumber: "SG-101", guardNotes: "Identity could not be verified at Gate 1 Main Entrance.", entries: 1, decision: "Denied", photo: "/faces/person2_sanjay_crop.jpg" },
+  { initials: "UP", name: "Unrecognized person", id: "Not available", institution: "Not identified", department: "Not available", block: "Gate 2 Hospital Entrance", time: "09:15", dateTime: "2025-06-16T09:15", event: "Denied", tone: "red", personType: "Unauthorised", category: "Unauthorised visitor", accessCategory: "Unauthorized", logId: "DEN-•••-4050", guard: "P. Murugan", guardNumber: "SG-102", guardNotes: "Person attempted entry without valid hospital/campus credentials.", entries: 1, decision: "Denied", photo: "/faces/person3_karthik_crop.jpg" },
 ];
 
 const assignedGuardNumbers = new Set(["GRD-B-0017", "GRD-B-0031", "GRD-B-0038", "GRD-B-0044", "GRD-B-0052", "SG-101", "SG-102", "SG-103", "SG-104", "WRD-B-0011"]);
 const recordKey = (row: LogRecord) => row.logId ?? `${row.name}-${row.dateTime}`;
+const deduplicateReviewActions = (actions?: ReviewAction[]): ReviewAction[] => {
+  if (!Array.isArray(actions) || actions.length === 0) return [];
+  return [actions[actions.length - 1]];
+};
+
 const reviewFor = (reviews: Record<string, ReviewRecord>, row: LogRecord): ReviewRecord => {
   const rev = reviews[recordKey(row)];
-  if (rev && rev.actions && rev.actions.length > 0) return rev;
+  if (rev && rev.actions && rev.actions.length > 0) {
+    return { ...rev, actions: deduplicateReviewActions(rev.actions) };
+  }
   if (row.reviewActions && row.reviewActions.length > 0) {
     return {
       status: (row.reviewStatus as ReviewStatus) || (row.decision === "Authorised" ? "Authorised" : "Unauthorised"),
-      actions: row.reviewActions,
+      actions: deduplicateReviewActions(row.reviewActions),
     };
   }
   if (row.logId) {
     if (reviews[row.logId] && reviews[row.logId].actions && reviews[row.logId].actions.length > 0) {
-      return reviews[row.logId];
+      const r = reviews[row.logId];
+      return { ...r, actions: deduplicateReviewActions(r.actions) };
     }
     const foundEntry = Object.entries(reviews).find(([k]) => k.includes(row.logId!));
-    if (foundEntry && foundEntry[1]?.actions && foundEntry[1].actions.length > 0) return foundEntry[1];
+    if (foundEntry && foundEntry[1]?.actions && foundEntry[1].actions.length > 0) {
+      const r = foundEntry[1];
+      return { ...r, actions: deduplicateReviewActions(r.actions) };
+    }
   }
   return rev ?? (row.logId ? reviews[row.logId] : undefined) ?? { status: (row.reviewStatus as ReviewStatus) ?? "Pending Verification", actions: [] };
 };
@@ -8803,8 +8836,8 @@ function Alerts({
           );
         })()}
         <section className="info-card action-history"><div className="card-kicker"><History size={15} />{tr("ACTION HISTORY", "நடவடிக்கை வரலாறு")}</div><div className="history-list"><div><i><Shield size={13} /></i><p><strong>{tr("Original event recorded", "அசல் நிகழ்வு பதிவு செய்யப்பட்டது")}</strong><span>{selected.guard} · {selected.guardNumber}</span><small>{selected.dateTime.replace("T", " ")} · {selected.block}</small></p></div>{review.actions.map((action, index) => <div key={`${action.timestamp}${index}`}><i className={action.type === "Unauthorised" ? "danger-history" : ""}>{action.type === "Verified" || action.type === "Authorised" || action.type === "Revoked" ? <Check size={13} /> : <ShieldAlert size={13} />}</i><p><strong>{translateStatusText(isTamil, action.type)}</strong><span>{action.actor} · {action.actorNumber}</span><small>{action.timestamp}{action.reason ? ` · ${action.reason}` : ""}</small>{action.full_name && <small className="action-history-details">{tr("Name", "பெயர்")}: {action.full_name} · {tr("Contact", "தொடர்பு")}: {action.contact_number || "N/A"} · {tr("Location", "இடம்")}: {action.location || "N/A"}{action.purpose ? ` · ${tr("Purpose", "நோக்கம்")}: ${action.purpose}` : ""}</small>}</p></div>)}</div></section>
-        {(role === "cso" || role === "supervisor") && (
-          <div className={`review-actions ${role === "cso" ? "two-actions" : ""}`}>
+        {(role === "cso" || role === "manager" || role === "supervisor") && (
+          <div className={`review-actions ${role === "cso" || role === "manager" ? "two-actions" : ""}`}>
             <Button
               variant="warning"
               onClick={() => openIncidentDialog("unauthorised")}
@@ -8813,7 +8846,7 @@ function Alerts({
             >
               {tr("Unauthorized", "அனுமதியற்றது")}
             </Button>
-            {role === "cso" && (
+            {(role === "cso" || role === "manager") && (
               <Button
                 onClick={() => openIncidentDialog("revoke")}
                 icon={<ShieldCheck size={16} />}
@@ -8958,7 +8991,7 @@ function Alerts({
     : requestsList.filter(r => r.status === "Replied").length;
 
   return <>
-    {role === "cso" ? (
+    {role === "cso" || role === "manager" ? (
       <div className="cso-web-page-head">
         <div className="cso-web-toolbar-card">
           <div className="cso-toolbar-title-group">
@@ -8987,16 +9020,12 @@ function Alerts({
     ) : (
       <TopBar
         title={
-          role === "manager"
-            ? "Manager Notifications"
-            : role === "staff"
+          role === "staff"
             ? "Staff alerts"
             : tr("Security alerts", "பாதுகாப்பு எச்சரிக்கைகள்")
         }
         subtitle={
-          role === "manager"
-            ? "Institutional Requests & Super Admin Replies"
-            : role === "supervisor"
+          role === "supervisor"
             ? ""
             : tr("Relevant to your assigned scope", "உங்கள் ஒதுக்கப்பட்ட பகுதிக்கு உரியது")
         }
@@ -9004,7 +9033,7 @@ function Alerts({
         action={<button className="text-action" onClick={markAllRead}>{readKeys.length === alertRows.length ? tr("All read", "அனைத்தும் படித்தவை") : tr("Mark read", "படித்ததாகக் குறி")}</button>}
       />
     )}
-    <div className={`page-content ${role === "cso" || role === "admin" ? "cso-web-page cso-alerts-web-page" : ""}`}>
+    <div className={`page-content ${role === "cso" || role === "manager" || role === "admin" ? "cso-web-page cso-alerts-web-page" : ""}`}>
       {role === "admin" && (() => {
         const misbehaveCount = reportsList.filter(r => r.classification === "AUTHORISED").length;
         const unauthReportCount = reportsList.length - misbehaveCount;
@@ -9068,84 +9097,7 @@ function Alerts({
         );
       })()}
 
-      {role === "manager" && (
-        <div style={{ display: "flex", gap: "8px", margin: "0 0 12px 0", overflowX: "auto" }}>
-          <button
-            type="button"
-            className={`filter-chip ${activeFilter === "all" && reportFilter === "all" ? "active" : ""}`}
-            onClick={() => {
-              setActiveFilter("all");
-              setReportFilter("all");
-            }}
-            style={{
-              padding: "6px 14px",
-              borderRadius: "20px",
-              border: "1px solid var(--line)",
-              background: activeFilter === "all" && reportFilter === "all" ? "var(--blue)" : "#fff",
-              color: activeFilter === "all" && reportFilter === "all" ? "#fff" : "#475569",
-              fontSize: "12px",
-              fontWeight: "600",
-            }}
-          >
-            All Notifications ({reportsList.length + requestsList.length})
-          </button>
-          <button
-            type="button"
-            className={`filter-chip ${reportFilter === "reports" ? "active" : ""}`}
-            onClick={() => {
-              setActiveFilter("all");
-              setReportFilter("reports");
-            }}
-            style={{
-              padding: "6px 14px",
-              borderRadius: "20px",
-              border: "1px solid var(--line)",
-              background: reportFilter === "reports" ? "var(--blue)" : "#fff",
-              color: reportFilter === "reports" ? "#fff" : "#475569",
-              fontSize: "12px",
-              fontWeight: "600",
-            }}
-          >
-            Misbehaviour ({reportsList.length})
-          </button>
-          <button
-            type="button"
-            className={`filter-chip ${activeFilter === "requests" ? "active" : ""}`}
-            onClick={() => {
-              setActiveFilter("requests");
-              setReportFilter("all");
-            }}
-            style={{
-              padding: "6px 14px",
-              borderRadius: "20px",
-              border: "1px solid var(--line)",
-              background: activeFilter === "requests" ? "var(--blue)" : "#fff",
-              color: activeFilter === "requests" ? "#fff" : "#475569",
-              fontSize: "12px",
-              fontWeight: "600",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-            }}
-          >
-            Requests &amp; Replies ({requestsList.length})
-            {unreadRequestCount > 0 && (
-              <span style={{
-                background: "#10b981",
-                color: "#fff",
-                borderRadius: "10px",
-                padding: "1px 6px",
-                fontSize: "10px",
-                fontWeight: "700",
-              }}>
-                {unreadRequestCount} replied
-              </span>
-            )}
-          </button>
-        </div>
-      )}
-
-      {isReportPortal && role !== "manager" && role !== "admin" && (() => {
+      {isReportPortal && role !== "admin" && (() => {
         const misbehaveCount = reportsList.filter(r => r.classification === "AUTHORISED").length;
         const unauthReportCount = reportsList.length - misbehaveCount;
         const totalUnauthCount = unauthReportCount + alertRows.length;
@@ -9165,7 +9117,7 @@ function Alerts({
             >
               {tr(`Misbehaviour (${misbehaveCount})`, `தவறான நடத்தை (${misbehaveCount})`)}
             </button>
-            {(role === "cso" || role === "supervisor" || role === "security") && (
+            {(role === "cso" || role === "manager" || role === "supervisor" || role === "security") && (
               <button
                 type="button"
                 className={`filter-chip ${reportFilter === "alerts" ? "active" : ""}`}
@@ -9178,7 +9130,7 @@ function Alerts({
         );
       })()}
 
-      {(role === "cso" || role === "supervisor") && (
+      {(role === "cso" || role === "manager" || role === "supervisor") && (
         <div className="notification-legend"><span><i />{tr("Unread", "படிக்காதவை")}</span><strong>{alertRows.filter(row => reviewFor(reviews, row).status === "Pending Verification").length} {tr("pending verification", "சரிபார்ப்பு நிலுவையில்")}</strong></div>
       )}
 
@@ -9224,8 +9176,8 @@ function Alerts({
           );
         })}
 
-        {/* REQUEST & REPLY CARDS FOR MANAGER PORTAL */}
-        {role === "manager" && (activeFilter === "requests" || (activeFilter === "all" && reportFilter === "all")) && requestsList.map(req => {
+        {/* REQUEST & REPLY CARDS FOR MANAGER PORTAL (hidden when Manager uses CSO-parity Alerts) */}
+        {false && role === "manager" && (activeFilter === "requests" || (activeFilter === "all" && reportFilter === "all")) && requestsList.map(req => {
           const isReplied = req.status === "Replied";
           return (
             <article
@@ -9366,7 +9318,8 @@ function Alerts({
               : review.status === "Revoked"
               ? tr("Unauthorized Decision Revoked", "அனுமதியற்ற முடிவு ரத்து செய்யப்பட்டது")
               : tr(`${row.accessCategory} Event Alert`, `${translateStatusText(isTamil, row.accessCategory)} நிகழ்வு எச்சரிக்கை`);
-            const hasPhoto = Boolean(row.photo);
+            const cardPhoto = row.photo || row.proofPhoto || "";
+            const hasPhoto = Boolean(cardPhoto);
             return (
               <article
                 key={entry.key}
@@ -9376,7 +9329,7 @@ function Alerts({
                 {hasPhoto ? (
                   <div className="alert-intruder-col photo-ring-unauthorised">
                     <img
-                      src={row.photo}
+                      src={cardPhoto}
                       alt="Captured Intruder"
                       className="alert-intruder-photo"
                       onError={e => {
@@ -9509,38 +9462,88 @@ function CalendarDateButton({
   ariaLabel: string;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const formatted = value
-    ? (() => {
-        const [y, m, d] = value.split("-").map(Number);
-        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-        return y && m && d ? `${months[m - 1]} ${d}` : value;
-      })()
-    : label;
+  const isoToDisplay = (iso: string) => {
+    if (!iso) return "";
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+  };
+  const [textValue, setTextValue] = useState(() => isoToDisplay(value));
+
+  useEffect(() => {
+    setTextValue(isoToDisplay(value));
+  }, [value]);
+
+  const parseManualDate = (raw: string): string | null => {
+    const trimmed = raw.trim();
+    if (!trimmed) return "";
+    const dmy = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(trimmed);
+    if (dmy) {
+      const dd = Number(dmy[1]);
+      const mm = Number(dmy[2]);
+      const yyyy = Number(dmy[3]);
+      const dt = new Date(yyyy, mm - 1, dd);
+      if (dt.getFullYear() === yyyy && dt.getMonth() === mm - 1 && dt.getDate() === dd) {
+        return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+      }
+      return null;
+    }
+    const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+    if (iso) {
+      const yyyy = Number(iso[1]);
+      const mm = Number(iso[2]);
+      const dd = Number(iso[3]);
+      const dt = new Date(yyyy, mm - 1, dd);
+      if (dt.getFullYear() === yyyy && dt.getMonth() === mm - 1 && dt.getDate() === dd) {
+        return trimmed;
+      }
+      return null;
+    }
+    return null;
+  };
+
+  const openNativePicker = () => {
+    const el = inputRef.current;
+    if (!el) return;
+    if (typeof (el as any).showPicker === "function") {
+      try {
+        (el as any).showPicker();
+      } catch {
+        el.focus();
+        el.click();
+      }
+    } else {
+      el.focus();
+      el.click();
+    }
+  };
 
   return (
-    <div className={`cso-cal-btn-wrap ${value ? "active" : ""}`}>
-      <button
-        type="button"
-        className="cso-cal-btn"
-        aria-label={ariaLabel}
-        onClick={() => {
-          const el = inputRef.current;
-          if (!el) return;
-          if (typeof (el as any).showPicker === "function") {
-            try {
-              (el as any).showPicker();
-            } catch {
-              el.focus();
-              el.click();
-            }
-          } else {
-            el.focus();
-            el.click();
+    <div className={`cso-cal-btn-wrap cso-cal-combo ${value ? "active" : ""}`}>
+      <span className="cso-cal-prefix">{label}:</span>
+      <input
+        type="text"
+        className="cso-cal-text-input"
+        placeholder="DD/MM/YYYY"
+        maxLength={10}
+        value={textValue}
+        aria-label={`${ariaLabel} (DD/MM/YYYY)`}
+        onChange={e => {
+          const next = e.target.value;
+          setTextValue(next);
+          const parsed = parseManualDate(next);
+          if (parsed !== null) {
+            onChange(parsed);
           }
         }}
+      />
+      <button
+        type="button"
+        className="cso-cal-picker-icon"
+        aria-label={ariaLabel}
+        title="Open calendar"
+        onClick={openNativePicker}
       >
         <CalendarDays size={14} />
-        <span>{value ? `${label}: ${formatted}` : label}</span>
       </button>
       <input
         ref={inputRef}
@@ -9548,7 +9551,11 @@ function CalendarDateButton({
         className="cso-cal-native-input"
         value={value}
         aria-label={ariaLabel}
-        onChange={e => onChange(e.target.value)}
+        onChange={e => {
+          const nextIso = e.target.value;
+          setTextValue(isoToDisplay(nextIso));
+          onChange(nextIso);
+        }}
       />
     </div>
   );
@@ -10292,13 +10299,15 @@ function CsoOverviewDashboard({
   reviews,
   loading,
   onOpenScan,
+  viewerRole = "cso",
 }: {
   reportsList: SecurityReport[];
   accessRows: any[] | null;
   logs: LogRecord[];
   reviews: Record<string, ReviewRecord>;
   loading: boolean;
-  onOpenScan: () => void;
+  onOpenScan?: () => void;
+  viewerRole?: "cso" | "manager";
 }) {
   const [localReports, setLocalReports] = useState<SecurityReport[] | null>(null);
   const [selectedReport, setSelectedReport] = useState<SecurityReport | null>(null);
@@ -10493,17 +10502,19 @@ function CsoOverviewDashboard({
         }}
         loading={loading}
         topBar={
-          <div className="cso-overview-scan-bar">
-            <button
-              type="button"
-              className="cso-primary-toolbar-btn cso-overview-scan-btn"
-              onClick={onOpenScan}
-              aria-label="Open camera face scan"
-            >
-              <Camera size={16} />
-              <span>Scan Face</span>
-            </button>
-          </div>
+          onOpenScan ? (
+            <div className="cso-overview-scan-bar">
+              <button
+                type="button"
+                className="cso-primary-toolbar-btn cso-overview-scan-btn"
+                onClick={onOpenScan}
+                aria-label="Open camera face scan"
+              >
+                <Camera size={16} />
+                <span>Scan Face</span>
+              </button>
+            </div>
+          ) : undefined
         }
         renderDrilldown={(selectedSector, clearAll) => {
           const hasSelection = Boolean(selectedSector || selectedDayIso);
@@ -10603,7 +10614,7 @@ function CsoOverviewDashboard({
       {selectedReport && (
         <ReportDetailModal
           report={selectedReport}
-          role="cso"
+          role={viewerRole}
           onClose={() => setSelectedReport(null)}
           onReportUpdated={updated => {
             setLocalReports(prev =>
@@ -10809,17 +10820,18 @@ function OversightHome({
   }
 
   return (
-    <ManagerOverviewDashboard
+    <CsoOverviewDashboard
       reportsList={reportsList}
       accessRows={accessRows}
       logs={currentLogs}
       reviews={reviews}
       loading={loadingStats}
+      viewerRole="manager"
     />
   );
 }
 
-type PortalDesignation = "Security" | "Campus Supervisor" | "Warden" | "Access Supervisor" | "CSO" | "Welfare";
+type PortalDesignation = "Security" | "Campus Supervisor" | "CSO";
 type InstitutionUser = {
   initials: string;
   name: string;
@@ -10832,7 +10844,7 @@ type InstitutionUser = {
   status: "Active" | "Inactive";
 };
 
-const portalDesignationFilters: PortalDesignation[] = ["Security", "Campus Supervisor", "Warden", "Access Supervisor", "CSO", "Welfare"];
+const portalDesignationFilters: PortalDesignation[] = ["Security", "Campus Supervisor", "CSO"];
 
 const institutionUsers: InstitutionUser[] = [
   { initials: "AK", name: "Arun Kumar", id: "GRD-B-0017", designation: "Security", addedOn: "2025-01-12", email: "arun.kumar@campus.edu", phone: "+91 98765 43210", scope: "Main Gate · Institution B", status: "Active" },
@@ -10840,47 +10852,29 @@ const institutionUsers: InstitutionUser[] = [
   { initials: "GS", name: "G. Selvam", id: "SG-101", designation: "Security", addedOn: "2026-02-18", email: "selvam.g@campus.edu", phone: "+91 98765 43211", scope: "Gate 1 Main Entrance", status: "Active" },
   { initials: "MN", name: "Meera Nair", id: "SUP-B-0004", designation: "Campus Supervisor", addedOn: "2024-11-20", email: "meera.nair@campus.edu", phone: "+91 98765 40128", scope: "Institution B Campus", status: "Active" },
   { initials: "MR", name: "M. Rajesh", id: "SUP-01", designation: "Campus Supervisor", addedOn: "2026-04-09", email: "rajesh.m@campus.edu", phone: "+91 98765 40199", scope: "Zone A · North Campus", status: "Active" },
-  { initials: "LI", name: "Lakshmi Iyer", id: "WRD-B-0011", designation: "Warden", addedOn: "2025-02-08", email: "lakshmi.iyer@campus.edu", phone: "+91 98765 40518", scope: "Bharathi Hostel", status: "Active" },
-  { initials: "DK", name: "Dr. K. Raman", id: "WRD-B-0019", designation: "Warden", addedOn: "2026-06-14", email: "raman.k@campus.edu", phone: "+91 98765 40544", scope: "Kaveri Hostel", status: "Active" },
-  { initials: "AS", name: "Arun Sharma", id: "ACS-B-0012", designation: "Access Supervisor", addedOn: "2025-04-15", email: "arun.sharma@campus.edu", phone: "+91 98765 40812", scope: "Main Gate · College Campus", status: "Active" },
-  { initials: "PA", name: "P. Anitha", id: "ACS-B-0024", designation: "Access Supervisor", addedOn: "2026-08-21", email: "anitha.p@campus.edu", phone: "+91 98765 40890", scope: "Visitor Desk · Institution B", status: "Active" },
   { initials: "RM", name: "Rohan Mehta", id: "CSO-0001", designation: "CSO", addedOn: "2024-08-01", email: "rohan.mehta@campus.edu", phone: "+91 98765 40377", scope: "All institutions", status: "Active" },
-  { initials: "KR", name: "Dr. Kavitha Rao", id: "WEL-B-0003", designation: "Welfare", addedOn: "2025-05-22", email: "kavitha.rao@campus.edu", phone: "+91 98765 40733", scope: "Institution B · Student welfare", status: "Inactive" },
-  { initials: "RK", name: "Dr. R. Karthik", id: "WEL-B-0009", designation: "Welfare", addedOn: "2026-09-10", email: "karthik.r@campus.edu", phone: "+91 98765 40788", scope: "Hostel & Day Scholar Welfare", status: "Active" },
 ];
 
 function InstitutionUserDirectory({ go: _go }: { go: (screen: Screen) => void }) {
   const [query, setQuery] = useState("");
   const [draftDesignation, setDraftDesignation] = useState("All designations");
-  const [draftStartDate, setDraftStartDate] = useState("");
-  const [draftEndDate, setDraftEndDate] = useState("");
   const [designationFilter, setDesignationFilter] = useState("All designations");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const handleApplyFilters = (event: FormEvent) => {
     event.preventDefault();
     setDesignationFilter(draftDesignation);
-    setStartDate(draftStartDate);
-    setEndDate(draftEndDate);
   };
 
   const handleResetFilters = () => {
     setQuery("");
     setDraftDesignation("All designations");
-    setDraftStartDate("");
-    setDraftEndDate("");
     setDesignationFilter("All designations");
-    setStartDate("");
-    setEndDate("");
   };
 
   const rows = institutionUsers.filter(user =>
     `${user.name} ${user.id} ${user.email} ${user.designation}`.toLowerCase().includes(query.toLowerCase())
     && (designationFilter === "All designations" || user.designation === designationFilter)
-    && (!startDate || user.addedOn >= startDate)
-    && (!endDate || user.addedOn <= endDate)
   );
   const selected = institutionUsers.find(user => user.id === selectedId);
   if (selected) {
@@ -10931,22 +10925,6 @@ function InstitutionUserDirectory({ go: _go }: { go: (screen: Screen) => void })
               <option>All designations</option>
               {portalDesignationFilters.map(item => <option key={item}>{item}</option>)}
             </select>
-          </Field>
-          <Field label="Start Date">
-            <input
-              type="date"
-              value={draftStartDate}
-              max={draftEndDate || undefined}
-              onChange={event => setDraftStartDate(event.target.value)}
-            />
-          </Field>
-          <Field label="End Date">
-            <input
-              type="date"
-              value={draftEndDate}
-              min={draftStartDate || undefined}
-              onChange={event => setDraftEndDate(event.target.value)}
-            />
           </Field>
           <div className="manager-users-filter-actions">
             <button type="submit" className="cso-primary-toolbar-btn manager-filter-btn">
@@ -12363,53 +12341,51 @@ function CampusEntries({
       })
       .catch(() => {});
 
-    if (isCsoScope || !isManagerScope) {
-      fetchReports()
-        .then(reports => {
-          if (!active || !Array.isArray(reports)) return;
-          const mappedMis: LogRecord[] = reports
-            .filter(r => r.classification === "AUTHORISED")
-            .map(r => {
-              const { dateTime: dt, time: timePart } = backendTimestampToLocal(r.created_at);
-              const details = r.authorisation_details || {};
-              const isRevoked = r.status === "REVOKED";
-              const matchedStudent = r.register_number
-                ? studentMatches.find(s => s.registerNumber.toUpperCase() === r.register_number!.trim().toUpperCase())
-                : undefined;
-              return {
-                initials: r.person_name ? r.person_name.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase() || "MB" : "MB",
-                name: r.person_name,
-                id: r.register_number || "Not available",
-                institution: matchedStudent?.institute || "SRM GROUP OF INSTITUTIONS TRICHY",
-                department: details.department || matchedStudent?.department || "Not available",
-                year: details.year || (matchedStudent?.year ? `Year ${matchedStudent.year}` : undefined),
-                residence: details.residence_type === "Hosteller" || details.residence_type === "Hostel" ? "Hosteller" : "Day scholar",
-                block: r.location_block || "Main Gate",
-                time: timePart,
-                dateTime: dt,
-                event: "Denied",
-                tone: isRevoked ? "green" : "amber",
-                personType: details.person_type === "Staff" ? "Staff" : "Student",
-                category: "Misbehaviour",
-                accessCategory: "Misbehaviour",
-                logId: r.report_id,
-                phoneNumber: r.mobile_number,
-                guard: r.reported_by_name,
-                guardNumber: r.reported_by_identifier || r.reported_by_username,
-                guardNotes: r.security_comments || "Misbehaviour reported",
-                entries: 1,
-                decision: "Denied",
-                photo: r.proof_photo || matchedStudent?.photo || undefined,
-                proofPhoto: r.proof_photo || undefined,
-                voiceNote: r.voice_note || undefined,
-                actionTaken: r.cso_comments || r.supervisor_comments || r.security_comments || r.status,
-                reviewStatus: isRevoked ? "Revoked" : "Pending Verification",
-              };
-            });
-          setMisbehaviourRows(mappedMis);
-        })
-        .catch(() => {});
-    }
+    fetchReports()
+      .then(reports => {
+        if (!active || !Array.isArray(reports)) return;
+        const mappedMis: LogRecord[] = reports
+          .filter(r => r.classification === "AUTHORISED")
+          .map(r => {
+            const { dateTime: dt, time: timePart } = backendTimestampToLocal(r.created_at);
+            const details = r.authorisation_details || {};
+            const isRevoked = r.status === "REVOKED";
+            const matchedStudent = r.register_number
+              ? studentMatches.find(s => s.registerNumber.toUpperCase() === r.register_number!.trim().toUpperCase())
+              : undefined;
+            return {
+              initials: r.person_name ? r.person_name.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase() || "MB" : "MB",
+              name: r.person_name,
+              id: r.register_number || "Not available",
+              institution: matchedStudent?.institute || "SRM GROUP OF INSTITUTIONS TRICHY",
+              department: details.department || matchedStudent?.department || "Not available",
+              year: details.year || (matchedStudent?.year ? `Year ${matchedStudent.year}` : undefined),
+              residence: details.residence_type === "Hosteller" || details.residence_type === "Hostel" ? "Hosteller" : "Day scholar",
+              block: r.location_block || "Main Gate",
+              time: timePart,
+              dateTime: dt,
+              event: "Denied",
+              tone: isRevoked ? "green" : "amber",
+              personType: details.person_type === "Staff" ? "Staff" : "Student",
+              category: "Misbehaviour",
+              accessCategory: "Misbehaviour",
+              logId: r.report_id,
+              phoneNumber: r.mobile_number,
+              guard: r.reported_by_name,
+              guardNumber: r.reported_by_identifier || r.reported_by_username,
+              guardNotes: r.security_comments || "Misbehaviour reported",
+              entries: 1,
+              decision: "Denied",
+              photo: r.proof_photo || matchedStudent?.photo || undefined,
+              proofPhoto: r.proof_photo || undefined,
+              voiceNote: r.voice_note || undefined,
+              actionTaken: r.cso_comments || r.supervisor_comments || r.security_comments || r.status,
+              reviewStatus: isRevoked ? "Revoked" : "Pending Verification",
+            };
+          });
+        setMisbehaviourRows(mappedMis);
+      })
+      .catch(() => {});
 
     return () => {
       active = false;
@@ -12425,9 +12401,7 @@ function CampusEntries({
   };
 
   const baseSourceLogs = dbLogs && dbLogs.length > 0 ? dbLogs : (logs ?? logRows);
-  const currentSourceLogs = isManagerScope
-    ? baseSourceLogs.filter(row => !isRowUnauthorized(row, reviewFor(reviews, row)) && row.accessCategory !== "Unauthorized")
-    : isCsoScope
+  const currentSourceLogs = isCsoScope
     ? [
         ...misbehaviourRows,
         ...baseSourceLogs.filter(row => isRowUnauthorized(row, reviewFor(reviews, row)) || row.accessCategory === "Unauthorized"),
@@ -12536,23 +12510,26 @@ function CampusEntries({
 
           <div className="filter-fields manager-entries-filter-grid">
             <Field label="Institution">
-              <select
-                disabled={isManagerScope}
-                value={institution}
-                onChange={event => {
-                  setInstitution(event.target.value);
-                  setBlock("All Locations");
-                }}
-              >
-                {isManagerScope ? (
-                  <option>Institution B</option>
-                ) : (
-                  <>
-                    <option>All institutions</option>
-                    {institutions.map(item => <option key={item}>{item}</option>)}
-                  </>
-                )}
-              </select>
+              {isManagerScope ? (
+                <input
+                  type="text"
+                  readOnly
+                  value="Institution B"
+                  aria-label="Institution"
+                  className="manager-fixed-inst-input"
+                />
+              ) : (
+                <select
+                  value={institution}
+                  onChange={event => {
+                    setInstitution(event.target.value);
+                    setBlock("All Locations");
+                  }}
+                >
+                  <option>All institutions</option>
+                  {institutions.map(item => <option key={item}>{item}</option>)}
+                </select>
+              )}
             </Field>
             <Field label="Location">
               <select value={block} onChange={event => setBlock(event.target.value)}>
@@ -12563,8 +12540,8 @@ function CampusEntries({
               <select value={category} onChange={event => setCategory(event.target.value)}>
                 <option value="All Categories">All Categories</option>
                 <option value="Authorized">Authorized</option>
-                {!isManagerScope && <option value="Unauthorized">Unauthorized</option>}
-                {!isManagerScope && <option value="Misbehaviour">Misbehave</option>}
+                <option value="Unauthorized">Unauthorised</option>
+                <option value="Misbehaviour">Misbehave</option>
                 <option value="Revoked">Revoked</option>
               </select>
             </Field>
@@ -14718,7 +14695,11 @@ export default function App() {
             return fallbackPhoto ? { ...item, photo: fallbackPhoto } : item;
           });
           const apiKeys = new Set(hydratedMapped.map(recordKey));
-          const preservedLocal = prevLogs.filter(local => !apiKeys.has(recordKey(local)));
+          const preservedLocal = prevLogs.filter(local => {
+            if (apiKeys.has(recordKey(local))) return false;
+            if (local.accessCategory === "Unauthorized" && !local.photo && !local.proofPhoto) return false;
+            return true;
+          });
           const combined = [...hydratedMapped, ...preservedLocal];
           const seenCaptured = new Map<string, number>();
           const result: LogRecord[] = [];
@@ -14935,7 +14916,7 @@ export default function App() {
       ) {
         return current;
       }
-      return { ...current, [key]: { status: type, actions: [...existing.actions, action] } };
+      return { ...current, [key]: { status: type, actions: [action] } };
     });
     setLogs(current =>
       current.map(l => {

@@ -150,6 +150,38 @@ export function lookupAuthorisedPerson(identifier: string): Promise<AuthorisedLo
   return apiRequest<AuthorisedLookupResult>(`/api/v1/reports/lookup/${encodeURIComponent(identifier.trim())}`);
 }
 
+export function resolveReportMediaSrc(src?: string | null): string {
+  if (!src || !src.trim()) return "";
+  const cleaned = src.trim();
+  if (cleaned.startsWith("/media/")) {
+    const host = typeof window !== "undefined" ? window.location.hostname : "";
+    if (host === "localhost" || host === "127.0.0.1") {
+      return `http://127.0.0.1:8000${cleaned}`;
+    }
+    return `${API_BASE_URL}${cleaned}`;
+  }
+  return cleaned;
+}
+
+const KNOWN_REPORT_PHOTO_BY_REG: Record<string, string> = {
+  "23AHS0185": "/faces/mon_crop.jpg",
+  "23MED0412": "/faces/sur_crop.jpg",
+  "22ECE0531": "/faces/mith_crop.jpg",
+  "22CSE0789": "/faces/thiru_crop.jpg",
+};
+
+export function resolveReportScanPhoto(report: SecurityReport): string {
+  const details = (report.authorisation_details || {}) as Record<string, any>;
+  const reg = (report.register_number || "").trim().toUpperCase();
+  const raw =
+    details.scan_photo ||
+    report.proof_photo ||
+    details.photo_url ||
+    (reg ? KNOWN_REPORT_PHOTO_BY_REG[reg] : "") ||
+    "";
+  return resolveReportMediaSrc(raw);
+}
+
 export function submitSecurityReport(payload: {
   classification: ReportClassification;
   person_name?: string;
@@ -158,6 +190,7 @@ export function submitSecurityReport(payload: {
   location_block?: string;
   comments?: string;
   proof_photo?: string;
+  scan_photo?: string;
   voice_note?: string;
   notify_cso?: boolean;
   client_submission_id?: string;
@@ -177,6 +210,7 @@ export function submitDirectActionReport(payload: {
   action_taken: string;
   notes?: string;
   proof_photo?: string;
+  scan_photo?: string;
   voice_note?: string;
   client_submission_id?: string;
 }): Promise<SecurityReport> {
@@ -193,10 +227,19 @@ export function recordMaintenanceAction(reportId: string, comments: string): Pro
   });
 }
 
-export function escalateSecurityReport(reportId: string, comments: string): Promise<SecurityReport> {
+export function escalateSecurityReport(
+  reportId: string,
+  comments: string,
+  proofPhoto?: string,
+  voiceNote?: string,
+): Promise<SecurityReport> {
   return apiRequest<SecurityReport>(`/api/v1/reports/${encodeURIComponent(reportId)}/escalate`, {
     method: "POST",
-    body: JSON.stringify({ comments }),
+    body: JSON.stringify({
+      comments,
+      proof_photo: proofPhoto || undefined,
+      voice_note: voiceNote || undefined,
+    }),
   });
 }
 
@@ -683,12 +726,16 @@ export function ReportDetailModal({
   const { isTamil, tr } = useLanguage();
   const [actionMode, setActionMode] = useState<"escalate" | "action" | "revoke" | null>(null);
   const [actionText, setActionText] = useState("");
+  const [escalateProofPhoto, setEscalateProofPhoto] = useState<string | null>(null);
+  const [escalateVoiceNote, setEscalateVoiceNote] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     setActionMode(null);
     setActionText("");
+    setEscalateProofPhoto(null);
+    setEscalateVoiceNote(null);
     setActionError("");
     setIsSubmitting(false);
   }, [report.report_id, report.status]);
@@ -698,8 +745,8 @@ export function ReportDetailModal({
   const isClosed = isRevoked || isActionTaken;
 
   const canSupervisorEscalate = role === "supervisor" && report.status === "PENDING REVIEW";
-  const canCsoAct = role === "cso" && report.status === "ESCALATED TO CSO";
-  const canCsoRevoke = role === "cso" && (report.status === "PENDING REVIEW" || report.status === "ESCALATED TO CSO");
+  const canCsoAct = (role === "cso" || role === "manager") && report.status === "ESCALATED TO CSO";
+  const canCsoRevoke = (role === "cso" || role === "manager") && (report.status === "PENDING REVIEW" || report.status === "ESCALATED TO CSO");
 
   const submitWorkflowAction = async () => {
     if (!actionMode || isSubmitting) return;
@@ -722,7 +769,12 @@ export function ReportDetailModal({
     try {
       let updated: SecurityReport;
       if (actionMode === "escalate") {
-        updated = await escalateSecurityReport(report.report_id, cleaned);
+        updated = await escalateSecurityReport(
+          report.report_id,
+          cleaned,
+          escalateProofPhoto || undefined,
+          escalateVoiceNote || undefined,
+        );
       } else if (actionMode === "action") {
         updated = await takeCsoReportAction(report.report_id, cleaned);
       } else {
@@ -742,10 +794,36 @@ export function ReportDetailModal({
   const isStaffRecord = isMisbehave && report.authorisation_details?.person_type === "Staff";
   const authDetails = report.authorisation_details || {};
 
+  const resolveReportMediaUrl = (raw?: string | null) => {
+    const src = (raw || "").trim();
+    if (!src) return "";
+    if (src.startsWith("data:") || src.startsWith("http://") || src.startsWith("https://")) return src;
+    if (src.startsWith("/media/")) {
+      const host = typeof window !== "undefined" ? window.location.hostname : "";
+      if (host === "localhost" || host === "127.0.0.1") {
+        return `http://127.0.0.1:8000${src}`;
+      }
+      return `${API_BASE_URL}${src}`;
+    }
+    return src;
+  };
+  const resolvedReportVoiceNote = resolveReportMediaSrc(report.voice_note);
+  const regKey = (report.register_number || "").trim().toUpperCase();
+  const resolvedScanPhoto = resolveReportMediaSrc(
+    authDetails.scan_photo ||
+      authDetails.photo_url ||
+      (regKey ? KNOWN_REPORT_PHOTO_BY_REG[regKey] : "") ||
+      null,
+  );
+  const resolvedReportProofPhoto = resolveReportMediaSrc(report.proof_photo);
+  const showSeparateProofPhoto =
+    Boolean(resolvedReportProofPhoto) && resolvedReportProofPhoto !== resolvedScanPhoto;
+
   const primaryNotesAvailable = Boolean(
     report.security_comments.trim() ||
     report.voice_note ||
-    report.proof_photo ||
+    resolvedScanPhoto ||
+    resolvedReportProofPhoto ||
     report.maintenance_comments ||
     report.supervisor_comments ||
     report.cso_comments ||
@@ -844,7 +922,7 @@ export function ReportDetailModal({
               </div>
             )}
 
-            {report.voice_note && (
+            {resolvedReportVoiceNote && (
               <div className="report-sub-block report-voice-note-box">
                 <strong>
                   <Mic size={13} />
@@ -853,19 +931,39 @@ export function ReportDetailModal({
                 <audio
                   controls
                   preload="metadata"
-                  src={report.voice_note}
+                  src={resolvedReportVoiceNote}
                   className="report-voice-audio"
                 />
               </div>
             )}
 
-            {report.proof_photo && (
+            {resolvedScanPhoto && (
+              <div className="report-sub-block">
+                <span className="report-sub-label">{tr("Scan Photo", "ஸ்கேன் போது எடுக்கப்பட்ட புகைப்படம்")}</span>
+                <div className="report-media-grid">
+                  <div className="report-media-item">
+                    <img
+                      src={resolvedScanPhoto}
+                      alt={`${report.person_name} scan capture`}
+                      className={`report-media-img ${getPhotoDeviationClass({
+                        isUnauthorized: report.classification === "UNAUTHORISED",
+                        accommodationType: authDetails.residence_type,
+                        routeNumber: authDetails.bus_route,
+                        transportationType: authDetails.bus_route ? "College Bus" : undefined,
+                      })}`}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {showSeparateProofPhoto && (
               <div className="report-sub-block">
                 <span className="report-sub-label">{tr("Attached Image", "இணைக்கப்பட்ட படம்")}</span>
                 <div className="report-media-grid">
                   <div className="report-media-item">
                     <img
-                      src={report.proof_photo}
+                      src={resolvedReportProofPhoto}
                       alt="Reported proof"
                       className={`report-media-img ${getPhotoDeviationClass({
                         isUnauthorized: report.classification === "UNAUTHORISED",
@@ -987,6 +1085,19 @@ export function ReportDetailModal({
                   }
                 />
               </label>
+              {actionMode === "escalate" && role === "supervisor" && !isMisbehave && (
+                <>
+                  <VoiceNoteRecorder
+                    value={escalateVoiceNote}
+                    onChangeValue={setEscalateVoiceNote}
+                    disabled={isSubmitting}
+                  />
+                  <ProofPhotoPicker
+                    photo={escalateProofPhoto}
+                    onChangePhoto={setEscalateProofPhoto}
+                  />
+                </>
+              )}
               {actionError && (
                 <div className="report-error-banner">
                   <AlertTriangle size={15} />
@@ -1001,6 +1112,8 @@ export function ReportDetailModal({
                   onClick={() => {
                     setActionMode(null);
                     setActionText("");
+                    setEscalateProofPhoto(null);
+                    setEscalateVoiceNote(null);
                     setActionError("");
                   }}
                 >
@@ -1080,6 +1193,8 @@ export function ReportAlertCard({
   const isClosed = report.status === "REVOKED" || report.status === "ACTION TAKEN";
   const isMisbehave = report.classification === "AUTHORISED";
   const tone = reportStatusTone(report.status);
+  const scanPhoto = resolveReportScanPhoto(report);
+  const hasPhoto = Boolean(scanPhoto);
   const previewText =
     report.cso_comments?.trim() ||
     report.supervisor_comments?.trim() ||
@@ -1089,15 +1204,33 @@ export function ReportAlertCard({
 
   return (
     <article
-      className={`alert-card ${isMisbehave ? "misbehave-theme high" : "unauthorized-theme"} ${isClosed ? "muted" : "unread"}`}
+      className={`alert-card ${isMisbehave ? "misbehave-theme high" : "unauthorized-theme"} ${isClosed ? "muted" : "unread"} ${hasPhoto ? "with-intruder-photo" : ""}`}
       onClick={() => onOpen(report)}
       style={{ cursor: "pointer" }}
     >
-      <div className="alert-symbol">
-        {report.classification === "AUTHORISED" ? <UserCheck size={20} /> : <ShieldAlert size={20} />}
-      </div>
+      {hasPhoto ? (
+        <div className={`alert-intruder-col ${isMisbehave ? "photo-ring-authorised" : "photo-ring-unauthorised"}`}>
+          <img
+            src={scanPhoto}
+            alt={report.person_name}
+            className="alert-intruder-photo"
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).style.display = "none";
+            }}
+          />
+        </div>
+      ) : (
+        <div className="alert-symbol">
+          {report.classification === "AUTHORISED" ? <UserCheck size={20} /> : <ShieldAlert size={20} />}
+        </div>
+      )}
       <div className="alert-card-body">
         <div className="alert-heading-row">
+          {hasPhoto && (
+            <div className="alert-symbol-mini">
+              {report.classification === "AUTHORISED" ? <UserCheck size={12} /> : <ShieldAlert size={12} />}
+            </div>
+          )}
           <span>
             {report.report_id} ·{" "}
             {report.classification === "AUTHORISED"
@@ -1219,7 +1352,8 @@ export function ActionReportModal({
         mobile_number: mobileNumber.trim() || "Not provided",
         location_block: locationBlock.trim() || defaultLocation,
         action_taken: cleanedAction,
-        proof_photo: proofPhoto || capturedPhoto || undefined,
+        proof_photo: proofPhoto || undefined,
+        scan_photo: capturedPhoto || undefined,
         voice_note: voiceNote || undefined,
         client_submission_id: submissionId,
       });

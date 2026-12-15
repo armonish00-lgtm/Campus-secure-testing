@@ -558,7 +558,8 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .alert-card.unread { border-color: #b9cff0; box-shadow: inset 3px 0 var(--blue); }
 .alert-card.high.unread { border-color: #efc2c6; box-shadow: inset 3px 0 var(--red); }
 .alert-card.misbehave-theme { border-color: #efc2c6; box-shadow: inset 3px 0 var(--red); background: #fff9fa; }
-.alert-card.misbehave-theme .alert-symbol { color: var(--red); background: #ffe9eb; }
+.alert-card.misbehave-theme .alert-symbol,
+.alert-card.misbehave-theme .alert-symbol-mini { color: var(--red); background: #ffe9eb; }
 .alert-card.misbehave-theme .alert-heading-row span { color: var(--red); }
 .alert-card.unauthorized-theme,
 .alert-card.unauthorized-theme.unread { border-color: #fde047; box-shadow: inset 3px 0 #eab308; background: #fefce8; }
@@ -6541,6 +6542,64 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .cso-cal-btn-wrap {
   position: relative;
   display: inline-flex;
+  align-items: center;
+}
+
+.cso-cal-combo {
+  height: 34px;
+  padding: 0 8px 0 10px;
+  gap: 5px;
+  border: 1px solid #dbe2eb;
+  border-radius: 9px;
+  background: #f8fafc;
+  color: #334155;
+}
+
+.cso-cal-combo.active,
+.cso-cal-combo:focus-within {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #0b5ed7;
+}
+
+.cso-cal-prefix {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: inherit;
+  white-space: nowrap;
+}
+
+.web-portal-shell .cso-cal-text-input {
+  width: 82px !important;
+  min-width: 82px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 2px !important;
+  border: none !important;
+  background: transparent !important;
+  color: #0f172a;
+  font-size: 12px !important;
+  font-weight: 600;
+  outline: none;
+  box-shadow: none !important;
+}
+
+.cso-cal-picker-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.cso-cal-picker-icon:hover {
+  background: rgba(11, 94, 215, 0.1);
 }
 
 .cso-cal-btn {
@@ -6726,9 +6785,22 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 
 .manager-users-filter-row {
   display: grid;
-  grid-template-columns: minmax(190px, 1.35fr) minmax(150px, 1fr) minmax(150px, 1fr) auto;
+  grid-template-columns: minmax(220px, 1fr) auto;
   gap: 12px;
   align-items: end;
+}
+
+.manager-fixed-inst-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #d5e0ef;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: default;
 }
 
 .manager-users-filter-actions {
