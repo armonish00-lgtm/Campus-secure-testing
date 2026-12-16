@@ -7,6 +7,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.models.user import User
 from app.models.user_device import UserDeviceSession
+from app.core.institutions import get_institution_name_by_id
 from app.core.security import verify_password, create_access_token, create_refresh_token
 from app.schemas.auth import DeviceCountOut, Token
 
@@ -200,5 +201,11 @@ def generate_user_tokens(user: User, device_id: Optional[str] = None) -> Token:
         email=user.email,
         phone=user.phone,
         full_name=user.full_name,
+        institution_id=user.institution_id,
+        institution_name=(
+            get_institution_name_by_id(user.institution_id)
+            if user.institution_id is not None
+            else None
+        ),
         device_id=device_id,
     )

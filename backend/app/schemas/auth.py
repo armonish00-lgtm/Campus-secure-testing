@@ -23,6 +23,8 @@ class Token(BaseModel):
     email: Optional[str] = None
     phone: Optional[str] = None
     full_name: str
+    institution_id: Optional[int] = None
+    institution_name: Optional[str] = None
     device_id: Optional[str] = None
 
 

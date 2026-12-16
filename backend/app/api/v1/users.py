@@ -8,6 +8,7 @@ from app.schemas.user import UserOut, UserCreate, UserUpdate
 from app.core.security import get_password_hash
 from app.api.deps import require_roles, get_current_user
 from app.services.guard_sync_service import sync_user_to_roster
+from app.services.institution_scope import effective_cso_institution_id
 
 router = APIRouter(prefix="/users", tags=["User Administration"])
 
@@ -20,10 +21,16 @@ def list_users(
     current_user: User = Depends(require_roles(["admin", "manager", "cso"])),
 ):
     q = db.query(User)
+    if current_user.role == "cso":
+        cso_inst_id = effective_cso_institution_id(current_user)
+        q = q.filter(User.institution_id == cso_inst_id)
+    elif current_user.role == "manager":
+        mgr_inst_id = int(current_user.institution_id or 1)
+        q = q.filter(User.institution_id == mgr_inst_id)
+    elif institution_id:
+        q = q.filter(User.institution_id == institution_id)
     if role:
         q = q.filter(User.role == role)
-    if institution_id:
-        q = q.filter(User.institution_id == institution_id)
     return q.all()
 
 

@@ -89,6 +89,18 @@ export function isManagerInstitution(raw?: string | null): boolean {
   return normalizeInstitutionName(raw) === DEFAULT_INSTITUTION;
 }
 
+export function getSessionInstitution(
+  session?: { institutionId?: number | null; institutionName?: string | null } | null,
+): CanonicalInstitution {
+  if (session?.institutionName && session.institutionName.trim()) {
+    return normalizeInstitutionName(session.institutionName);
+  }
+  if (typeof session?.institutionId === "number") {
+    return institutionNameFromId(session.institutionId);
+  }
+  return DEFAULT_INSTITUTION;
+}
+
 export type CampusLocationItem = {
   id: number;
   name: string;

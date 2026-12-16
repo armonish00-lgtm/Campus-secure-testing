@@ -22,6 +22,15 @@ from app.services.access_log_service import (
     review_access_log,
 )
 from app.services.report_service import _persist_proof_photo, _persist_voice_note
+from app.services.institution_scope import (
+    InstitutionLookupContext,
+    attach_institution_to_access_logs,
+    effective_cso_institution_id,
+    effective_cso_institution_name,
+    resolve_access_log_institution_id,
+    resolve_report_institution_id,
+)
+from app.core.institutions import normalize_institution_name
 from app.api.deps import get_current_user, get_current_user_optional, require_roles
 from app.models.user import User
 
@@ -48,6 +57,7 @@ def get_logs(
         query=query,
         skip=skip,
         limit=limit,
+        institution_id=effective_cso_institution_id(current_user),
     )
 
 
@@ -115,6 +125,7 @@ def review_log_endpoint(
             actor_name=actor_name,
             actor_number=actor_number,
             effective_sup_id=effective_sup_id,
+            cso_institution_id=effective_cso_institution_id(current_user),
         )
     except PermissionError as pe:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(pe))
@@ -182,6 +193,7 @@ def get_pending_alerts(
         role=current_user.role if current_user else "admin",
         review_status="Pending Verification",
         limit=100,
+        institution_id=effective_cso_institution_id(current_user),
     )
 
 
@@ -259,9 +271,16 @@ def get_supervisor_unauthorized_records(
     elif supervisor_id:
         effective_sup_id = supervisor_id
 
-    is_global_reviewer = bool(current_user and current_user.role in ("admin", "cso") and supervisor_id is None)
+    is_global_reviewer = bool(current_user and current_user.role == "admin" and supervisor_id is None)
+    cso_inst_id = effective_cso_institution_id(current_user)
+    cso_inst_name = effective_cso_institution_name(current_user)
     if is_global_reviewer:
         assigned_guards = db.query(SecurityGuard).all()
+    elif cso_inst_name is not None:
+        all_guards = db.query(SecurityGuard).all()
+        assigned_guards = [
+            g for g in all_guards if normalize_institution_name(g.institution) == cso_inst_name
+        ]
     else:
         assigned_guards = (
             db.query(SecurityGuard)
@@ -306,7 +325,7 @@ def get_supervisor_unauthorized_records(
         matched_target_name = matched_guard.name if matched_guard else clean_name
         matched_target_id = matched_guard.id if matched_guard else guard_name_to_id.get(clean_name)
         q = q.filter((AccessLog.guard_name == matched_target_name) | (AccessLog.guard_id == matched_target_id))
-    elif not is_global_reviewer:
+    elif not is_global_reviewer and cso_inst_id is None:
         q = q.filter(
             (AccessLog.guard_id.in_(assigned_guard_ids))
             | (AccessLog.guard_name.in_(assigned_guard_names))
@@ -326,8 +345,12 @@ def get_supervisor_unauthorized_records(
         except ValueError:
             pass
 
-    total_count = q.count()
     logs = q.order_by(desc(AccessLog.timestamp)).all()
+    if cso_inst_id is not None:
+        logs = attach_institution_to_access_logs(db, logs, filter_inst_id=cso_inst_id)
+    else:
+        logs = attach_institution_to_access_logs(db, logs)
+    total_count = len(logs)
 
     for log in logs:
         if not getattr(log, "guard_code", None):
@@ -424,7 +447,11 @@ def record_unauthorized_report(
             voice_note=saved_voice_note,
         ),
     )
+    log_inst_id = getattr(created_log, "institution_id", None)
     for target_role in ("cso", "supervisor"):
+        meta = {"record_identifier": created_log.record_identifier, "location": created_log.location_block}
+        if log_inst_id is not None:
+            meta["institution_id"] = log_inst_id
         create_notification(
             db,
             title="Unauthorised Entry Alert",
@@ -432,7 +459,7 @@ def record_unauthorized_report(
             recipient_role=target_role,
             notification_type="UNAUTHORISED",
             reference_id=created_log.record_identifier,
-            metadata_json={"record_identifier": created_log.record_identifier, "location": created_log.location_block},
+            metadata_json=meta,
         )
     return created_log
 
@@ -469,7 +496,13 @@ def get_worklog_scan_summary(
             }
         return buckets[key]
 
+    cso_inst_id = effective_cso_institution_id(current_user)
+    ctx = InstitutionLookupContext(db) if cso_inst_id is not None else None
+
     for row in db.query(AccessLog).all():
+        if cso_inst_id is not None and ctx is not None:
+            if resolve_access_log_institution_id(ctx, row) != int(cso_inst_id):
+                continue
         guard_name = (row.guard_name or "").strip()
         if not guard_name:
             continue
@@ -485,6 +518,9 @@ def get_worklog_scan_summary(
             _bucket(guard_name)["authorized"] = int(_bucket(guard_name)["authorized"]) + 1
 
     for rpt in db.query(Report).filter(Report.classification == "AUTHORISED").all():
+        if cso_inst_id is not None and ctx is not None:
+            if resolve_report_institution_id(ctx, rpt) != int(cso_inst_id):
+                continue
         reporter = (rpt.reported_by_name or "").strip()
         if not reporter:
             continue

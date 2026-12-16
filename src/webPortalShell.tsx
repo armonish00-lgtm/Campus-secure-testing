@@ -20,6 +20,7 @@ import {
   Users,
 } from "lucide-react";
 import type { StoredSession } from "./authSession";
+import { DEFAULT_INSTITUTION, getSessionInstitution } from "./institutions";
 import type { Role, Screen } from "./App";
 
 export type WebAlertNotification = {
@@ -53,7 +54,7 @@ const WEB_ROLE_META: Record<WebPortalRole, { label: string; name: string; initia
     label: "Chief Security Officer",
     name: "Rohan Mehta",
     initials: "RM",
-    scope: "All 3 Institutions",
+    scope: DEFAULT_INSTITUTION,
   },
   manager: {
     label: "Institute Manager",
@@ -104,12 +105,14 @@ function getWebNavItems(role: WebPortalRole, alertCount: number): WebNavItem[] {
   ];
 }
 
-function getWebScreenHeading(role: WebPortalRole, active: Screen): { title: string; scope: string } {
+function getWebScreenHeading(
+  role: WebPortalRole,
+  active: Screen,
+  session?: StoredSession | null,
+): { title: string; scope: string } {
   const scope =
-    role === "manager"
-      ? "SRM Institute of Science and Technology"
-      : role === "cso"
-      ? "All 3 Institutions"
+    role === "manager" || role === "cso"
+      ? getSessionInstitution(session)
       : "All Institutions";
   const titles: Partial<Record<Screen, string>> = {
     home: role === "cso" ? "CSO Dashboard" : "Dashboard",
@@ -120,7 +123,7 @@ function getWebScreenHeading(role: WebPortalRole, active: Screen): { title: stri
     success: "Entry Confirmed",
     alerts: role === "admin" ? "Alerts" : "Security Alerts",
     "campus-entries": role === "manager" ? "Entry Logs" : role === "cso" ? "Entries & Incident Records" : "Campus Records",
-    "login-logs": role === "cso" ? "Worklog - All Institutions" : "User Worklog",
+    "login-logs": role === "cso" ? "Worklog" : "User Worklog",
     "create-guard": "Securities & Supervisors",
     "create-supervisor": "Create Campus Supervisor",
     assignments: "Assignments",
@@ -170,7 +173,7 @@ export default function WebPortalLayout({
       .slice(0, 2)
       .toUpperCase() || meta.initials;
   const navItems = getWebNavItems(role, alertCount);
-  const heading = getWebScreenHeading(role, active);
+  const heading = getWebScreenHeading(role, active, session);
 
   useEffect(() => {
     if (!notifOpen) return;

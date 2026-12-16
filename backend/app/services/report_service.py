@@ -24,6 +24,12 @@ from app.schemas.report import (
     ReportCreate,
 )
 from app.services.notification_service import create_notification
+from app.services.institution_scope import (
+    InstitutionLookupContext,
+    attach_institution_to_reports,
+    effective_cso_institution_id,
+    resolve_report_institution_id,
+)
 
 
 def _utcnow() -> datetime:
@@ -202,6 +208,7 @@ def _fetch_report_or_404(db: Session, report_id: str) -> Report:
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Report '{report_id}' not found.",
         )
+    attach_institution_to_reports(db, [report])
     return report
 
 
@@ -262,6 +269,8 @@ def create_report(db: Session, payload: ReportCreate, current_user: User) -> Rep
     db.add(report)
     db.flush()
 
+    report_inst_id = resolve_report_institution_id(InstitutionLookupContext(db), report)
+
     _add_history_entry(
         db=db,
         report=report,
@@ -294,7 +303,11 @@ def create_report(db: Session, payload: ReportCreate, current_user: User) -> Rep
             recipient_role=target_role,
             notification_type="MISBEHAVIOUR" if payload.classification == CLASSIFICATION_AUTHORISED else "UNAUTHORISED",
             reference_id=report.report_id,
-            metadata_json={"classification": payload.classification, "report_id": report.report_id},
+            metadata_json={
+                "classification": payload.classification,
+                "report_id": report.report_id,
+                "institution_id": report_inst_id,
+            },
         )
 
     return _fetch_report_or_404(db, report.report_id)
@@ -365,6 +378,7 @@ def list_reports(
     status_filter: Optional[str] = None,
     classification_filter: Optional[str] = None,
     limit: int = 100,
+    viewer_user: Optional[User] = None,
 ) -> List[Report]:
     purge_expired_misbehave_reports(db)
     query = db.query(Report).options(selectinload(Report.history))
@@ -379,11 +393,35 @@ def list_reports(
         query = query.filter(Report.status == status_filter.strip())
     if classification_filter:
         query = query.filter(Report.classification == classification_filter.strip())
-    rows = query.order_by(desc(Report.created_at), desc(Report.id)).limit(limit).all()
-    return _hydrate_reports_scan_photos(db, rows)
+
+    cso_inst_id = effective_cso_institution_id(viewer_user)
+    ordered = query.order_by(desc(Report.created_at), desc(Report.id))
+    if cso_inst_id is not None:
+        rows = attach_institution_to_reports(db, ordered.all(), filter_inst_id=cso_inst_id)[:limit]
+    else:
+        rows = ordered.limit(limit).all()
+    rows = _hydrate_reports_scan_photos(db, rows)
+    return attach_institution_to_reports(db, rows)
 
 
-def get_report(db: Session, report_id: str, viewer_role: Optional[str] = None) -> Report:
+def _assert_cso_report_scope(db: Session, report: Report, viewer_user: Optional[User]) -> None:
+    cso_inst_id = effective_cso_institution_id(viewer_user)
+    if cso_inst_id is None:
+        return
+    resolved = resolve_report_institution_id(InstitutionLookupContext(db), report)
+    if resolved != int(cso_inst_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Report belongs to another institution.",
+        )
+
+
+def get_report(
+    db: Session,
+    report_id: str,
+    viewer_role: Optional[str] = None,
+    viewer_user: Optional[User] = None,
+) -> Report:
     report = _fetch_report_or_404(db, report_id)
     if viewer_role == "manager" and report.classification != CLASSIFICATION_AUTHORISED:
         raise HTTPException(
@@ -395,7 +433,10 @@ def get_report(db: Session, report_id: str, viewer_role: Optional[str] = None) -
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only reports escalated to CSO are visible in the CSO Portal.",
         )
+    if viewer_role == "cso":
+        _assert_cso_report_scope(db, report, viewer_user)
     _hydrate_reports_scan_photos(db, [report])
+    attach_institution_to_reports(db, [report])
     return report
 
 
@@ -516,6 +557,8 @@ def escalate_report(
 
 def take_cso_action(db: Session, report_id: str, comments: str, current_user: User) -> Report:
     report = _fetch_report_or_404(db, report_id)
+    if current_user.role == "cso":
+        _assert_cso_report_scope(db, report, current_user)
 
     if report.status == STATUS_REVOKED:
         raise HTTPException(
@@ -563,6 +606,7 @@ def revoke_report(db: Session, report_id: str, reason: str, current_user: User) 
             detail="Only CSO can revoke reports.",
         )
     report = _fetch_report_or_404(db, report_id)
+    _assert_cso_report_scope(db, report, current_user)
 
     if report.status == STATUS_REVOKED:
         raise HTTPException(
@@ -610,6 +654,7 @@ def toggle_misbehave_flag(db: Session, report_id: str, current_user: User) -> Re
             detail="Only CSO can flag Misbehave reports.",
         )
     report = _fetch_report_or_404(db, report_id)
+    _assert_cso_report_scope(db, report, current_user)
     if report.classification != CLASSIFICATION_AUTHORISED:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -710,6 +755,8 @@ def create_direct_action_report(
     db.add(report)
     db.flush()
 
+    direct_inst_id = resolve_report_institution_id(InstitutionLookupContext(db), report)
+
     _add_history_entry(
         db=db,
         report=report,
@@ -737,7 +784,11 @@ def create_direct_action_report(
             recipient_role=target_role,
             notification_type="MISBEHAVIOUR" if payload.classification == CLASSIFICATION_AUTHORISED else "UNAUTHORISED",
             reference_id=report.report_id,
-            metadata_json={"report_id": report.report_id, "classification": payload.classification},
+            metadata_json={
+                "report_id": report.report_id,
+                "classification": payload.classification,
+                "institution_id": direct_inst_id,
+            },
         )
 
     return _fetch_report_or_404(db, report.report_id)

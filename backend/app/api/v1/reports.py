@@ -72,6 +72,7 @@ def list_reports(
         status_filter=status_filter,
         classification_filter=classification,
         limit=limit,
+        viewer_user=current_user,
     )
 
 
@@ -82,7 +83,12 @@ def get_report(
     current_user: User = Depends(get_current_user),
 ):
     _require_exact_roles(current_user, ("security", "supervisor", "cso", "manager", "admin"))
-    return report_service.get_report(db, report_id, viewer_role=current_user.role)
+    return report_service.get_report(
+        db,
+        report_id,
+        viewer_role=current_user.role,
+        viewer_user=current_user,
+    )
 
 
 @router.post("/{report_id}/maintenance", response_model=ReportOut)

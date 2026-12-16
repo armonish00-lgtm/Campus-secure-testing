@@ -84,6 +84,8 @@ export interface SecurityReport {
   flag_label?: string | null;
   flagged_at?: string | null;
   retention_until?: string | null;
+  institution_id?: number | null;
+  institution_name?: string | null;
   created_at: string;
   updated_at?: string | null;
   history: ReportHistoryEntry[];

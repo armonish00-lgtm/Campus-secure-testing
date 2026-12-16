@@ -5396,6 +5396,10 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   align-items: end !important;
 }
 
+.cso-worklog-filter-grid.cso-worklog-no-inst {
+  grid-template-columns: minmax(200px, 1fr) 175px 175px auto !important;
+}
+
 .cso-filter-reset-cell {
   display: flex;
   align-items: flex-end;
@@ -6733,11 +6737,29 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   margin-bottom: -4px;
 }
 
+.cso-overview-scan-bar.cso-dashboard-top-bar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 0;
+}
+
+.cso-dashboard-filter-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .cso-overview-scan-btn {
   height: 38px;
   padding: 0 16px;
   border-radius: 11px;
   font-size: 13px;
+}
+
+.cso-dashboard-top-bar .cso-overview-scan-btn {
+  margin-left: auto;
 }
 
 .web-portal-shell .scan-panel {

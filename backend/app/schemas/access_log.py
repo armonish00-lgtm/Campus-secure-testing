@@ -97,6 +97,8 @@ class AccessLogOut(BaseModel):
     snapshot_url: Optional[str] = None
     proof_photo: Optional[str] = None
     voice_note: Optional[str] = None
+    institution_id: Optional[int] = None
+    institution_name: Optional[str] = None
     timestamp: datetime
 
     class Config:
