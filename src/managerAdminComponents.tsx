@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import * as XLSX from "xlsx";
 import { API_BASE_URL } from "./apiConfig";
+import { getStoredSession } from "./authSession";
 import { saveOrShareBlob } from "./mobileDownloads";
 import { ensureCameraPermission } from "./cameraPermissions";
 import { getPhotoDeviationClass } from "./photoTheme";
@@ -9,9 +10,11 @@ import {
   CANONICAL_INSTITUTIONS,
   DEFAULT_INSTITUTION,
   INSTITUTION_BLOCKS,
+  institutionIdFromName,
   institutionNameFromId,
   isManagerInstitution,
   normalizeInstitutionName,
+  type CampusLocationItem,
 } from "./institutions";
 import {
   AlertTriangle,
@@ -43,6 +46,7 @@ import {
   Search,
   Send,
   Shield,
+  Trash2,
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
@@ -81,7 +85,10 @@ export type AuditLogItem = {
     | "Request Viewed by Admin"
     | "Admin Reply Sent"
     | "Notification Delivered"
-    | "Action Report Submitted";
+    | "Action Report Submitted"
+    | "Location Created"
+    | "Location Updated"
+    | "Location Deleted";
   institution: string;
   block?: string;
   actionDetails: string;
@@ -3671,5 +3678,492 @@ export function AdminSecuritiesDirectory({ go }: { go: (screen: Screen) => void 
         </div>
       </div>
     </>
+  );
+}
+
+const LOCATION_CATEGORIES = [
+  "Main Gate",
+  "Entrance Gate",
+  "Academic Block",
+  "Hostel",
+  "Hospital",
+  "Library",
+  "Administrative Block",
+  "Other",
+] as const;
+
+export function AdminLocationsDirectory({
+  onLocationsChanged,
+  onAddAuditLog,
+}: {
+  go?: (screen: string) => void;
+  onLocationsChanged?: (locations: CampusLocationItem[]) => void;
+  onAddAuditLog?: (log: AuditLogItem) => void;
+}) {
+  const [locations, setLocations] = useState<CampusLocationItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [instFilter, setInstFilter] = useState<string>("All Institutions");
+  const [categoryFilter, setCategoryFilter] = useState<string>("All Categories");
+  const [showCreate, setShowCreate] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newCategory, setNewCategory] = useState<string>(LOCATION_CATEGORIES[0]);
+  const [newInstitution, setNewInstitution] = useState<string>(CANONICAL_INSTITUTIONS[0]);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [editingLoc, setEditingLoc] = useState<CampusLocationItem | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editCategory, setEditCategory] = useState("");
+  const [editInstitution, setEditInstitution] = useState<string>(CANONICAL_INSTITUTIONS[0]);
+  const [editActive, setEditActive] = useState(true);
+
+  const loadLocations = async () => {
+    setLoading(true);
+    try {
+      const session = await getStoredSession().catch(() => null);
+      const token = session?.token || localStorage.getItem("campus_token") || "";
+      const res = await fetch(`${API_BASE_URL}/api/v1/locations/?active_only=false`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const rows = Array.isArray(data) ? data : [];
+        setLocations(rows);
+        onLocationsChanged?.(rows.filter((r: CampusLocationItem) => r.is_active));
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadLocations();
+  }, []);
+
+  const handleCreate = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleanName = newName.trim();
+    if (!cleanName) {
+      setErrorMsg("Please enter a block or location name.");
+      return;
+    }
+    setSubmitting(true);
+    setErrorMsg("");
+    try {
+      const session = await getStoredSession().catch(() => null);
+      const token = session?.token || localStorage.getItem("campus_token") || "";
+      const instId = institutionIdFromName(newInstitution);
+      const res = await fetch(`${API_BASE_URL}/api/v1/locations/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          name: cleanName,
+          category: newCategory,
+          institution_id: instId,
+          is_active: true,
+        }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        setErrorMsg(body?.detail || `Failed to create location (${res.status}).`);
+        return;
+      }
+      const created: CampusLocationItem = await res.json();
+      setNewName("");
+      setShowCreate(false);
+      await loadLocations();
+      if (onAddAuditLog) {
+        const { timestamp, dateTime } = nowLocalAuditTimestamps();
+        onAddAuditLog({
+          id: `AUD-LOC-ADD-${Date.now()}`,
+          timestamp,
+          dateTime,
+          editedBy: session?.fullName || "A. Balaji",
+          editorRole: "Super admin",
+          action: "Location Created",
+          institution: created.institution_name,
+          block: created.name,
+          actionDetails: `Added block/location "${created.name}" (${created.category}) for ${created.institution_name}`,
+          comments: "Assigned block/location to institution via Admin portal.",
+        });
+      }
+    } catch {
+      setErrorMsg("Unable to reach server while saving block/location.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSaveEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingLoc) return;
+    const cleanName = editName.trim();
+    if (!cleanName) {
+      setErrorMsg("Block/Location name cannot be empty.");
+      return;
+    }
+    setSubmitting(true);
+    setErrorMsg("");
+    try {
+      const session = await getStoredSession().catch(() => null);
+      const token = session?.token || localStorage.getItem("campus_token") || "";
+      const res = await fetch(`${API_BASE_URL}/api/v1/locations/${editingLoc.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          name: cleanName,
+          category: editCategory,
+          institution_id: institutionIdFromName(editInstitution),
+          is_active: editActive,
+        }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        setErrorMsg(body?.detail || `Failed to update location (${res.status}).`);
+        return;
+      }
+      setEditingLoc(null);
+      await loadLocations();
+    } catch {
+      setErrorMsg("Unable to update block/location.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDelete = async (loc: CampusLocationItem) => {
+    try {
+      const session = await getStoredSession().catch(() => null);
+      const token = session?.token || localStorage.getItem("campus_token") || "";
+      const res = await fetch(`${API_BASE_URL}/api/v1/locations/${loc.id}`, {
+        method: "DELETE",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (res.ok) {
+        await loadLocations();
+      }
+    } catch {}
+  };
+
+  const filtered = locations.filter(loc => {
+    const matchesInst =
+      instFilter === "All Institutions" ||
+      normalizeInstitutionName(loc.institution_name) === instFilter;
+    const matchesCat =
+      categoryFilter === "All Categories" ||
+      loc.category === categoryFilter;
+    const q = query.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      `${loc.name} ${loc.category} ${loc.institution_name}`.toLowerCase().includes(q);
+    return matchesInst && matchesCat && matchesQuery;
+  });
+
+  const hasActiveFilters =
+    Boolean(query.trim()) ||
+    instFilter !== "All Institutions" ||
+    categoryFilter !== "All Categories";
+
+  const resetFilters = () => {
+    setQuery("");
+    setInstFilter("All Institutions");
+    setCategoryFilter("All Categories");
+  };
+
+  return (
+    <div className="page-content cso-web-page">
+      <div className="cso-kpi-grid four admin-locations-kpi-grid" aria-label="Blocks and Locations summary">
+        <button
+          type="button"
+          className={`cso-kpi-card blue admin-locations-kpi-btn ${instFilter === "All Institutions" ? "selected" : ""}`}
+          onClick={() => setInstFilter("All Institutions")}
+        >
+          <span className="cso-kpi-label">Total Blocks / Locations</span>
+          <strong>{locations.length}</strong>
+          <small>Across all 3 institutions</small>
+        </button>
+        {CANONICAL_INSTITUTIONS.map(inst => {
+          const cnt = locations.filter(l => normalizeInstitutionName(l.institution_name) === inst).length;
+          return (
+            <button
+              type="button"
+              key={inst}
+              className={`cso-kpi-card admin-locations-kpi-btn ${instFilter === inst ? "selected" : ""}`}
+              onClick={() => setInstFilter(prev => (prev === inst ? "All Institutions" : inst))}
+            >
+              <span className="cso-kpi-label">{inst}</span>
+              <strong>{cnt}</strong>
+              <small>Assigned blocks &amp; gates</small>
+            </button>
+          );
+        })}
+      </div>
+
+      <section className="cso-web-filter-card admin-locations-filter-card">
+        <div className="admin-locations-toolbar">
+          <div className="cso-inline-search admin-locations-search">
+            <Search size={15} />
+            <input
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              placeholder="Search block, gate, category, or institution..."
+            />
+            {query && (
+              <button type="button" className="cso-inline-clear-btn" onClick={() => setQuery("")} aria-label="Clear search">
+                <X size={13} />
+              </button>
+            )}
+          </div>
+
+          <select
+            className="cso-toolbar-select admin-locations-select"
+            value={instFilter}
+            onChange={e => setInstFilter(e.target.value)}
+            aria-label="Filter by institution"
+          >
+            <option value="All Institutions">All 3 Institutions</option>
+            {CANONICAL_INSTITUTIONS.map(inst => (
+              <option key={inst} value={inst}>{inst}</option>
+            ))}
+          </select>
+
+          <select
+            className="cso-toolbar-select admin-locations-select-cat"
+            value={categoryFilter}
+            onChange={e => setCategoryFilter(e.target.value)}
+            aria-label="Filter by category"
+          >
+            <option value="All Categories">All Categories</option>
+            {LOCATION_CATEGORIES.map(cat => (
+              <option key={cat} value={cat}>{cat}</option>
+            ))}
+          </select>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              className="cso-bulk-toggle-btn manager-filter-btn"
+              onClick={resetFilters}
+            >
+              <RefreshCw size={14} />
+              Reset
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="cso-primary-toolbar-btn"
+            onClick={() => {
+              setErrorMsg("");
+              setEditingLoc(null);
+              if (!showCreate && instFilter !== "All Institutions") {
+                setNewInstitution(instFilter);
+              }
+              setShowCreate(prev => !prev);
+            }}
+          >
+            {showCreate ? <X size={15} /> : <Plus size={15} />}
+            {showCreate ? "Close Form" : "Add Block / Location"}
+          </button>
+        </div>
+      </section>
+
+      {showCreate && (
+        <form className="admin-locations-form-card" onSubmit={handleCreate}>
+          <div className="admin-locations-form-head">
+            <div>
+              <h3>Add New Block / Location</h3>
+              <p>Select the institution this block, gate, hostel, or entry point belongs to.</p>
+            </div>
+            <button type="button" className="icon-btn" onClick={() => setShowCreate(false)} aria-label="Close create form">
+              <X size={17} />
+            </button>
+          </div>
+          <div className="admin-locations-form-grid">
+            <label className="field">
+              <span>Institution <b>*</b></span>
+              <select
+                required
+                value={newInstitution}
+                onChange={e => setNewInstitution(e.target.value)}
+              >
+                {CANONICAL_INSTITUTIONS.map(inst => (
+                  <option key={inst} value={inst}>{inst}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Block / Location Name <b>*</b></span>
+              <input
+                required
+                value={newName}
+                onChange={e => setNewName(e.target.value)}
+                placeholder="e.g. Main Gate, Block A, Bharathi Hostel"
+              />
+            </label>
+            <label className="field">
+              <span>Category</span>
+              <select value={newCategory} onChange={e => setNewCategory(e.target.value)}>
+                {LOCATION_CATEGORIES.map(cat => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {errorMsg && <div className="login-error" style={{ marginTop: "10px" }}><AlertTriangle size={14} />{errorMsg}</div>}
+          <div className="admin-locations-form-actions">
+            <button type="button" className="cso-bulk-toggle-btn" onClick={() => setShowCreate(false)}>
+              Cancel
+            </button>
+            <button type="submit" className="cso-primary-toolbar-btn" disabled={submitting}>
+              <Check size={15} />
+              {submitting ? "Saving..." : "Save Block / Location"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {editingLoc && (
+        <form className="admin-locations-form-card" onSubmit={handleSaveEdit}>
+          <div className="admin-locations-form-head">
+            <div>
+              <h3>Edit Block / Location</h3>
+              <p>Update institution assignment, category, or availability status.</p>
+            </div>
+            <button type="button" className="icon-btn" onClick={() => setEditingLoc(null)} aria-label="Close edit form">
+              <X size={17} />
+            </button>
+          </div>
+          <div className="admin-locations-form-grid edit">
+            <label className="field">
+              <span>Institution <b>*</b></span>
+              <select required value={editInstitution} onChange={e => setEditInstitution(e.target.value)}>
+                {CANONICAL_INSTITUTIONS.map(inst => (
+                  <option key={inst} value={inst}>{inst}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Block / Location Name <b>*</b></span>
+              <input required value={editName} onChange={e => setEditName(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>Category</span>
+              <select value={editCategory} onChange={e => setEditCategory(e.target.value)}>
+                {LOCATION_CATEGORIES.map(cat => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Status</span>
+              <select value={editActive ? "active" : "inactive"} onChange={e => setEditActive(e.target.value === "active")}>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </label>
+          </div>
+          {errorMsg && <div className="login-error" style={{ marginTop: "10px" }}><AlertTriangle size={14} />{errorMsg}</div>}
+          <div className="admin-locations-form-actions">
+            <button type="button" className="cso-bulk-toggle-btn" onClick={() => setEditingLoc(null)}>
+              Cancel
+            </button>
+            <button type="submit" className="cso-primary-toolbar-btn" disabled={submitting}>
+              <Check size={15} />
+              {submitting ? "Updating..." : "Update"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {loading ? (
+        <div className="empty-state"><strong>Loading campus blocks &amp; locations...</strong></div>
+      ) : filtered.length === 0 ? (
+        <div className="empty-state">
+          <MapPin size={26} />
+          <strong>{hasActiveFilters ? "No matching blocks or locations" : "No blocks or locations added yet"}</strong>
+          <span>
+            {hasActiveFilters
+              ? "Try clearing or adjusting your search and institution filters."
+              : 'Click "Add Block / Location" above to create blocks, gates, hostels, or hospital points per institution.'}
+          </span>
+        </div>
+      ) : (
+        <div className="cso-web-table-card">
+          <div className="manager-entries-meta-strip">
+            <span>
+              <strong>{filtered.length}</strong> {filtered.length === 1 ? "block / location" : "blocks / locations"}
+            </span>
+          </div>
+          <div className="cso-directory-table-wrap">
+            <table className="cso-directory-table admin-locations-table">
+              <thead>
+                <tr>
+                  <th style={{ width: "64px", textAlign: "center" }}>S.No</th>
+                  <th>Block / Location</th>
+                  <th>Category</th>
+                  <th>Institution</th>
+                  <th>Status</th>
+                  <th className="cso-action-col">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((loc, idx) => (
+                  <tr key={loc.id}>
+                    <td style={{ textAlign: "center", fontWeight: 700, color: "#64748b" }}>{idx + 1}</td>
+                    <td><strong>{loc.name}</strong></td>
+                    <td>{loc.category}</td>
+                    <td><span className="admin-role-pill">{loc.institution_name}</span></td>
+                    <td>
+                      <span className={`status ${loc.is_active ? "green" : "red"}`}>
+                        {loc.is_active ? "Active" : "Inactive"}
+                      </span>
+                    </td>
+                    <td className="cso-action-col">
+                      <div className="cso-row-actions">
+                        <button
+                          type="button"
+                          className="cso-bulk-toggle-btn"
+                          style={{ height: "32px", padding: "0 12px", fontSize: "12px" }}
+                          onClick={() => {
+                            setErrorMsg("");
+                            setShowCreate(false);
+                            setEditingLoc(loc);
+                            setEditName(loc.name);
+                            setEditCategory(loc.category);
+                            setEditInstitution(normalizeInstitutionName(loc.institution_name));
+                            setEditActive(loc.is_active);
+                          }}
+                          title="Edit location"
+                        >
+                          <Edit2 size={13} />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="cso-bulk-toggle-btn"
+                          style={{ height: "32px", padding: "0 10px", color: "#dc2626" }}
+                          onClick={() => handleDelete(loc)}
+                          title="Delete location"
+                          aria-label={`Delete ${loc.name}`}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

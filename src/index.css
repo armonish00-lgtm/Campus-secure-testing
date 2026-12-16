@@ -6083,6 +6083,12 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   align-items: stretch;
 }
 
+.cso-overview-charts-grid > .cso-overview-card,
+.cso-overview-charts-grid > .cso-donut-col {
+  height: 100%;
+  min-width: 0;
+}
+
 .cso-overview-card {
   min-width: 0;
   overflow: hidden;
@@ -6095,12 +6101,39 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   flex-direction: column;
 }
 
+.cso-donut-card {
+  overflow: visible;
+}
+
+.cso-donut-head-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cso-donut-head-actions .cso-dist-filter-menu {
+  left: auto;
+  right: 0;
+}
+
+.cso-dist-filter-btn.compact {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 99px;
+  background: #f8fafc;
+  font-size: 11.5px;
+  gap: 5px;
+  box-shadow: none;
+}
+
 .cso-overview-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 32px;
+  min-height: 36px;
   margin-bottom: 14px;
 }
 
@@ -6259,6 +6292,12 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   box-shadow: 0 3px 10px rgba(220, 38, 38, 0.12);
 }
 
+.cso-donut-legend-row.active.green {
+  background: #f0fdf4;
+  border-color: #16a34a;
+  box-shadow: 0 3px 10px rgba(22, 163, 74, 0.12);
+}
+
 .cso-legend-swatch {
   width: 10px;
   height: 10px;
@@ -6276,6 +6315,10 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 
 .cso-legend-swatch.red {
   background: #dc2626;
+}
+
+.cso-legend-swatch.green {
+  background: #16a34a;
 }
 
 .cso-legend-name {
@@ -6406,6 +6449,10 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 
 .cso-trend-legend i.red {
   background: #dc2626;
+}
+
+.cso-trend-legend i.green {
+  background: #16a34a;
 }
 
 .cso-overview-drilldown-card {
@@ -7662,6 +7709,21 @@ html[lang="ta"] .top-bar.college-brand-bar .inst-lockup {
   align-self: flex-end;
 }
 
+.admin-dashboard-filter-date-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-end;
+}
+
+.admin-dashboard-filter-date-group .cso-cal-combo {
+  height: 36px;
+  background: #f8fafc;
+  border-color: #dbe4f0;
+  border-radius: 10px;
+}
+
 .admin-dashboard-top-wrap {
   display: grid;
   gap: 14px;
@@ -7906,16 +7968,135 @@ html[lang="ta"] .top-bar.college-brand-bar .inst-lockup {
   margin-top: 14px;
 }
 
+/* Admin Blocks / Locations Directory */
+.admin-locations-kpi-grid {
+  align-items: stretch;
+}
+
+.admin-locations-kpi-btn {
+  text-align: left;
+  cursor: pointer;
+  justify-content: space-between;
+  font: inherit;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+}
+
+.admin-locations-kpi-btn:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.08);
+}
+
+.admin-locations-kpi-btn.selected {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+}
+
+.admin-locations-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-locations-search {
+  flex: 1 1 260px;
+  min-width: 220px;
+  height: 40px;
+}
+
+.admin-locations-search input {
+  font-size: 13px;
+}
+
+.admin-locations-select {
+  height: 40px;
+  min-width: 240px;
+  max-width: 310px;
+}
+
+.admin-locations-select-cat {
+  height: 40px;
+  min-width: 165px;
+}
+
+.admin-locations-form-card {
+  background: #ffffff;
+  border: 1px solid #dbe4f0;
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+
+.admin-locations-form-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #edf2f7;
+}
+
+.admin-locations-form-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.admin-locations-form-head p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+.admin-locations-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.admin-locations-form-grid.edit {
+  grid-template-columns: 1.3fr 1.2fr 1fr 0.8fr;
+}
+
+.admin-locations-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.admin-locations-table {
+  min-width: 720px;
+}
+
 @media (max-width: 960px) {
+  .admin-locations-form-grid,
+  .admin-locations-form-grid.edit {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .web-portal-shell .day-tiles-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 680px) {
+  .admin-locations-form-grid,
+  .admin-locations-form-grid.edit,
   .admin-users-filter-row,
   .web-portal-shell .entry-overview.three-column {
     grid-template-columns: 1fr !important;
+  }
+
+  .admin-locations-select,
+  .admin-locations-select-cat {
+    width: 100%;
+    max-width: none;
   }
 
   .web-portal-shell .day-tiles-grid {

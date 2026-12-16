@@ -12,6 +12,7 @@ from app.core.config import settings
 from app.core.database import Base, engine
 import app.models.user_device  # noqa: F401
 import app.models.admin_setting  # noqa: F401
+import app.models.location  # noqa: F401
 from app.api.v1.api import api_router
 
 # Ensure local storage directory exists
@@ -232,7 +233,7 @@ def seed_default_users_if_empty():
             created = 0
             hp = get_password_hash("12345")
             for u_name, f_name, r, em, ph in demo_users:
-                user_inst_id = None if r in ("admin", "cso") else inst.id
+                user_inst_id = None if r == "admin" else inst.id
                 if u_name not in existing_users:
                     u = User(
                         username=u_name,
@@ -252,9 +253,11 @@ def seed_default_users_if_empty():
                     if not existing_user.phone or existing_user.phone.startswith("98765432"):
                         existing_user.phone = ph
                         changed = True
-                    if r == "cso" and existing_user.institution_id is not None:
-                        # Single CSO covers all institutions (not bound to one institution)
+                    if r == "admin" and existing_user.institution_id is not None:
                         existing_user.institution_id = None
+                        changed = True
+                    if r == "cso" and existing_user.institution_id is None:
+                        existing_user.institution_id = inst.id
                         changed = True
                     if changed:
                         db.commit()

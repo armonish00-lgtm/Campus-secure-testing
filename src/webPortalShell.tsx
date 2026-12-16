@@ -94,6 +94,7 @@ function getWebNavItems(role: WebPortalRole, alertCount: number): WebNavItem[] {
   return [
     { screen: "home", label: "Dashboard", icon: <BarChart3 size={18} /> },
     { screen: "users", label: "Portal Users", icon: <Users size={18} /> },
+    { screen: "admin-locations", label: "Blocks/Locations", icon: <MapPin size={18} /> },
     { screen: "campus-entries", label: "Campus Records", icon: <DoorOpen size={18} /> },
     { screen: "admin-bulk-students", label: "Bulk Student Import", icon: <UploadCloud size={18} /> },
     { screen: "admin-audit-logs", label: "Audit Logs History", icon: <History size={18} /> },
@@ -128,6 +129,7 @@ function getWebScreenHeading(role: WebPortalRole, active: Screen): { title: stri
     "institution-users": "Institution Users",
     "admin-audit-logs": role === "manager" ? "Audit Logs" : "Audit Logs History",
     users: "Portal Users",
+    "admin-locations": "Blocks/Locations",
     "admin-bulk-students": "Bulk Student Import",
     "admin-access-settings": "Access & Field Settings",
     profile: "Account Profile",
