@@ -58,7 +58,7 @@ def record_access_log(
     current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     if not log_data.guard_name:
-        log_data.guard_name = current_user.full_name if current_user else "G. Selvam"
+        log_data.guard_name = current_user.full_name if current_user else "Security Officer"
     return log_access_event(db, log_data)
 
 
@@ -70,8 +70,8 @@ def review_log_endpoint(
     current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     effective_sup_id = 1
-    actor_name = "Meera Nair"
-    actor_number = "SUP-B-0004"
+    actor_name = "Campus Supervisor"
+    actor_number = "SUP-01"
 
     if review.action_type == "Revoked":
         if not current_user or current_user.role != "cso":

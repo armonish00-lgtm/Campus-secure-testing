@@ -262,19 +262,11 @@ def seed_default_users_if_empty():
                 db.commit()
                 print(f"[Seed] Created {created} default role accounts.")
 
-            from app.models.staff import Staff
-            if not db.query(Staff).filter(Staff.employee_id == "EMP-B-1042").first():
-                db.add(
-                    Staff(
-                        employee_id="EMP-B-1042",
-                        name="Pranav Sharma",
-                        department="Mechanical Engineering",
-                        designation="Professor",
-                        institution_id=inst.id,
-                        is_active=True,
-                    )
-                )
-                db.commit()
+            try:
+                from app.services.guard_sync_service import sync_all_users_to_roster
+                sync_all_users_to_roster(db)
+            except Exception as sync_err:
+                print(f"[Seed] Guard roster sync check: {sync_err}")
 
             try:
                 from app.services.face_enrollment_service import backfill_missing_student_embeddings

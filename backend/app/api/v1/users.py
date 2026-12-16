@@ -6,6 +6,7 @@ from app.models.user import User
 from app.schemas.user import UserOut, UserCreate, UserUpdate
 from app.core.security import get_password_hash
 from app.api.deps import require_roles, get_current_user
+from app.services.guard_sync_service import sync_user_to_roster
 
 router = APIRouter(prefix="/users", tags=["User Administration"])
 
@@ -48,6 +49,8 @@ def create_new_user(
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
+    if sync_user_to_roster(db, new_user):
+        db.commit()
     return new_user
 
 
@@ -73,4 +76,6 @@ def update_user_endpoint(
 
     db.commit()
     db.refresh(user)
+    if sync_user_to_roster(db, user, update_existing=True):
+        db.commit()
     return user

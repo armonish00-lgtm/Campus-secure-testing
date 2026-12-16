@@ -168,12 +168,7 @@ export function resolveReportMediaSrc(src?: string | null): string {
   return cleaned;
 }
 
-const KNOWN_REPORT_PHOTO_BY_REG: Record<string, string> = {
-  "23AHS0185": "/faces/mon_crop.jpg",
-  "23MED0412": "/faces/sur_crop.jpg",
-  "22ECE0531": "/faces/mith_crop.jpg",
-  "22CSE0789": "/faces/thiru_crop.jpg",
-};
+const KNOWN_REPORT_PHOTO_BY_REG: Record<string, string> = {};
 
 export function resolveReportScanPhoto(report: SecurityReport): string {
   const details = (report.authorisation_details || {}) as Record<string, any>;
@@ -1359,7 +1354,6 @@ export function ActionReportModal({
   const [proofPhoto, setProofPhoto] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [savedReport, setSavedReport] = useState<SecurityReport | null>(null);
   const [submissionId, setSubmissionId] = useState(generateClientSubmissionId);
 
   const locationOptions = Array.from(
@@ -1377,7 +1371,6 @@ export function ActionReportModal({
     setProofPhoto(null);
     setSubmitError("");
     setIsSubmitting(false);
-    setSavedReport(null);
     setSubmissionId(generateClientSubmissionId());
   }, [isOpen, initialPersonName, initialRegisterNumber, initialMobileNumber, defaultLocation]);
 
@@ -1411,8 +1404,11 @@ export function ActionReportModal({
         voice_note: voiceNote || undefined,
         client_submission_id: submissionId,
       });
-      setSavedReport(created);
-      onSubmitted?.(created);
+      if (onSubmitted) {
+        onSubmitted(created);
+      } else {
+        onClose();
+      }
     } catch (err: any) {
       setSubmitError(err?.message || tr("Failed to store action report.", "நடவடிக்கை அறிக்கையை சேமிக்க முடியவில்லை."));
     } finally {
@@ -1457,54 +1453,7 @@ export function ActionReportModal({
         </div>
 
         <div className="report-detail-scroll">
-          {savedReport ? (
-            <div className="report-submit-success">
-              <div className="report-success-banner">
-                <CheckCircle2 size={24} />
-                <div>
-                  <strong>
-                    {tr("Misbehave Report Stored", "தவறான நடத்தை அறிக்கை சேமிக்கப்பட்டது")}
-                  </strong>
-                  <p>
-                    {tr("Your misbehave report has been saved to the system records.", "உங்கள் தவறான நடத்தை அறிக்கை கணினி பதிவுகளில் சேமிக்கப்பட்டது.")}
-                  </p>
-                </div>
-              </div>
-              <dl className="report-kv-grid">
-                <div>
-                  <dt>{tr("Report ID", "அறிக்கை எண்")}</dt>
-                  <dd><strong>{savedReport.report_id}</strong></dd>
-                </div>
-                <div>
-                  <dt>{tr("Status", "நிலை")}</dt>
-                  <dd><span className="status green">{savedReport.status}</span></dd>
-                </div>
-                <div className="full-span">
-                  <dt>{tr("Location", "இடம்")}</dt>
-                  <dd>{savedReport.location_block}</dd>
-                </div>
-                <div className="full-span">
-                  <dt>{role === "cso" ? tr("Action Taken", "எடுக்கப்பட்ட நடவடிக்கை") : tr("Report", "அறிக்கை")}</dt>
-                  <dd>{savedReport.cso_comments || savedReport.supervisor_comments}</dd>
-                </div>
-              </dl>
-              {savedReport.voice_note && (
-                <div className="report-voice-note-box">
-                  <strong>
-                    <Mic size={13} />
-                    {tr("Shared Voice Note", "பகிரப்பட்ட குரல் குறிப்பு")}
-                  </strong>
-                  <audio controls preload="metadata" src={savedReport.voice_note} className="report-voice-audio" />
-                </div>
-              )}
-              <div className="dialog-actions" style={{ marginTop: 12 }}>
-                <button type="button" className="btn btn-primary" onClick={onClose}>
-                  {tr("Done", "முடிந்தது")}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <form id={`action-report-form-${role}`} onSubmit={handleSubmit} className="report-form-body">
+          <form id={`action-report-form-${role}`} onSubmit={handleSubmit} className="report-form-body">
               <div className="report-fields-stack">
                 <label className="field">
                   <span>{tr("Location / Gate", "இடம் / வாயில்")}</span>
@@ -1560,27 +1509,24 @@ export function ActionReportModal({
                 </div>
               )}
             </form>
-          )}
         </div>
 
-        {!savedReport && (
-          <div className="dialog-actions">
-            <button type="button" className="btn btn-secondary" onClick={onClose} disabled={isSubmitting}>
-              {tr("Cancel", "ரத்து செய்")}
-            </button>
-            <button
-              type="submit"
-              form={`action-report-form-${role}`}
-              className="btn btn-report-red"
-              disabled={isSubmitting}
-            >
-              <Send size={15} />
-              {isSubmitting
-                ? tr("Submitting...", "சமர்ப்பிக்கப்படுகிறது...")
-                : tr("Confirm", "உறுதி செய்")}
-            </button>
-          </div>
-        )}
+        <div className="dialog-actions">
+          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={isSubmitting}>
+            {tr("Cancel", "ரத்து செய்")}
+          </button>
+          <button
+            type="submit"
+            form={`action-report-form-${role}`}
+            className="btn btn-report-red"
+            disabled={isSubmitting}
+          >
+            <Send size={15} />
+            {isSubmitting
+              ? tr("Submitting...", "சமர்ப்பிக்கப்படுகிறது...")
+              : tr("Confirm", "உறுதி செய்")}
+          </button>
+        </div>
       </section>
     </div>
   );

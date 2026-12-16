@@ -14,7 +14,9 @@ from app.schemas.guard import (
     SupervisorBulkImportResponse,
 )
 from app.api.deps import get_current_user, get_current_user_optional, require_roles
+from app.core.institutions import normalize_institution_name
 from app.models.user import User
+from app.services.guard_sync_service import _resolve_default_supervisor
 
 router = APIRouter(prefix="/guards", tags=["Guards & Supervisors"])
 
@@ -84,7 +86,13 @@ def create_guard(
     if existing:
         raise HTTPException(status_code=400, detail="Guard code already registered.")
 
-    guard = SecurityGuard(**guard_in.model_dump())
+    payload = guard_in.model_dump()
+    payload["institution"] = normalize_institution_name(payload.get("institution"))
+    if payload.get("assigned_supervisor_id") is None:
+        sup = _resolve_default_supervisor(db, payload["institution"])
+        if sup:
+            payload["assigned_supervisor_id"] = sup.id
+    guard = SecurityGuard(**payload)
     db.add(guard)
     db.commit()
     db.refresh(guard)
