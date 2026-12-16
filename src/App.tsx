@@ -9042,14 +9042,14 @@ function CalendarDateButton({
   const parseManualDate = (raw: string): string | null => {
     const trimmed = raw.trim();
     if (!trimmed) return "";
-    const dmy = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(trimmed);
+    const dmy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(trimmed);
     if (dmy) {
       const dd = Number(dmy[1]);
       const mm = Number(dmy[2]);
       const yyyy = Number(dmy[3]);
       const dt = new Date(yyyy, mm - 1, dd);
       if (dt.getFullYear() === yyyy && dt.getMonth() === mm - 1 && dt.getDate() === dd) {
-        return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+        return `${yyyy}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
       }
       return null;
     }
@@ -9311,7 +9311,8 @@ function OverviewAnalyticsBoard({
         [startIso, endIso] = [endIso, startIso];
       }
       if (startIso && !endIso) {
-        endIso = todayIso >= startIso ? todayIso : startIso;
+        const upperIso = latestActivity && latestActivity > todayIso ? latestActivity : todayIso;
+        endIso = upperIso >= startIso ? upperIso : startIso;
       } else if (!startIso && endIso) {
         const [ey, em, ed] = endIso.split("-").map(Number);
         const startDt = new Date(ey, (em || 1) - 1, (ed || 1) - (trendRangeDays - 1));
@@ -9319,10 +9320,42 @@ function OverviewAnalyticsBoard({
       }
       const [sy, sm, sd] = startIso.split("-").map(Number);
       const [ey, em, ed] = endIso.split("-").map(Number);
-      const cursor = new Date(sy, (sm || 1) - 1, sd || 1);
+      const startDt = new Date(sy, (sm || 1) - 1, sd || 1);
       const endDt = new Date(ey, (em || 1) - 1, ed || 1);
+      const totalDays = Math.floor((endDt.getTime() - startDt.getTime()) / 86400000) + 1;
+
+      if (totalDays > 60) {
+        const monthCursor = new Date(sy, (sm || 1) - 1, 1);
+        const endMonth = new Date(ey, (em || 1) - 1, 1);
+        const byMonth = new Map<string, { primary: number; secondary: number; tertiary: number }>();
+        countsByDate.forEach((vals, dIso) => {
+          const ym = dIso.slice(0, 7);
+          const cur = byMonth.get(ym) || { primary: 0, secondary: 0, tertiary: 0 };
+          cur.primary += vals.primary;
+          cur.secondary += vals.secondary;
+          cur.tertiary += vals.tertiary;
+          byMonth.set(ym, cur);
+        });
+        let guard = 0;
+        while (monthCursor <= endMonth && guard < 36) {
+          const ym = `${monthCursor.getFullYear()}-${String(monthCursor.getMonth() + 1).padStart(2, "0")}`;
+          const bucket = byMonth.get(ym) || { primary: 0, secondary: 0, tertiary: 0 };
+          series.push({
+            iso: ym,
+            label: `${months[monthCursor.getMonth()]} ${String(monthCursor.getFullYear()).slice(-2)}`,
+            primary: bucket.primary,
+            secondary: bucket.secondary,
+            tertiary: bucket.tertiary,
+          });
+          monthCursor.setMonth(monthCursor.getMonth() + 1);
+          guard += 1;
+        }
+        return series;
+      }
+
+      const cursor = new Date(sy, (sm || 1) - 1, sd || 1);
       let guard = 0;
-      while (cursor <= endDt && guard < 90) {
+      while (cursor <= endDt && guard < 60) {
         const iso = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`;
         const bucket = countsByDate.get(iso) || { primary: 0, secondary: 0, tertiary: 0 };
         series.push({
@@ -9351,7 +9384,7 @@ function OverviewAnalyticsBoard({
       });
     }
     return series;
-  }, [primary.dateIsos, secondary.dateIsos, tertiary?.dateIsos, trendRangeDays, enableTrendDateFilters, trendFromDate, trendToDate, forceTodayTrend]);
+  }, [primary.dateIsos, secondary.dateIsos, tertiary?.dateIsos, trendRangeDays, enableTrendDateFilters, externalFromDate, externalToDate, trendFromDate, trendToDate, forceTodayTrend]);
 
   const selectedDayIdx = useMemo(() => {
     if (selectedDayIso !== undefined) {
@@ -9916,6 +9949,18 @@ function CsoOverviewDashboard({
   const distFilterRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    setSelectedDayIso(null);
+    if (viewerRole === "admin") {
+      const todayStr = getLocalIsoDate();
+      if (externalFromDateProp === todayStr && externalToDateProp === todayStr) {
+        setDistributionMode("today");
+      } else {
+        setDistributionMode("cumulative");
+      }
+    }
+  }, [viewerRole, externalFromDateProp, externalToDateProp]);
+
+  useEffect(() => {
     if (!distFilterOpen) return;
     const onDocClick = (e: MouseEvent) => {
       if (distFilterRef.current && !distFilterRef.current.contains(e.target as Node)) {
@@ -9981,7 +10026,7 @@ function CsoOverviewDashboard({
     return true;
   };
   const matchesDistributionFilter = (dateIso: string) => {
-    if (distributionMode === "today" && dateIso !== todayIso) return false;
+    if (distributionMode === "today" && !fromDate && !toDate && dateIso !== todayIso) return false;
     return matchesDateRange(dateIso);
   };
 
@@ -10050,28 +10095,42 @@ function CsoOverviewDashboard({
     [allIncidentRows, authRows, authorizedLogs, distributionMode, fromDate, toDate, todayIso, externalCumulative],
   );
 
+  const activeDistributionMode: "cumulative" | "today" =
+    viewerRole === "admin"
+      ? fromDate === todayIso && toDate === todayIso
+        ? "today"
+        : fromDate || toDate
+        ? "cumulative"
+        : distributionMode
+      : distributionMode;
+
   const renderDistFilterControl = (compact = false) => (
     <div className={`cso-dist-filter-bar ${compact ? "compact" : ""}`} ref={distFilterRef}>
       <div className="cso-dist-filter-wrap">
         <button
           type="button"
-          className={`cso-dist-filter-btn ${compact ? "compact" : ""} ${distributionMode === "today" ? "active" : ""}`}
+          className={`cso-dist-filter-btn ${compact ? "compact" : ""} ${activeDistributionMode === "today" ? "active" : ""}`}
           onClick={() => setDistFilterOpen(prev => !prev)}
           aria-haspopup="menu"
           aria-expanded={distFilterOpen}
         >
           <Filter size={13} />
-          <span>Filter: {distributionMode === "cumulative" ? "Cumulative" : "Today"}</span>
+          <span>Filter: {activeDistributionMode === "cumulative" ? "Cumulative" : "Today"}</span>
         </button>
         {distFilterOpen && (
           <div className="cso-dist-filter-menu" role="menu" aria-label="Incident Distribution Filter">
             <button
               type="button"
               role="menuitemradio"
-              aria-checked={distributionMode === "cumulative"}
-              className={`cso-dist-filter-option ${distributionMode === "cumulative" ? "selected" : ""}`}
+              aria-checked={activeDistributionMode === "cumulative"}
+              className={`cso-dist-filter-option ${activeDistributionMode === "cumulative" ? "selected" : ""}`}
               onClick={() => {
                 setDistributionMode("cumulative");
+                if (viewerRole === "admin") {
+                  setFromDate("");
+                  setToDate("");
+                  setSelectedDayIso(null);
+                }
                 setDistFilterOpen(false);
               }}
             >
@@ -10081,10 +10140,15 @@ function CsoOverviewDashboard({
             <button
               type="button"
               role="menuitemradio"
-              aria-checked={distributionMode === "today"}
-              className={`cso-dist-filter-option ${distributionMode === "today" ? "selected" : ""}`}
+              aria-checked={activeDistributionMode === "today"}
+              className={`cso-dist-filter-option ${activeDistributionMode === "today" ? "selected" : ""}`}
               onClick={() => {
                 setDistributionMode("today");
+                if (viewerRole === "admin") {
+                  setFromDate(todayIso);
+                  setToDate(todayIso);
+                  setSelectedDayIso(null);
+                }
                 setDistFilterOpen(false);
               }}
             >
@@ -10162,7 +10226,7 @@ function CsoOverviewDashboard({
             </div>
           ) : undefined)
         }
-        renderDrilldown={(selectedSector, clearAll, selectSector) => {
+        renderDrilldown={(selectedSector, clearAll) => {
           const hasSelection = Boolean(selectedSector || selectedDayIso);
           const sectorRows =
             selectedSector === "primary"
@@ -10174,7 +10238,9 @@ function CsoOverviewDashboard({
               : filteredAllRows;
           const selectedRows = hasSelection
             ? selectedDayIso
-              ? sectorRows.filter(r => r.dateIso === selectedDayIso)
+              ? sectorRows.filter(r =>
+                  selectedDayIso.length === 7 ? r.dateIso.startsWith(selectedDayIso) : r.dateIso === selectedDayIso,
+                )
               : sectorRows
             : [];
           const tableTitle =
@@ -10182,6 +10248,7 @@ function CsoOverviewDashboard({
               ? "Unauthorised Records"
               : selectedSector === "secondary"
               ? "Misbehave Records"
+              : selectedSector === "tertiary" && authorizedLogs
               : selectedSector === "tertiary" && authorizedLogs
               ? "Authorised Records"
               : "Unauthorised & Incident Records";
@@ -10198,42 +10265,13 @@ function CsoOverviewDashboard({
                 <div className="cso-drilldown-title">
                   <FileText size={17} />
                   <h3>{tableTitle}</h3>
-                  <Status tone={statusTone}>
-                    {selectedRows.length} {selectedRows.length === 1 ? "record" : "records"}
-                  </Status>
+                  {viewerRole !== "admin" && (
+                    <Status tone={statusTone}>
+                      {selectedRows.length} {selectedRows.length === 1 ? "record" : "records"}
+                    </Status>
+                  )}
                   {selectedDayIso && (
                     <span className="cso-hint-tag">Date: {selectedDayIso}</span>
-                  )}
-                  {authorizedLogs && (
-                    <div className="admin-drilldown-pills" role="tablist" aria-label="Record type filter">
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={selectedSector === "primary"}
-                        className={`admin-drilldown-pill ${selectedSector === "primary" ? "active blue" : ""}`}
-                        onClick={() => selectSector(selectedSector === "primary" ? null : "primary")}
-                      >
-                        Unauthorised ({filteredUnauthRows.length})
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={selectedSector === "secondary"}
-                        className={`admin-drilldown-pill ${selectedSector === "secondary" ? "active amber" : ""}`}
-                        onClick={() => selectSector(selectedSector === "secondary" ? null : "secondary")}
-                      >
-                        Misbehave ({filteredMisbehaveRows.length})
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={selectedSector === "tertiary"}
-                        className={`admin-drilldown-pill ${selectedSector === "tertiary" ? "active green" : ""}`}
-                        onClick={() => selectSector(selectedSector === "tertiary" ? null : "tertiary")}
-                      >
-                        Authorised ({filteredAuthRows.length})
-                      </button>
-                    </div>
                   )}
                 </div>
                 <div className="cso-drilldown-actions">
