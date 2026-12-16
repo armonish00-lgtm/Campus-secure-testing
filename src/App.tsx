@@ -346,7 +346,7 @@ const roleIcons: Record<Role, ReactNode> = {
 };
 
 const institutions: string[] = [...CANONICAL_INSTITUTIONS];
-const adminPortalDesignations = ["Security", "Campus Supervisor", "Supervisor", "CSO", "Student Welfare", "Hostel Warden", "Institute Manager"] as const;
+const adminPortalDesignations = ["Security", "Campus Supervisor", "CSO", "Student Welfare", "Hostel Warden", "Institute Manager"] as const;
 const usesMailIdForDesignation = (designation: string) => designation !== "Security" && designation !== "Campus Supervisor";
 
 const EMPTY_STUDENT_MATCH: StudentMatch = {
@@ -459,7 +459,7 @@ function ProfileHead({ role, go }: { role: Role; go: (screen: Screen) => void })
   </section>;
 }
 
-function BottomNav({ role, active, go }: { role: Role; active: Screen; go: (screen: Screen) => void }) {
+function BottomNav({ role, active, go, alertCount = 0 }: { role: Role; active: Screen; go: (screen: Screen) => void; alertCount?: number }) {
   const { isTamil } = useLanguage();
   const menus: Record<Role, { screen: Screen; label: string; icon: ReactNode }[]> = {
     security: [
@@ -525,7 +525,7 @@ function BottomNav({ role, active, go }: { role: Role; active: Screen; go: (scre
     <button key={item.screen} className={active === item.screen ? "active" : ""} onClick={() => go(item.screen)}>
       {item.icon}
       <span>{translateNavLabel(isTamil, role, item.screen, item.label)}</span>
-      {item.screen === "alerts" && <b>3</b>}
+      {item.screen === "alerts" && alertCount > 0 && <b>{alertCount}</b>}
     </button>
   ))}</nav>;
 }
@@ -568,7 +568,7 @@ function Page({
       </WebPortalLayout>
     );
   }
-  return <main className={`phone-page ${nav ? "with-nav" : ""}`}>{children}{nav && <BottomNav role={role} active={active} go={go} />}</main>;
+  return <main className={`phone-page ${nav ? "with-nav" : ""}`}>{children}{nav && <BottomNav role={role} active={active} go={go} alertCount={alertCount} />}</main>;
 }
 
 function Login({ enter, go, notice }: { enter: (role: Role, session?: StoredSession) => void; go: (screen: Screen) => void; notice?: string }) {
@@ -4135,7 +4135,7 @@ const ROLE_TO_DESIGNATION: Record<Role, WorklogDesignation> = {
   warden: "Hostel Warden",
   staff: "Staff",
   supervisor: "Campus Supervisor",
-  "access-supervisor": "Supervisor",
+  "access-supervisor": "Campus Supervisor",
   students: "Student Affair",
   welfare: "Student Welfare",
   admin: "Super Admin",
@@ -6228,7 +6228,7 @@ function CreateGuard({
                 onClick={() => handleSelectTab("supervisor")}
               >
                 <UserCheck size={15} />
-                {tr("Supervisor", "மேற்பார்வையாளர்")} ({supervisors.length})
+                {tr("Campus Supervisor", "வளாக மேற்பார்வையாளர்")} ({supervisors.length})
               </button>
             </div>
             <div className="cso-dir-controls">
@@ -6753,7 +6753,7 @@ function CreateGuard({
               onClick={() => handleSelectTypeInForm("supervisor")}
             >
               <UserCheck size={15} />
-              {tr("Supervisor", "மேற்பார்வையாளர்")}
+              {tr("Campus Supervisor", "வளாக மேற்பார்வையாளர்")}
             </button>
           </div>
         </label>
@@ -10249,7 +10249,6 @@ function CsoOverviewDashboard({
               : selectedSector === "secondary"
               ? "Misbehave Records"
               : selectedSector === "tertiary" && authorizedLogs
-              : selectedSector === "tertiary" && authorizedLogs
               ? "Authorised Records"
               : "Unauthorised & Incident Records";
           const statusTone =
@@ -11223,12 +11222,13 @@ function UserAdministration({
     institution: string;
     active: boolean;
     phone?: string;
+    department?: string;
+    notes?: string;
     username?: string;
   };
   const roleMapToBackend: Record<string, string> = {
     "Security": "security",
     "Campus Supervisor": "supervisor",
-    "Supervisor": "supervisor",
     "CSO": "cso",
     "Student Welfare": "welfare",
     "Hostel Warden": "warden",
@@ -11245,7 +11245,7 @@ function UserAdministration({
     admin: "Super admin",
     staff: "Campus Supervisor",
     students: "Student Welfare",
-    "access-supervisor": "Supervisor",
+    "access-supervisor": "Campus Supervisor",
   };
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState(false);
@@ -11254,6 +11254,7 @@ function UserAdministration({
   const [createName, setCreateName] = useState("");
   const [createPhone, setCreatePhone] = useState("");
   const [createEmail, setCreateEmail] = useState("");
+  const [createDepartment, setCreateDepartment] = useState("");
   const [createComment, setCreateComment] = useState("");
   const [query, setQuery] = useState("");
   const [institutionFilter, setInstitutionFilter] = useState("All institutions");
@@ -11301,6 +11302,8 @@ function UserAdministration({
             institution: instName,
             active: u.is_active !== false,
             phone: u.phone || undefined,
+            department: u.department || undefined,
+            notes: u.notes || undefined,
             username: u.username || undefined,
           };
         });
@@ -11316,7 +11319,7 @@ function UserAdministration({
   const getUserKey = (user: PortalUserRow) => (user.id ? `id:${user.id}` : user.email || `${user.name}::${user.role}`);
   const filteredUsers = users.filter(
     user =>
-      `${user.name} ${user.role} ${usesMailIdForDesignation(user.role) ? user.email : ""} ${user.institution}`
+      `${user.name} ${user.phone || ""} ${user.role} ${usesMailIdForDesignation(user.role) ? user.email : ""} ${user.institution} ${user.department || ""}`
         .toLowerCase()
         .includes(query.toLowerCase()) &&
       (institutionFilter === "All institutions" || user.institution === institutionFilter) &&
@@ -11340,6 +11343,9 @@ function UserAdministration({
     const existing = users.find(u => getUserKey(u) === editingEmail);
     const updatedUser: PortalUserRow = {
       ...draft,
+      phone: (draft.phone || "").trim(),
+      department: (draft.department || "").trim(),
+      notes: (draft.notes || "").trim(),
       email: usesMailIdForDesignation(draft.role) ? draft.email : "",
       initials: draft.name.split(" ").map(part => part[0]).join("").slice(0, 2).toUpperCase() || "US",
     };
@@ -11357,6 +11363,9 @@ function UserAdministration({
           body: JSON.stringify({
             full_name: updatedUser.name,
             email: updatedUser.email || null,
+            phone: updatedUser.phone || null,
+            department: updatedUser.department || null,
+            notes: updatedUser.notes || null,
             role: roleMapToBackend[updatedUser.role] || "staff",
             institution_id: (roleMapToBackend[updatedUser.role] || "staff") === "admin" ? null : institutionIdFromName(updatedUser.institution),
             is_active: updatedUser.active,
@@ -11378,9 +11387,11 @@ function UserAdministration({
     if (existing && onAddAuditLog) {
       const changes: { field: string; oldVal: string; newVal: string }[] = [];
       if (existing.name !== updatedUser.name) changes.push({ field: "Full Name", oldVal: existing.name, newVal: updatedUser.name });
+      if ((existing.phone || "") !== (updatedUser.phone || "")) changes.push({ field: "Phone Number", oldVal: existing.phone || "—", newVal: updatedUser.phone || "—" });
       if (usesMailIdForDesignation(updatedUser.role) && existing.email !== updatedUser.email) changes.push({ field: "Official Email", oldVal: existing.email, newVal: updatedUser.email });
       if (existing.role !== updatedUser.role) changes.push({ field: "Role", oldVal: existing.role, newVal: updatedUser.role });
       if (existing.institution !== updatedUser.institution) changes.push({ field: "Institution", oldVal: existing.institution, newVal: updatedUser.institution });
+      if ((existing.department || "") !== (updatedUser.department || "")) changes.push({ field: "Department / Office", oldVal: existing.department || "—", newVal: updatedUser.department || "—" });
       if (existing.active !== updatedUser.active) {
         changes.push({
           field: "Account Status",
@@ -11416,6 +11427,8 @@ function UserAdministration({
     setCreateUserError("");
     const trimmedName = createName.trim() || "New Portal User";
     const trimmedPhone = createPhone.trim();
+    const trimmedDept = createDepartment.trim();
+    const trimmedNotes = createComment.trim();
     const needsMailId = usesMailIdForDesignation(createdRole);
     const trimmedEmail = needsMailId
       ? (createEmail.trim() || `${trimmedName.toLowerCase().replace(/\s+/g, ".")}@campus.edu`)
@@ -11439,6 +11452,8 @@ function UserAdministration({
           full_name: trimmedName,
           role: backendRole,
           phone: trimmedPhone || null,
+          department: trimmedDept || null,
+          notes: trimmedNotes || null,
           is_active: true,
           institution_id: backendRole === "admin" ? null : institutionIdFromName(createdInstitution),
           password: trimmedPhone || "Campus@123",
@@ -11456,7 +11471,7 @@ function UserAdministration({
       return;
     }
     setUsers(prev => [
-      { id: createdId, initials, name: trimmedName, role: createdRole, email: trimmedEmail, institution: createdInstitution, active: true, phone: trimmedPhone, username: usernameSlug },
+      { id: createdId, initials, name: trimmedName, role: createdRole, email: trimmedEmail, institution: createdInstitution, active: true, phone: trimmedPhone, department: trimmedDept, notes: trimmedNotes, username: usernameSlug },
       ...prev,
     ]);
     if (onAddAuditLog) {
@@ -11485,6 +11500,7 @@ function UserAdministration({
     setCreateName("");
     setCreatePhone("");
     setCreateEmail("");
+    setCreateDepartment("");
     setCreateComment("");
     setCreated(true);
   };
@@ -11568,7 +11584,7 @@ function UserAdministration({
             )}
             <label className="field">
               <span>Department / office</span>
-              <input placeholder="e.g. Campus Security" />
+              <input value={createDepartment} onChange={e => setCreateDepartment(e.target.value)} placeholder="e.g. Campus Security" />
             </label>
             <label className="field form-span-full">
               <span>Comments / Reason</span>
@@ -11740,22 +11756,29 @@ function UserAdministration({
 
             <div className="manager-edit-form-grid">
               <label className="field">
+                <span>Employee ID / Username</span>
+                <input
+                  readOnly
+                  value={draft.username || (draft.id ? `EMP-${String(1000 + draft.id).padStart(4, "0")}` : "—")}
+                />
+              </label>
+              <label className="field">
                 <span>Full name</span>
                 <input
                   value={draft.name}
                   onChange={event => setDraft(current => ({ ...current, name: event.target.value }))}
                 />
               </label>
-              {usesMailIdForDesignation(draft.role) && (
-                <label className="field">
-                  <span>Official email</span>
-                  <input
-                    type="email"
-                    value={draft.email}
-                    onChange={event => setDraft(current => ({ ...current, email: event.target.value }))}
-                  />
-                </label>
-              )}
+              <label className="field">
+                <span>Phone / Mobile number</span>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  value={draft.phone || ""}
+                  onChange={event => setDraft(current => ({ ...current, phone: event.target.value }))}
+                  placeholder="+91 98765 43210"
+                />
+              </label>
               <label className="field">
                 <span>Role</span>
                 <select
@@ -11770,12 +11793,44 @@ function UserAdministration({
               </label>
               <label className="field">
                 <span>Institution</span>
-                <select
-                  value={draft.institution}
-                  onChange={event => setDraft(current => ({ ...current, institution: event.target.value }))}
-                >
-                  {institutions.map(item => <option key={item}>{item}</option>)}
-                </select>
+                {(draft.role as string) === "Super admin" ? (
+                  <input readOnly value="All Institutions (Global Super Admin)" />
+                ) : (
+                  <select
+                    value={draft.institution}
+                    onChange={event => setDraft(current => ({ ...current, institution: event.target.value }))}
+                  >
+                    {institutions.map(item => <option key={item}>{item}</option>)}
+                  </select>
+                )}
+              </label>
+              {usesMailIdForDesignation(draft.role) && (
+                <label className="field">
+                  <span>Official email</span>
+                  <input
+                    type="email"
+                    value={draft.email}
+                    onChange={event => setDraft(current => ({ ...current, email: event.target.value }))}
+                    placeholder="name@campus.edu"
+                  />
+                </label>
+              )}
+              <label className="field">
+                <span>Department / office</span>
+                <input
+                  value={draft.department || ""}
+                  onChange={event => setDraft(current => ({ ...current, department: event.target.value }))}
+                  placeholder="e.g. Campus Security"
+                />
+              </label>
+              <label className="field form-span-full">
+                <span>Account notes / onboarding comments</span>
+                <textarea
+                  rows={2}
+                  value={draft.notes || ""}
+                  onChange={event => setDraft(current => ({ ...current, notes: event.target.value }))}
+                  placeholder="Optional account notes or onboarding comments..."
+                />
               </label>
 
               <div className={`account-status-control form-span-full ${draft.active ? "active" : "disabled"}`}>
@@ -15473,9 +15528,13 @@ export default function App() {
   }
 
   const isWebPortal = screen !== "login" && screen !== "forgot" && isWebPortalRole(role);
+  const isAlertRole = isWebPortal || ["security", "supervisor", "warden"].includes(role);
   const [webReports, setWebReports] = useState<SecurityReport[]>([]);
   useEffect(() => {
-    if (!isWebPortal || !session?.token) return;
+    if (!session?.token || !isAlertRole || screen === "login" || screen === "forgot") {
+      setWebReports([]);
+      return;
+    }
     let active = true;
     fetchReports()
       .then(data => {
@@ -15487,7 +15546,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [isWebPortal, session?.token, role, screen]);
+  }, [isAlertRole, session?.token, role, screen]);
 
   const webNotifications = useMemo<WebAlertNotification[]>(() => {
     const reportItems: WebAlertNotification[] = webReports
@@ -15526,16 +15585,21 @@ export default function App() {
   }, [webReports, logs, reviews]);
 
   const webAlertCount = useMemo(() => {
-    const openReports = webReports.filter(
-      r => r.status !== "ACTION TAKEN" && r.status !== "REVOKED"
-    ).length;
-    const pendingLogs = logs.filter(
-      row =>
-        row.accessCategory === "Unauthorized" &&
-        reviewFor(reviews, row).status === "Pending Verification"
-    ).length;
+    if (!["cso", "supervisor", "security", "admin", "warden", "manager"].includes(role)) return 0;
+    const openReports = webReports.filter(r => {
+      if (r.status === "ACTION TAKEN" || r.status === "REVOKED") return false;
+      if (role === "manager" && r.classification !== "AUTHORISED") return false;
+      return true;
+    }).length;
+    const pendingLogs = ["cso", "supervisor", "security", "admin", "warden"].includes(role)
+      ? logs.filter(
+          row =>
+            row.accessCategory === "Unauthorized" &&
+            reviewFor(reviews, row).status === "Pending Verification"
+        ).length
+      : 0;
     return openReports + pendingLogs;
-  }, [webReports, logs, reviews]);
+  }, [webReports, logs, reviews, role]);
   const navScreens: Screen[] = ["home", "scan", "logs", "workload", "assignments", "audit", "users", "institution-users", "campus-entries", "login-logs", "visitor-pass", "pass-records", "welfare-logs", "manager-students", "admin-locations", "admin-audit-logs", "admin-access-settings", "admin-bulk-students", "admin-securities", "accommodation-details"];
   const showNav = !isWebPortal && screen !== "login" && (navScreens.includes(screen) || (role === "manager" && screen === "profile"));
   return (

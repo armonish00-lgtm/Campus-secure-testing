@@ -8052,12 +8052,12 @@ html[lang="ta"] .top-bar.college-brand-bar .inst-lockup {
 
 .admin-locations-form-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
 
 .admin-locations-form-grid.edit {
-  grid-template-columns: 1.3fr 1.2fr 1fr 0.8fr;
+  grid-template-columns: 1.3fr 1.2fr 0.8fr;
 }
 
 .admin-locations-form-actions {

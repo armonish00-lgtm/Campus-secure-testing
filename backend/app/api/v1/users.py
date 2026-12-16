@@ -90,6 +90,8 @@ def create_new_user(
         full_name=user_in.full_name,
         role=user_in.role,
         phone=user_in.phone,
+        department=user_in.department,
+        notes=user_in.notes,
         is_active=user_in.is_active,
         institution_id=inst_id,
         hashed_password=get_password_hash(user_in.password),

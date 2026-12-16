@@ -91,6 +91,14 @@ def ensure_accommodation_columns():
                     if sup_cols and col_name not in sup_cols:
                         conn.exec_driver_sql(f"ALTER TABLE supervisors ADD COLUMN {col_name} {col_type}")
 
+                usr_cols = {r[1] for r in conn.exec_driver_sql("PRAGMA table_info(users)").fetchall()}
+                for col_name, col_type in [
+                    ("department", "VARCHAR(150)"),
+                    ("notes", "TEXT"),
+                ]:
+                    if usr_cols and col_name not in usr_cols:
+                        conn.exec_driver_sql(f"ALTER TABLE users ADD COLUMN {col_name} {col_type}")
+
                 phone_seeds = {
                     "23MED0412": "+91 98765 12041",
                     "23AHS0185": "+91 98765 12185",
@@ -135,6 +143,23 @@ def ensure_accommodation_columns():
                 ]:
                     try:
                         conn.exec_driver_sql(f"ALTER TABLE access_logs ADD COLUMN IF NOT EXISTS {col_name} {col_type}")
+                    except Exception:
+                        pass
+                for col_name, col_type in [
+                    ("institution", "VARCHAR(150) DEFAULT 'SRM Institute of Science and Technology'"),
+                    ("is_active", "BOOLEAN DEFAULT TRUE"),
+                ]:
+                    for tbl in ("security_guards", "supervisors"):
+                        try:
+                            conn.exec_driver_sql(f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS {col_name} {col_type}")
+                        except Exception:
+                            pass
+                for col_name, col_type in [
+                    ("department", "VARCHAR(150)"),
+                    ("notes", "TEXT"),
+                ]:
+                    try:
+                        conn.exec_driver_sql(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {col_name} {col_type}")
                     except Exception:
                         pass
                 phone_seeds = {

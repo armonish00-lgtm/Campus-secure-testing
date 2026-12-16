@@ -9,6 +9,11 @@ db_url = settings.DATABASE_URL
 if db_url.startswith("postgres://"):
     db_url = db_url.replace("postgres://", "postgresql://", 1)
 
+# Supabase managed Postgres requires TLS (sslmode=require)
+if ("supabase.co" in db_url or "pooler.supabase.com" in db_url) and "sslmode=" not in db_url:
+    separator = "&" if "?" in db_url else "?"
+    db_url = f"{db_url}{separator}sslmode=require"
+
 # If running SQLite in test/dev, enable check_same_thread=False
 connect_args = {}
 if db_url.startswith("sqlite"):
@@ -24,6 +29,8 @@ if db_url.startswith("postgresql"):
             db_url,
             connect_args=connect_args,
             pool_pre_ping=True,
+            pool_size=5,
+            max_overflow=5,
         )
         with temp_engine.connect() as conn:
             pass

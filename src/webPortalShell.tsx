@@ -122,7 +122,7 @@ function getWebScreenHeading(role: WebPortalRole, active: Screen): { title: stri
     "campus-entries": role === "manager" ? "Entry Logs" : role === "cso" ? "Entries & Incident Records" : "Campus Records",
     "login-logs": role === "cso" ? "Worklog - All Institutions" : "User Worklog",
     "create-guard": "Securities & Supervisors",
-    "create-supervisor": "Create Supervisor",
+    "create-supervisor": "Create Campus Supervisor",
     assignments: "Assignments",
     "manager-students": "Student Directory",
     "add-student": "Add Student",

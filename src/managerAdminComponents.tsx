@@ -3681,17 +3681,6 @@ export function AdminSecuritiesDirectory({ go }: { go: (screen: Screen) => void 
   );
 }
 
-const LOCATION_CATEGORIES = [
-  "Main Gate",
-  "Entrance Gate",
-  "Academic Block",
-  "Hostel",
-  "Hospital",
-  "Library",
-  "Administrative Block",
-  "Other",
-] as const;
-
 export function AdminLocationsDirectory({
   onLocationsChanged,
   onAddAuditLog,
@@ -3704,16 +3693,13 @@ export function AdminLocationsDirectory({
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [instFilter, setInstFilter] = useState<string>("All Institutions");
-  const [categoryFilter, setCategoryFilter] = useState<string>("All Categories");
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
-  const [newCategory, setNewCategory] = useState<string>(LOCATION_CATEGORIES[0]);
   const [newInstitution, setNewInstitution] = useState<string>(CANONICAL_INSTITUTIONS[0]);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [editingLoc, setEditingLoc] = useState<CampusLocationItem | null>(null);
   const [editName, setEditName] = useState("");
-  const [editCategory, setEditCategory] = useState("");
   const [editInstitution, setEditInstitution] = useState<string>(CANONICAL_INSTITUTIONS[0]);
   const [editActive, setEditActive] = useState(true);
 
@@ -3761,7 +3747,7 @@ export function AdminLocationsDirectory({
         },
         body: JSON.stringify({
           name: cleanName,
-          category: newCategory,
+          category: "Campus Block",
           institution_id: instId,
           is_active: true,
         }),
@@ -3786,7 +3772,7 @@ export function AdminLocationsDirectory({
           action: "Location Created",
           institution: created.institution_name,
           block: created.name,
-          actionDetails: `Added block/location "${created.name}" (${created.category}) for ${created.institution_name}`,
+          actionDetails: `Added block/location "${created.name}" for ${created.institution_name}`,
           comments: "Assigned block/location to institution via Admin portal.",
         });
       }
@@ -3818,7 +3804,6 @@ export function AdminLocationsDirectory({
         },
         body: JSON.stringify({
           name: cleanName,
-          category: editCategory,
           institution_id: institutionIdFromName(editInstitution),
           is_active: editActive,
         }),
@@ -3855,25 +3840,20 @@ export function AdminLocationsDirectory({
     const matchesInst =
       instFilter === "All Institutions" ||
       normalizeInstitutionName(loc.institution_name) === instFilter;
-    const matchesCat =
-      categoryFilter === "All Categories" ||
-      loc.category === categoryFilter;
     const q = query.trim().toLowerCase();
     const matchesQuery =
       !q ||
-      `${loc.name} ${loc.category} ${loc.institution_name}`.toLowerCase().includes(q);
-    return matchesInst && matchesCat && matchesQuery;
+      `${loc.name} ${loc.institution_name}`.toLowerCase().includes(q);
+    return matchesInst && matchesQuery;
   });
 
   const hasActiveFilters =
     Boolean(query.trim()) ||
-    instFilter !== "All Institutions" ||
-    categoryFilter !== "All Categories";
+    instFilter !== "All Institutions";
 
   const resetFilters = () => {
     setQuery("");
     setInstFilter("All Institutions");
-    setCategoryFilter("All Categories");
   };
 
   return (
@@ -3912,7 +3892,7 @@ export function AdminLocationsDirectory({
             <input
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Search block, gate, category, or institution..."
+              placeholder="Search block, gate, or institution..."
             />
             {query && (
               <button type="button" className="cso-inline-clear-btn" onClick={() => setQuery("")} aria-label="Clear search">
@@ -3930,18 +3910,6 @@ export function AdminLocationsDirectory({
             <option value="All Institutions">All 3 Institutions</option>
             {CANONICAL_INSTITUTIONS.map(inst => (
               <option key={inst} value={inst}>{inst}</option>
-            ))}
-          </select>
-
-          <select
-            className="cso-toolbar-select admin-locations-select-cat"
-            value={categoryFilter}
-            onChange={e => setCategoryFilter(e.target.value)}
-            aria-label="Filter by category"
-          >
-            <option value="All Categories">All Categories</option>
-            {LOCATION_CATEGORIES.map(cat => (
-              <option key={cat} value={cat}>{cat}</option>
             ))}
           </select>
 
@@ -4007,14 +3975,6 @@ export function AdminLocationsDirectory({
                 placeholder="e.g. Main Gate, Block A, Bharathi Hostel"
               />
             </label>
-            <label className="field">
-              <span>Category</span>
-              <select value={newCategory} onChange={e => setNewCategory(e.target.value)}>
-                {LOCATION_CATEGORIES.map(cat => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
-              </select>
-            </label>
           </div>
           {errorMsg && <div className="login-error" style={{ marginTop: "10px" }}><AlertTriangle size={14} />{errorMsg}</div>}
           <div className="admin-locations-form-actions">
@@ -4031,10 +3991,10 @@ export function AdminLocationsDirectory({
 
       {editingLoc && (
         <form className="admin-locations-form-card" onSubmit={handleSaveEdit}>
-          <div className="admin-locations-form-head">
+            <div className="admin-locations-form-head">
             <div>
               <h3>Edit Block / Location</h3>
-              <p>Update institution assignment, category, or availability status.</p>
+              <p>Update institution assignment or availability status.</p>
             </div>
             <button type="button" className="icon-btn" onClick={() => setEditingLoc(null)} aria-label="Close edit form">
               <X size={17} />
@@ -4052,14 +4012,6 @@ export function AdminLocationsDirectory({
             <label className="field">
               <span>Block / Location Name <b>*</b></span>
               <input required value={editName} onChange={e => setEditName(e.target.value)} />
-            </label>
-            <label className="field">
-              <span>Category</span>
-              <select value={editCategory} onChange={e => setEditCategory(e.target.value)}>
-                {LOCATION_CATEGORIES.map(cat => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
-              </select>
             </label>
             <label className="field">
               <span>Status</span>
@@ -4107,7 +4059,6 @@ export function AdminLocationsDirectory({
                 <tr>
                   <th style={{ width: "64px", textAlign: "center" }}>S.No</th>
                   <th>Block / Location</th>
-                  <th>Category</th>
                   <th>Institution</th>
                   <th>Status</th>
                   <th className="cso-action-col">Actions</th>
@@ -4118,7 +4069,6 @@ export function AdminLocationsDirectory({
                   <tr key={loc.id}>
                     <td style={{ textAlign: "center", fontWeight: 700, color: "#64748b" }}>{idx + 1}</td>
                     <td><strong>{loc.name}</strong></td>
-                    <td>{loc.category}</td>
                     <td><span className="admin-role-pill">{loc.institution_name}</span></td>
                     <td>
                       <span className={`status ${loc.is_active ? "green" : "red"}`}>
@@ -4130,20 +4080,19 @@ export function AdminLocationsDirectory({
                         <button
                           type="button"
                           className="cso-bulk-toggle-btn"
-                          style={{ height: "32px", padding: "0 12px", fontSize: "12px" }}
+                          style={{ height: "32px", padding: "0 10px" }}
                           onClick={() => {
                             setErrorMsg("");
                             setShowCreate(false);
                             setEditingLoc(loc);
                             setEditName(loc.name);
-                            setEditCategory(loc.category);
                             setEditInstitution(normalizeInstitutionName(loc.institution_name));
                             setEditActive(loc.is_active);
                           }}
                           title="Edit location"
+                          aria-label={`Edit ${loc.name}`}
                         >
                           <Edit2 size={13} />
-                          Edit
                         </button>
                         <button
                           type="button"
