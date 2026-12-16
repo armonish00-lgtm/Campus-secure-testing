@@ -272,6 +272,12 @@ def seed_default_users_if_empty():
                 print(f"[Seed] Guard roster sync check: {sync_err}")
 
             try:
+                from app.services.starter_seed_service import seed_starter_students_if_empty
+                seed_starter_students_if_empty(db)
+            except Exception as ss_err:
+                print(f"[Seed] Starter students seed check: {ss_err}")
+
+            try:
                 from app.services.face_enrollment_service import backfill_missing_student_embeddings
                 backfill_missing_student_embeddings(db)
             except Exception as bf_err:
