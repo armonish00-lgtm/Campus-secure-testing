@@ -220,10 +220,19 @@ export function submitDirectActionReport(payload: {
   });
 }
 
-export function recordMaintenanceAction(reportId: string, comments: string): Promise<SecurityReport> {
+export function recordMaintenanceAction(
+  reportId: string,
+  comments: string,
+  proofPhoto?: string,
+  voiceNote?: string,
+): Promise<SecurityReport> {
   return apiRequest<SecurityReport>(`/api/v1/reports/${encodeURIComponent(reportId)}/maintenance`, {
     method: "POST",
-    body: JSON.stringify({ comments }),
+    body: JSON.stringify({
+      comments,
+      proof_photo: proofPhoto || undefined,
+      voice_note: voiceNote || undefined,
+    }),
   });
 }
 
@@ -730,7 +739,7 @@ export function ReportDetailModal({
   onReportUpdated: (updated: SecurityReport) => void;
 }) {
   const { isTamil, tr } = useLanguage();
-  const [actionMode, setActionMode] = useState<"escalate" | "action" | "revoke" | null>(null);
+  const [actionMode, setActionMode] = useState<"escalate" | "action" | "revoke" | "notes" | null>(null);
   const [actionText, setActionText] = useState("");
   const [escalateProofPhoto, setEscalateProofPhoto] = useState<string | null>(null);
   const [escalateVoiceNote, setEscalateVoiceNote] = useState<string | null>(null);
@@ -752,6 +761,7 @@ export function ReportDetailModal({
   const isClosed = isRevoked || isActionTaken;
 
   const canSupervisorEscalate = role === "supervisor" && report.status === "PENDING REVIEW";
+  const canSupervisorAddNotes = role === "supervisor" && report.classification === "AUTHORISED" && !isClosed;
   const canCsoAct = (role === "cso" || role === "manager") && report.status === "ESCALATED TO CSO";
   const canCsoRevoke = (role === "cso" || role === "manager") && (report.status === "PENDING REVIEW" || report.status === "ESCALATED TO CSO");
 
@@ -762,6 +772,8 @@ export function ReportDetailModal({
       setActionError(
         actionMode === "revoke"
           ? tr("A mandatory revocation reason is required.", "ரத்து செய்வதற்கான காரணம் கட்டாயம்.")
+          : actionMode === "notes"
+          ? tr("Please enter notes/comments before saving.", "சேமிக்கும் முன் குறிப்புகளை உள்ளிடவும்.")
           : actionMode === "action"
           ? role === "cso"
             ? tr("Please enter the action taken details.", "எடுக்கப்பட்ட நடவடிக்கை விவரங்களை உள்ளிடவும்.")
@@ -782,6 +794,13 @@ export function ReportDetailModal({
           escalateProofPhoto || undefined,
           escalateVoiceNote || undefined,
         );
+      } else if (actionMode === "notes") {
+        updated = await recordMaintenanceAction(
+          report.report_id,
+          cleaned,
+          escalateProofPhoto || undefined,
+          escalateVoiceNote || undefined,
+        );
       } else if (actionMode === "action") {
         updated = await takeCsoReportAction(report.report_id, cleaned);
       } else {
@@ -789,6 +808,8 @@ export function ReportDetailModal({
       }
       setActionMode(null);
       setActionText("");
+      setEscalateProofPhoto(null);
+      setEscalateVoiceNote(null);
       onReportUpdated(updated);
     } catch (err: any) {
       setActionError(err?.message || tr("Action failed. Please try again.", "செயல் தோல்வியடைந்தது. மீண்டும் முயற்சிக்கவும்."));
@@ -823,6 +844,8 @@ export function ReportDetailModal({
       null,
   );
   const resolvedReportProofPhoto = resolveReportMediaSrc(report.proof_photo);
+  const resolvedSupervisorVoiceNote = resolveReportMediaSrc(authDetails.supervisor_voice_note);
+  const resolvedSupervisorProofPhoto = resolveReportMediaSrc(authDetails.supervisor_proof_photo);
   const showSeparateProofPhoto =
     Boolean(resolvedReportProofPhoto) && resolvedReportProofPhoto !== resolvedScanPhoto;
 
@@ -1033,8 +1056,40 @@ export function ReportDetailModal({
 
           {report.maintenance_comments && (
             <div className="report-section-box report-box-blue">
-              <h4>{tr("Maintenance Query / Comments", "பராமரிப்பு கேள்வி / கருத்துகள்")}</h4>
+              <h4>
+                {isMisbehave
+                  ? tr("Supervisor Notes", "மேற்பார்வையாளர் குறிப்புகள்")
+                  : tr("Maintenance Query / Comments", "பராமரிப்பு கேள்வி / கருத்துகள்")}
+              </h4>
               <p className="report-comment-text">{report.maintenance_comments}</p>
+              {resolvedSupervisorVoiceNote && resolvedSupervisorVoiceNote !== resolvedReportVoiceNote && (
+                <div className="report-sub-block report-voice-note-box">
+                  <strong>
+                    <Mic size={13} />
+                    {tr("Voice Note", "குரல் குறிப்பு")}
+                  </strong>
+                  <audio
+                    controls
+                    preload="metadata"
+                    src={resolvedSupervisorVoiceNote}
+                    className="report-voice-audio"
+                  />
+                </div>
+              )}
+              {resolvedSupervisorProofPhoto && resolvedSupervisorProofPhoto !== resolvedReportProofPhoto && (
+                <div className="report-sub-block">
+                  <span className="report-sub-label">{tr("Attached Image", "இணைக்கப்பட்ட படம்")}</span>
+                  <div className="report-media-grid">
+                    <div className="report-media-item">
+                      <img
+                        src={resolvedSupervisorProofPhoto}
+                        alt="Supervisor attached proof"
+                        className="report-media-img"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
               <small>
                 {report.maintenance_by_name} ({report.maintenance_by_id}) · {formatReportTimestamp(report.maintenance_at)}
               </small>
@@ -1112,6 +1167,8 @@ export function ReportDetailModal({
                 <span>
                   {actionMode === "escalate"
                     ? tr("Supervisor Escalation Comments", "மேற்பார்வையாளர் மேல்முறையீட்டு கருத்துகள்")
+                    : actionMode === "notes"
+                    ? tr("Supervisor Notes", "மேற்பார்வையாளர் குறிப்புகள்")
                     : actionMode === "action"
                     ? tr("Action Taken", "எடுக்கப்பட்ட நடவடிக்கை")
                     : tr("Why is this report / restriction being revoked?", "இந்த அறிக்கை / கட்டுப்பாடு ஏன் ரத்து செய்யப்படுகிறது?")}{" "}
@@ -1128,13 +1185,15 @@ export function ReportDetailModal({
                   placeholder={
                     actionMode === "revoke"
                       ? tr("Enter mandatory revocation reason (English or தமிழ்)...", "ரத்து செய்வதற்கான காரணத்தை உள்ளிடவும் (தமிழ் அல்லது ஆங்கிலம்)...")
+                      : actionMode === "notes"
+                      ? tr("Enter supervisor notes (English or தமிழ் speech supported)...", "மேற்பார்வையாளர் குறிப்புகளை உள்ளிடவும் (தமிழ் அல்லது ஆங்கிலம் பேசலாம்)...")
                       : actionMode === "action"
                       ? tr("Enter action taken details (English or தமிழ் speech supported)...", "எடுக்கப்பட்ட நடவடிக்கை விவரங்களை உள்ளிடவும் (தமிழ் அல்லது ஆங்கிலம் பேசலாம்)...")
                       : tr("Enter mandatory comments (English or தமிழ்)...", "கருத்துகளை உள்ளிடவும் (தமிழ் அல்லது ஆங்கிலம்)...")
                   }
                 />
               </label>
-              {actionMode === "escalate" && role === "supervisor" && !isMisbehave && (
+              {((actionMode === "escalate" && role === "supervisor" && !isMisbehave) || actionMode === "notes") && (
                 <>
                   <VoiceNoteRecorder
                     value={escalateVoiceNote}
@@ -1183,7 +1242,7 @@ export function ReportDetailModal({
           )}
         </div>
 
-        {!actionMode && (canSupervisorEscalate || canCsoAct || canCsoRevoke) && (
+        {!actionMode && (canSupervisorEscalate || canSupervisorAddNotes || canCsoAct || canCsoRevoke) && (
           <div className="dialog-actions">
             {canSupervisorEscalate && (
               <button
@@ -1196,6 +1255,21 @@ export function ReportDetailModal({
                 }}
               >
                 {tr("ESCALATE TO CSO", "CSO-வுக்கு மேல்முறையீடு செய்")}
+              </button>
+            )}
+            {canSupervisorAddNotes && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setActionMode("notes");
+                  setActionText(report.maintenance_comments || "");
+                  setEscalateProofPhoto(null);
+                  setEscalateVoiceNote(null);
+                  setActionError("");
+                }}
+              >
+                {tr("Add Notes", "குறிப்பு சேர்")}
               </button>
             )}
             {canCsoAct && (

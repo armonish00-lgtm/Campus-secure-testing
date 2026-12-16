@@ -72,6 +72,8 @@ class AccessLogReviewRequest(BaseModel):
     location_block: Optional[str] = None
     guard_name: Optional[str] = None
     guard_number: Optional[str] = None
+    proof_photo: Optional[str] = None
+    voice_note: Optional[str] = None
 
 
 class AccessLogOut(BaseModel):

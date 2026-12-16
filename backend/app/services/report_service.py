@@ -399,7 +399,14 @@ def get_report(db: Session, report_id: str, viewer_role: Optional[str] = None) -
     return report
 
 
-def record_maintenance(db: Session, report_id: str, comments: str, current_user: User) -> Report:
+def record_maintenance(
+    db: Session,
+    report_id: str,
+    comments: str,
+    current_user: User,
+    proof_photo: Optional[str] = None,
+    voice_note: Optional[str] = None,
+) -> Report:
     report = _fetch_report_or_404(db, report_id)
 
     if report.status == STATUS_REVOKED:
@@ -420,6 +427,20 @@ def record_maintenance(db: Session, report_id: str, comments: str, current_user:
     report.maintenance_by_id = current_user.username
     report.maintenance_at = now
     report.updated_at = now
+
+    updated_details = dict(report.authorisation_details or {})
+    if proof_photo:
+        saved_sup_photo = _persist_proof_photo(proof_photo)
+        updated_details["supervisor_proof_photo"] = saved_sup_photo
+        if not report.proof_photo:
+            report.proof_photo = saved_sup_photo
+    if voice_note:
+        saved_sup_voice = _persist_voice_note(voice_note)
+        updated_details["supervisor_voice_note"] = saved_sup_voice
+        if not report.voice_note:
+            report.voice_note = saved_sup_voice
+    if proof_photo or voice_note:
+        report.authorisation_details = updated_details
 
     _add_history_entry(
         db=db,

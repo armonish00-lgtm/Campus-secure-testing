@@ -232,6 +232,10 @@ def review_access_log(
     log_entry.verification_status = norm_status
     if review.action_type == "Unauthorised" and action_taken_desc:
         log_entry.flag_reason = action_taken_desc
+    if review.proof_photo:
+        log_entry.proof_photo = review.proof_photo
+    if review.voice_note:
+        log_entry.voice_note = review.voice_note
 
     db.commit()
     db.refresh(log_entry)

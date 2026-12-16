@@ -169,6 +169,8 @@ type IncidentData = {
   location: string;
   dateTime: string;
   actionTaken: string;
+  proofPhoto?: string;
+  voiceNote?: string;
 };
 
 const defaultCampusLocations = CAMPUS_LOCATION_OPTIONS;
@@ -362,6 +364,19 @@ const EMPTY_STUDENT_MATCH: StudentMatch = {
   accommodationType: "Day Scholar",
 };
 
+const FACE_MATCH_MIN_VERIFY_THRESHOLD = 75;
+const FACE_MATCH_AUTH_THRESHOLD = 85;
+
+type LowMatchScanCandidate = {
+  name: string;
+  registerNumber?: string;
+  similarity: number;
+  verificationRequired: boolean;
+  photo?: string;
+  department?: string;
+  institute?: string;
+};
+
 const studentMatches: StudentMatch[] = [];
 
 function Button({
@@ -525,7 +540,7 @@ function BottomNav({ role, active, go, alertCount = 0 }: { role: Role; active: S
     <button key={item.screen} className={active === item.screen ? "active" : ""} onClick={() => go(item.screen)}>
       {item.icon}
       <span>{translateNavLabel(isTamil, role, item.screen, item.label)}</span>
-      {item.screen === "alerts" && alertCount > 0 && <b>{alertCount}</b>}
+      {item.screen === "alerts" && alertCount > 0 && <b>{alertCount > 99 ? "99+" : alertCount}</b>}
     </button>
   ))}</nav>;
 }
@@ -940,7 +955,114 @@ function extractCandidateScores(rawScores?: Record<string, unknown> | null): Rec
   return Object.keys(parsed).length > 0 ? parsed : null;
 }
 
-function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) => void; completeScan: (capturedImage: string | null, matchResult?: StudentMatch | null, scores?: Record<string, number> | null) => void; role: "security" | "warden" | "staff" | "supervisor" | "cso"; logs?: LogRecord[] }) {
+function isUnusableFaceCapture(data: any): boolean {
+  return Boolean(
+    data &&
+      data.success === false &&
+      data.is_live === false &&
+      !data.liveness_details &&
+      !data.matched_person,
+  );
+}
+
+function resolveVerifyFacePayload(
+  data: any,
+  fallbackPhoto: string | null,
+): {
+  match: StudentMatch | null;
+  scores: Record<string, number> | null;
+  lowMatch: LowMatchScanCandidate | null;
+  logId?: string;
+  snapshotUrl?: string;
+} {
+  const scores = extractCandidateScores(data?.candidate_scores);
+  const simPct = Math.round(Math.max(0, Number(data?.similarity_score || 0)) * 100);
+  const isAuth =
+    Boolean(data?.is_recognized) &&
+    Boolean(data?.matched_person) &&
+    data?.verification_status === "Authorized" &&
+    simPct >= FACE_MATCH_AUTH_THRESHOLD;
+
+  if (isAuth) {
+    const mp = data.matched_person;
+    const reg = (mp.identifier || "").toUpperCase();
+    const pname = (mp.name || "").toLowerCase();
+    let student = studentMatches.find(
+      s =>
+        s.registerNumber.toUpperCase() === reg ||
+        s.name.toLowerCase() === pname ||
+        pname.startsWith(s.name.toLowerCase()) ||
+        s.name.toLowerCase().startsWith(pname),
+    );
+    if (!student) {
+      student = {
+        initials:
+          mp.initials ||
+          (mp.name
+            ? mp.name
+                .split(" ")
+                .map((w: string) => w[0])
+                .join("")
+                .slice(0, 2)
+                .toUpperCase()
+            : "ST"),
+        name: mp.name,
+        registerNumber: mp.identifier,
+        dateOfBirth: "01 Jan 2004",
+        department: mp.department,
+        year: mp.year_roman || "II Year",
+        batch: mp.batch || "2023–2028",
+        institute: normalizeInstitutionName(mp.institution_name || institutionNameFromId(mp.institution_id)),
+        similarity: simPct,
+        accommodationType: (mp.residence_type === "PG"
+          ? "PG"
+          : mp.residence_type?.toLowerCase().includes("hostel")
+          ? "Hosteller"
+          : "Day Scholar") as any,
+        hostelName: mp.hostel_name,
+        roomNumber: mp.room_number,
+        photo: mp.photo_url || fallbackPhoto || "",
+      };
+    }
+    const match = buildAuthoritativeStudentMatch(student, mp, {
+      similarity: simPct,
+      photoOverride: fallbackPhoto || data.snapshot_url,
+    });
+    return {
+      match,
+      scores,
+      lowMatch: null,
+      logId: data.log_id || undefined,
+      snapshotUrl: data.snapshot_url || undefined,
+    };
+  }
+
+  const mp = data?.matched_person;
+  const verificationRequired =
+    Boolean(mp?.identifier) &&
+    (data?.verification_status === "Flagged" ||
+      (simPct >= FACE_MATCH_MIN_VERIFY_THRESHOLD &&
+        simPct < FACE_MATCH_AUTH_THRESHOLD &&
+        data?.verification_status !== "Unauthorized"));
+  const lowMatch: LowMatchScanCandidate = {
+    name: mp?.name || "",
+    registerNumber: mp?.identifier || undefined,
+    similarity: simPct,
+    verificationRequired,
+    photo: mp?.photo_url || undefined,
+    department: mp?.department || undefined,
+    institute: mp?.institution_name ? normalizeInstitutionName(mp.institution_name) : undefined,
+  };
+  return {
+    match: null,
+    scores,
+    lowMatch,
+    logId: data?.log_id || undefined,
+    snapshotUrl: data?.snapshot_url || undefined,
+  };
+}
+
+function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) => void; completeScan: (capturedImage: string | null, matchResult?: StudentMatch | null, scores?: Record<string, number> | null, lowMatch?: LowMatchScanCandidate | null, backendLogId?: string, snapshotUrl?: string) => void; role: "security" | "warden" | "staff" | "supervisor" | "cso"; logs?: LogRecord[] }) {
   const { tr } = useLanguage();
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -1078,6 +1200,9 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
     let capturedDataUrl: string | null = null;
     let evalMatch: StudentMatch | null = null;
     let evalScores: Record<string, number> | null = null;
+    let evalLowMatch: LowMatchScanCandidate | null = null;
+    let evalLogId: string | undefined;
+    let evalSnapshotUrl: string | undefined;
 
     if (videoRef.current && videoRef.current.videoWidth > 0) {
       try {
@@ -1104,54 +1229,50 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
               });
               if (resp.ok) {
                 const data = await resp.json();
-                evalScores = extractCandidateScores(data.candidate_scores);
-                if (!data.is_recognized && data.snapshot_url) {
-                  capturedDataUrl = data.snapshot_url;
-                }
-                if (data.is_recognized && data.matched_person && data.verification_status === "Authorized") {
-                  const mp = data.matched_person;
-                  const reg = (mp.identifier || "").toUpperCase();
-                  const pname = (mp.name || "").toLowerCase();
-                  let student = studentMatches.find(s => 
-                    s.registerNumber.toUpperCase() === reg ||
-                    s.name.toLowerCase() === pname ||
-                    pname.startsWith(s.name.toLowerCase()) ||
-                    s.name.toLowerCase().startsWith(pname)
+                if (isUnusableFaceCapture(data)) {
+                  setScanning(false);
+                  setScanError(
+                    data?.message ||
+                      tr(
+                        "Unable to capture a usable face. Ensure only one clear face is visible and try again.",
+                        "பயனுள்ள முகப் படத்தைப் பிடிக்க முடியவில்லை. தெளிவான ஒரு முகம் மட்டும் தெரியும்படி மீண்டும் முயற்சிக்கவும்.",
+                      ),
                   );
-                  if (!student) {
-                    student = {
-                      initials: mp.initials || "ST",
-                      name: mp.name,
-                      registerNumber: mp.identifier,
-                      dateOfBirth: "01 Jan 2004",
-                      department: mp.department,
-                      year: mp.year_roman || "II Year",
-                      batch: mp.batch || "2023–2028",
-                  institute: normalizeInstitutionName(mp.institution_name || institutionNameFromId(mp.institution_id)),
-                      similarity: Math.round(data.similarity_score * 100),
-                      accommodationType: (mp.residence_type as any) || "Day Scholar",
-                      photo: mp.photo_url || capturedDataUrl || "",
-                    };
-                  }
-                  evalMatch = buildAuthoritativeStudentMatch(student, mp, {
-                    similarity: Math.round(data.similarity_score * 100),
-                  });
+                  return;
                 }
+                const parsed = resolveVerifyFacePayload(data, capturedDataUrl);
+                evalMatch = parsed.match;
+                evalScores = parsed.scores;
+                evalLowMatch = parsed.lowMatch;
+                evalLogId = parsed.logId;
+                evalSnapshotUrl = parsed.snapshotUrl;
               }
             } catch (err) {
               console.warn("Backend face verification unavailable, using client biometric model fallback", err);
             }
           }
 
-          if (!evalScores) {
+          if (!evalScores && !evalLowMatch) {
             // Evaluate probe with the precise biometric model
             const evaluation = evaluateBiometrics(canvas);
             evalScores = evaluation.allScores;
-            if (evaluation.isRecognized && evaluation.matchedName) {
-              const student = studentMatches.find(s => s.name === evaluation.matchedName);
-              if (student) {
-                evalMatch = { ...student, similarity: evaluation.confidence };
-              }
+            const confPct = Math.round(evaluation.confidence || 0);
+            const matchedStudent =
+              evaluation.isRecognized && evaluation.matchedName
+                ? studentMatches.find(s => s.name === evaluation.matchedName)
+                : undefined;
+            if (matchedStudent && confPct >= FACE_MATCH_AUTH_THRESHOLD) {
+              evalMatch = { ...matchedStudent, similarity: confPct };
+            } else {
+              evalLowMatch = {
+                name: matchedStudent?.name || evaluation.matchedName || "",
+                registerNumber: matchedStudent?.registerNumber || undefined,
+                similarity: confPct,
+                verificationRequired:
+                  Boolean(matchedStudent?.registerNumber) &&
+                  confPct >= FACE_MATCH_MIN_VERIFY_THRESHOLD &&
+                  confPct < FACE_MATCH_AUTH_THRESHOLD,
+              };
             }
           }
         }
@@ -1176,7 +1297,7 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
         streamRef.current.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
       }
-      completeScan(capturedDataUrl, evalMatch, evalScores);
+      completeScan(capturedDataUrl, evalMatch, evalScores, evalLowMatch, evalLogId, evalSnapshotUrl);
     }, 1200);
   };
 
@@ -1201,6 +1322,7 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
   const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setScanError(null);
     const reader = new FileReader();
     reader.onload = (evt) => {
       const dataUrl = evt.target?.result as string;
@@ -1212,6 +1334,9 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
         const ctx = c.getContext("2d");
         let match: StudentMatch | null = null;
         let scores: Record<string, number> | null = null;
+        let lowMatch: LowMatchScanCandidate | null = null;
+        let logId: string | undefined;
+        let snapshotUrl: string | undefined;
 
         if (role === "security" || role === "warden" || role === "supervisor" || role === "cso") {
           try {
@@ -1226,54 +1351,50 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
             });
             if (resp.ok) {
               const data = await resp.json();
-              scores = extractCandidateScores(data.candidate_scores);
-              if (data.is_recognized && data.matched_person && data.verification_status === "Authorized") {
-                const mp = data.matched_person;
-                const reg = (mp.identifier || "").toUpperCase();
-                const pname = (mp.name || "").toLowerCase();
-                let found = studentMatches.find(
-                  s =>
-                    s.registerNumber.toUpperCase() === reg ||
-                    s.name.toLowerCase() === pname ||
-                    pname.startsWith(s.name.toLowerCase()) ||
-                    s.name.toLowerCase().startsWith(pname),
+              if (isUnusableFaceCapture(data)) {
+                setScanning(false);
+                setScanError(
+                  data?.message ||
+                    tr(
+                      "Unable to capture a usable face. Ensure only one clear face is visible and try again.",
+                      "பயனுள்ள முகப் படத்தைப் பிடிக்க முடியவில்லை. தெளிவான ஒரு முகம் மட்டும் தெரியும்படி மீண்டும் முயற்சிக்கவும்.",
+                    ),
                 );
-                if (!found) {
-                  found = {
-                    initials: mp.initials || (mp.name ? mp.name.split(" ").map((w: string) => w[0]).join("").slice(0, 2).toUpperCase() : "ST"),
-                    name: mp.name,
-                    registerNumber: mp.identifier,
-                    dateOfBirth: "01 Jan 2004",
-                    department: mp.department,
-                    year: mp.year_roman || "II Year",
-                    batch: mp.batch || "2023–2028",
-                institute: normalizeInstitutionName(mp.institution_name || institutionNameFromId(mp.institution_id)),
-                    similarity: Math.round(data.similarity_score * 100),
-                    accommodationType: (mp.residence_type === "PG" ? "PG" : mp.residence_type?.toLowerCase().includes("hostel") ? "Hosteller" : "Day Scholar") as any,
-                    hostelName: mp.hostel_name,
-                    roomNumber: mp.room_number,
-                    photo: mp.photo_url || dataUrl,
-                  };
-                }
-                match = buildAuthoritativeStudentMatch(found, mp, {
-                  similarity: Math.round(data.similarity_score * 100),
-                });
+                return;
               }
+              const parsed = resolveVerifyFacePayload(data, dataUrl);
+              match = parsed.match;
+              scores = parsed.scores;
+              lowMatch = parsed.lowMatch;
+              logId = parsed.logId;
+              snapshotUrl = parsed.snapshotUrl;
             }
           } catch (err) {
             console.warn("Backend face verification unavailable for upload, using fallback", err);
           }
         }
 
-        if (!scores && ctx) {
+        if (!scores && !lowMatch && ctx) {
           ctx.drawImage(img, 0, 0);
           const evaluation = evaluateBiometrics(c);
           scores = evaluation.allScores;
-          if (evaluation.isRecognized && evaluation.matchedName) {
-            const found = studentMatches.find(s => s.name === evaluation.matchedName);
-            if (found) {
-              match = { ...found, similarity: evaluation.confidence };
-            }
+          const confPct = Math.round(evaluation.confidence || 0);
+          const found =
+            evaluation.isRecognized && evaluation.matchedName
+              ? studentMatches.find(s => s.name === evaluation.matchedName)
+              : undefined;
+          if (found && confPct >= FACE_MATCH_AUTH_THRESHOLD) {
+            match = { ...found, similarity: confPct };
+          } else {
+            lowMatch = {
+              name: found?.name || evaluation.matchedName || "",
+              registerNumber: found?.registerNumber || undefined,
+              similarity: confPct,
+              verificationRequired:
+                Boolean(found?.registerNumber) &&
+                confPct >= FACE_MATCH_MIN_VERIFY_THRESHOLD &&
+                confPct < FACE_MATCH_AUTH_THRESHOLD,
+            };
           }
         }
 
@@ -1284,7 +1405,7 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
             streamRef.current.getTracks().forEach((track) => track.stop());
             streamRef.current = null;
           }
-          completeScan(dataUrl, match ?? null, scores);
+          completeScan(dataUrl, match ?? null, scores, lowMatch, logId, snapshotUrl);
         }, 900);
       };
       img.src = dataUrl;
@@ -1295,7 +1416,7 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
   if (selectedHistoryRecord) {
     const knownInstitution = !["Not identified", "Not available"].includes(selectedHistoryRecord.institution);
     return <>
-      <TopBar title={tr("Alert details", "எச்சரிக்கை விவரங்கள்")} subtitle={selectedHistoryRecord.logId} back={() => setSelectedHistoryRecord(null)} />
+      <TopBar title={tr("Alert details", "எச்சரிக்கை விவரங்கள்")} back={() => setSelectedHistoryRecord(null)} />
       <div className="page-content">
         <section className="alert-record-head">
           <div className="alert-symbol"><ShieldAlert size={20} /></div>
@@ -1310,7 +1431,6 @@ function LevelOneScan({ go, completeScan, role, logs }: { go: (screen: Screen) =
               <div className="alert-detail-photo-meta">
                 <Status tone="red">{tr("LIVE CAMERA CAPTURE", "நேரலை கேமரா பதிவு")}</Status>
                 <p>{tr(`Captured during facial scan at ${selectedHistoryRecord.block}`, `${selectedHistoryRecord.block} பகுதியில் முக ஸ்கேன் போது எடுக்கப்பட்டது`)}</p>
-                <small>{tr("Associated Event ID", "தொடர்புடைய நிகழ்வு எண்")}: {selectedHistoryRecord.logId || "—"}</small>
               </div>
             </div>
           </section>
@@ -1791,7 +1911,7 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
   return <>
     <TopBar
       title={tr("Identity verified", "அடையாளம் சரிபார்க்கப்பட்டது")}
-      subtitle={role === "security" ? tr("Entry permitted", "நுழைவு அனுமதிக்கப்பட்டது") : tr("Review before confirming", "உறுதிப்படுத்தும் முன் சரிபார்க்கவும்")}
+      subtitle={(role === "security" || role === "cso") ? tr("Authorised - Access Granted", "அனுமதிக்கப்பட்டது - நுழைவு அனுமதி") : role === "warden" ? tr("Entry permitted", "நுழைவு அனுமதிக்கப்பட்டது") : tr("Review before confirming", "உறுதிப்படுத்தும் முன் சரிபார்க்கவும்")}
       back={() => go(registerVerified ? "unrecognized" : "scan")}
     />
     <div className="page-content">
@@ -1810,9 +1930,11 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
             {tr(photoCategoryLabel, photoCategoryLabel)}
           </div>
         )}
-        <div className="verified-badge">
+        <div className="verified-badge match-authorised-green">
           <ShieldCheck size={14} />
-          {registerVerified ? tr("Register number verified", "பதிவு எண் சரிபார்க்கப்பட்டது") : `${activeStudent.similarity}% ${tr("face match", "முகப் பொருத்தம்")}`}
+          {registerVerified
+            ? tr("Authorised (Verified via Register No)", "அங்கீகரிக்கப்பட்டது (பதிவு எண் மூலம் சரிபார்க்கப்பட்டது)")
+            : `${tr("Face Matched", "முகப் பொருத்தம்")} ${activeStudent.similarity}% · ${tr("Authorised", "அங்கீகரிக்கப்பட்டது")}`}
         </div>
         <h1>{personName}</h1>
         {staff ? (
@@ -1881,24 +2003,26 @@ function IdentityResult({ go, identityCase, verificationMethod, student, role, c
           </dl>
         )}
       </section>
-      {isTrichySRM ? (
-        <section className="access-card allowed">
-          <div><ShieldCheck size={21} /></div>
-          <div>
-            <span>{role === "warden" ? tr("RESIDENT IDENTITY", "தங்கும் மாணவர் அடையாளம்") : tr("CAMPUS IDENTITY", "வளாக அடையாளம்")}</span>
-            <strong>{tr("Internal person recognized", "நிறுவன நபர் அடையாளம் காணப்பட்டார்")}</strong>
-            <p>{tr(`Official student of ${institute}. Entry permitted at ${location}.`, `${institute} மாணவர். ${location} வழியாக நுழைவு அனுமதிக்கப்பட்டது.`)}</p>
-          </div>
-        </section>
-      ) : (
-        <section className="access-card allowed external-campus-card">
-          <div><Building2 size={21} /></div>
-          <div>
-            <span>{tr("EXTERNAL SRM CAMPUS PERSON", "வெளி எஸ்.ஆர்.எம் வளாக நபர்")}</span>
-            <strong>{institute}</strong>
-            <p>{tr(`Enrolled student from sister institution. Inter-campus visitor access recorded for ${location}.`, `சகோதர நிறுவன மாணவர். ${location} இல் வளாகங்களுக்கு இடையிலான பார்வையாளர் அனுமதி பதிவு செய்யப்பட்டது.`)}</p>
-          </div>
-        </section>
+      {role !== "security" && role !== "cso" && (
+        isTrichySRM ? (
+          <section className="access-card allowed">
+            <div><ShieldCheck size={21} /></div>
+            <div>
+              <span>{role === "warden" ? tr("RESIDENT IDENTITY", "தங்கும் மாணவர் அடையாளம்") : tr("CAMPUS IDENTITY", "வளாக அடையாளம்")}</span>
+              <strong>{tr("Internal person recognized", "நிறுவன நபர் அடையாளம் காணப்பட்டார்")}</strong>
+              <p>{tr(`Official student of ${institute}. Entry permitted at ${location}.`, `${institute} மாணவர். ${location} வழியாக நுழைவு அனுமதிக்கப்பட்டது.`)}</p>
+            </div>
+          </section>
+        ) : (
+          <section className="access-card allowed external-campus-card">
+            <div><Building2 size={21} /></div>
+            <div>
+              <span>{tr("EXTERNAL SRM CAMPUS PERSON", "வெளி எஸ்.ஆர்.எம் வளாக நபர்")}</span>
+              <strong>{institute}</strong>
+              <p>{tr(`Enrolled student from sister institution. Inter-campus visitor access recorded for ${location}.`, `சகோதர நிறுவன மாணவர். ${location} இல் வளாகங்களுக்கு இடையிலான பார்வையாளர் அனுமதி பதிவு செய்யப்பட்டது.`)}</p>
+            </div>
+          </section>
+        )
       )}
       {role === "security" ? (
         <>
@@ -2051,14 +2175,17 @@ function UnrecognizedResult({
   role,
   capturedPhoto,
   biometricScores,
+  lowMatchCandidate,
   onRecordEvent,
   onAddAuditLog,
+  onSessionExpired,
 }: {
   go: (screen: Screen) => void;
   verifyRegister: (registerNumber: string) => boolean | Promise<boolean>;
   role: "security" | "warden" | "staff" | "supervisor" | "cso";
   capturedPhoto: string | null;
   biometricScores: Record<string, number> | null;
+  lowMatchCandidate?: LowMatchScanCandidate | null;
   onRecordEvent?: (
     photo: string | null,
     notes?: string,
@@ -2069,11 +2196,14 @@ function UnrecognizedResult({
     proofPhoto?: string | null,
   ) => void;
   onAddAuditLog?: (log: AuditLogItem) => void;
+  onSessionExpired?: () => void;
 }) {
   const { tr } = useLanguage();
   const [registerNumber, setRegisterNumber] = useState("");
+  const [registerInputError, setRegisterInputError] = useState("");
+  const [verifyingRegister, setVerifyingRegister] = useState(false);
   const [notVerified, setNotVerified] = useState(false);
-  const [selectedMatch, setSelectedMatch] = useState<string | null>(null);
+  const [failedRegisterNo, setFailedRegisterNo] = useState("");
   const [recordedSuccess, setRecordedSuccess] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [restrictName, setRestrictName] = useState("");
@@ -2083,34 +2213,50 @@ function UnrecognizedResult({
   const [unauthProofPhoto, setUnauthProofPhoto] = useState<string | null>(null);
   const [restrictError, setRestrictError] = useState("");
   const [pendingConfirmUnauthorized, setPendingConfirmUnauthorized] = useState(false);
+  const [confirmMisbehaveOpen, setConfirmMisbehaveOpen] = useState(false);
+  const [misbehaveLocation, setMisbehaveLocation] = useState(role === "cso" ? "Central Security Office" : role === "supervisor" ? "Main Campus" : role === "warden" ? "Bharathi Hostel" : "Main Gate");
+  const [misbehaveComment, setMisbehaveComment] = useState("");
+  const [misbehaveVoiceNote, setMisbehaveVoiceNote] = useState<string | null>(null);
+  const [misbehaveProofPhoto, setMisbehaveProofPhoto] = useState<string | null>(null);
+  const [isSubmittingMisbehave, setIsSubmittingMisbehave] = useState(false);
+  const [misbehaveError, setMisbehaveError] = useState("");
+  const [misbehaveAuthExpired, setMisbehaveAuthExpired] = useState(false);
+  const [misbehaveResult, setMisbehaveResult] = useState<SecurityReport | null>(null);
+  const [misbehaveSubmissionId] = useState(generateClientSubmissionId);
+  const [actionReportOpen, setActionReportOpen] = useState(false);
 
-  // Filter: ONLY show candidates with genuine similarity >= 60%
-  const candidateList = studentMatches
-    .map(match => {
-      const calcSim = biometricScores ? (biometricScores[match.name] ?? biometricScores[match.registerNumber] ?? 0) : 0;
-      return {
-        ...match,
-        similarity: calcSim,
-      };
-    })
-    .filter(match => match.similarity >= 60)
-    .sort((a, b) => b.similarity - a.similarity);
-
-  const visibleMatches = candidateList;
   const maxSimilarityScore = biometricScores
     ? Object.values(biometricScores).reduce((max, val) => {
         const num = Number(val);
         return !Number.isNaN(num) && num > max ? num : max;
       }, 0)
     : 0;
-  const allowRegisterNumberVerification = maxSimilarityScore > 70;
+  const bestSimilarityPct = lowMatchCandidate
+    ? Math.max(0, Math.round(lowMatchCandidate.similarity))
+    : Math.max(0, Math.round(maxSimilarityScore));
+  const showRegisterVerification =
+    Boolean(lowMatchCandidate?.verificationRequired) &&
+    bestSimilarityPct >= FACE_MATCH_MIN_VERIFY_THRESHOLD &&
+    bestSimilarityPct < FACE_MATCH_AUTH_THRESHOLD;
 
   const verify = async () => {
-    const success = await verifyRegister(registerNumber);
-    if (success) {
+    const trimmed = registerNumber.trim();
+    if (!trimmed) {
+      setRegisterInputError(tr("Please enter Register No for verification.", "சரிபார்ப்புக்காக பதிவு எண்ணை உள்ளிடவும்."));
       return;
     }
-    setNotVerified(true);
+    setRegisterInputError("");
+    setVerifyingRegister(true);
+    try {
+      const success = await verifyRegister(trimmed);
+      if (success) {
+        return;
+      }
+      setFailedRegisterNo(trimmed.toUpperCase());
+      setNotVerified(true);
+    } finally {
+      setVerifyingRegister(false);
+    }
   };
 
   const handleMarkUnauthorized = () => {
@@ -2118,7 +2264,11 @@ function UnrecognizedResult({
       setIsRecording(true);
       const loc = role === "warden" ? "Bharathi Hostel" : "Main Gate";
       const user = role === "warden" ? "Warden" : "Security Officer";
-      const defaultNotes = unauthComment.trim() || `Face unrecognized. Identity could not be verified by ${user} at ${loc}.`;
+      const defaultNotes =
+        unauthComment.trim() ||
+        (failedRegisterNo
+          ? `Face match ${bestSimilarityPct}% (< 75%). Entered Register No "${failedRegisterNo}" did not match database. Marked Unauthorized by ${user} at ${loc}.`
+          : `Face match ${bestSimilarityPct}% (< 75%). Identity could not be verified by ${user} at ${loc}.`);
 
       if (onRecordEvent) {
         onRecordEvent(
@@ -2137,6 +2287,10 @@ function UnrecognizedResult({
       go("unauthorised");
     }
   };
+
+  if (misbehaveResult) {
+    return <MisbehaveForwardedView report={misbehaveResult} go={go} role={role} />;
+  }
 
   if (recordedSuccess) {
     return (
@@ -2165,8 +2319,7 @@ function UnrecognizedResult({
 
   return <>
     <TopBar
-      title={tr("Face not recognized", "முகம் அடையாளம் காணப்படவில்லை")}
-      subtitle={allowRegisterNumberVerification ? tr("Verify with register number", "பதிவு எண் மூலம் சரிபார்க்கவும்") : tr("Identity verification", "அடையாளச் சரிபார்ப்பு")}
+      title={showRegisterVerification ? tr("Verification Required", "சரிபார்ப்பு தேவை") : tr("Unauthorised / Face Not Matched", "அனுமதியற்றவர் / முகம் பொருந்தவில்லை")}
       back={() => go("scan")}
     />
     <div className="page-content">
@@ -2179,75 +2332,89 @@ function UnrecognizedResult({
           )}
           <span>{tr("Captured at", "எடுக்கப்பட்ட இடம்")} {role === "warden" ? "Bharathi Hostel" : role === "supervisor" ? "Main Campus" : "Main Gate"}</span>
         </div>
-        <Status tone="red">{tr("UNAUTHORISED / UNRECOGNIZED", "அனுமதியற்றவர் / அடையாளம் தெரியாதவர்")}</Status>
-        <h1>{tr("Face Not Recognized", "முகம் அடையாளம் காணப்படவில்லை")}</h1>
+        {!showRegisterVerification && (
+          <Status tone="red">{tr("UNAUTHORISED · ENTRY DENIED", "அனுமதியற்றவர் · நுழைவு மறுக்கப்பட்டது")}</Status>
+        )}
+        <h1>
+          {showRegisterVerification && !notVerified
+            ? tr("Verification Required", "சரிபார்ப்பு தேவை")
+            : tr("Unauthorised / Face Not Matched", "அனுமதியற்றவர் / முகம் பொருந்தவில்லை")}
+        </h1>
       </div>
 
-      <section className="similar-matches">
-        <div className="similar-matches-head">
-          <div>
-            <span>{tr("BIOMETRIC SCAN EVALUATION", "பயோமெட்ரிக் ஸ்கேன் மதிப்பீடு")}</span>
-            <h2>{tr("Enrolled face comparison", "பதிவு செய்யப்பட்ட முக ஒப்பீடு")}</h2>
-          </div>
-          <small>{tr("Threshold: 65%", "வரம்பு: 65%")}</small>
-        </div>
-
-        {visibleMatches.length > 0 && (
-          <div className="similar-match-list">
-            {visibleMatches.map(match => {
-              const selected = selectedMatch === match.registerNumber;
-              return <article key={match.registerNumber} className={selected ? "selected" : ""}>
-                <button className="similar-match-summary" onClick={() => setSelectedMatch(selected ? null : match.registerNumber)} aria-expanded={selected}>
-                  {match.photo ? (
-                    <img src={match.photo} alt={match.name} className="person-avatar-img" />
-                  ) : (
-                    <span className="person-avatar">{match.initials}</span>
-                  )}
-                  <span className="similar-match-person">
-                    <strong>{match.name}</strong>
-                    <small>{match.registerNumber} · {match.institute}</small>
-                  </span>
-                  <span className="similarity-score">{match.similarity}%</span>
-                  <ChevronRight className={selected ? "expanded" : ""} size={16} />
-                </button>
-                {selected && <div className="similar-match-details">
-                  <dl>
-                    <div><dt>{tr("Name", "பெயர்")}</dt><dd>{match.name}</dd></div>
-                    <div><dt>{tr("Register Number", "பதிவு எண்")}</dt><dd>{match.registerNumber}</dd></div>
-                    <div><dt>{tr("Institute", "நிறுவனம்")}</dt><dd>{match.institute}</dd></div>
-                    <div><dt>{tr("Department", "துறை")}</dt><dd>{match.department}</dd></div>
-                    <div><dt>{tr("Year", "ஆண்டு")}</dt><dd>{match.year}</dd></div>
-                  </dl>
-                  {match.similarity > 70 && (
-                    <Button variant="secondary" icon={<IdCard size={16} />} onClick={() => { setRegisterNumber(match.registerNumber); setNotVerified(false); }}>{tr("Use this register number", "இந்த பதிவு எண்ணைப் பயன்படுத்து")}</Button>
-                  )}
-                </div>}
-              </article>;
-            })}
-          </div>
-        )}
-      </section>
-      {allowRegisterNumberVerification && (
-        <>
-          <form className="register-verify-card" onSubmit={(event) => { event.preventDefault(); verify(); }}>
-            <label className="field">
-              <span>{tr("Register number", "பதிவு எண்")}</span>
-              <VoiceCommentField
-                fieldId="unrecognized-register-number"
-                as="input"
-                autoCapitalize="characters"
-                value={registerNumber}
-                onChangeValue={(val) => { setRegisterNumber(val); setNotVerified(false); }}
-                placeholder={tr("e.g. 23MED0412", "எ.கா. 23MED0412")}
-              />
-            </label>
-            <Button type="submit" icon={<IdCard size={17} />}>{tr("Verify register number", "பதிவு எண்ணைச் சரிபார்")}</Button>
-          </form>
-          {notVerified && <section className="unverified-card"><div><ShieldAlert size={21} /></div><div><span>{tr("UNAUTHORIZED PERSON", "அனுமதியற்ற நபர்")}</span><strong>{tr("Register number not verified", "பதிவு எண் சரிபார்க்கப்படவில்லை")}</strong><p>{tr("No active campus identity was found. Do not permit entry.", "செயலில் உள்ள வளாக அடையாளம் காணப்படவில்லை. நுழைவை அனுமதிக்க வேண்டாம்.")}</p></div></section>}
-        </>
+      {showRegisterVerification && (
+        <form className="register-verify-card" onSubmit={(event) => { event.preventDefault(); void verify(); }}>
+          <label className="field">
+            <span>{tr("Enter Register No for Verification", "சரிபார்ப்புக்காக பதிவு எண்ணை உள்ளிடவும்")}</span>
+            <input
+              id="register-verification-input"
+              type="text"
+              autoCapitalize="characters"
+              value={registerNumber}
+              onChange={(e) => {
+                setRegisterNumber(e.target.value);
+                if (registerInputError) setRegisterInputError("");
+                if (notVerified) setNotVerified(false);
+              }}
+              placeholder={tr("Enter Register No for Verification", "சரிபார்ப்புக்காக பதிவு எண்ணை உள்ளிடவும்")}
+            />
+            {registerInputError && <small className="field-error">{registerInputError}</small>}
+          </label>
+          <Button type="submit" disabled={verifyingRegister} icon={<IdCard size={17} />}>
+            {verifyingRegister ? tr("Verifying Register No...", "பதிவு எண் சரிபார்க்கப்படுகிறது...") : tr("Verify Register No", "பதிவு எண்ணைச் சரிபார்")}
+          </Button>
+        </form>
       )}
+
+      {!showRegisterVerification && (
+        <div style={{ marginBottom: 14 }}>
+          <Button variant="secondary" onClick={() => go("scan")} icon={<ScanFace size={17} />}>
+            {tr("Scan next person", "அடுத்த நபரை ஸ்கேன் செய்")}
+          </Button>
+        </div>
+      )}
+
+      {notVerified && (
+        <section className="unverified-card" role="alert">
+          <div><ShieldAlert size={21} /></div>
+          <div style={{ flex: 1 }}>
+            <span>{tr("UNAUTHORISED · DO NOT ALLOW ENTRY", "அனுமதியற்றவர் · நுழைவை அனுமதிக்க வேண்டாம்")}</span>
+            <strong>{tr("Register No does not match — Marked as Unauthorised", "பதிவு எண் பொருந்தவில்லை — அனுமதியற்றவராகக் குறிக்கப்பட்டது")}</strong>
+            <p>
+              {tr(
+                `Register No "${failedRegisterNo}" did not match any active record in the database. Entry is not allowed.`,
+                `"${failedRegisterNo}" என்ற பதிவு எண் தரவுத்தளத்தில் உள்ள எந்தச் செயலில் உள்ள பதிவுடனும் பொருந்தவில்லை. நுழைவு அனுமதிக்கப்படாது.`,
+              )}
+            </p>
+            <div className="unverified-actions-row">
+              {(role === "security" || role === "cso" || role === "supervisor") && (
+                <button
+                  type="button"
+                  className="btn btn-report-red"
+                  onClick={() => {
+                    if (role === "cso" || role === "supervisor") {
+                      setActionReportOpen(true);
+                    } else {
+                      setMisbehaveError("");
+                      setMisbehaveAuthExpired(false);
+                      setConfirmMisbehaveOpen(true);
+                    }
+                  }}
+                >
+                  <ShieldAlert size={16} />
+                  {tr("Report Misbehave", "தவறான நடத்தை புகார்")}
+                </button>
+              )}
+              <Button variant="secondary" onClick={() => go("scan")} icon={<ScanFace size={16} />}>
+                {tr("Scan next person", "அடுத்த நபரை ஸ்கேன் செய்")}
+              </Button>
+            </div>
+          </div>
+        </section>
+      )}
+
       <div className="unauthorized-action">
-        <p>{tr("Can't verify this person?", "இந்த நபரைச் சரிபார்க்க முடியவில்லையா?")}</p>
+        <p>{tr("Unable to verify identity? Mark as Unauthorised or Misbehave (do not allow entry).", "அடையாளத்தைச் சரிபார்க்க முடியவில்லையா? அனுமதியற்றவர் அல்லது தவறான நடத்தை எனக் குறிக்கவும்.")}</p>
         {role === "security" ? (
           <>
             <div className="report-fields-stack" style={{ textAlign: "left", marginBottom: 4 }}>
@@ -2310,6 +2477,22 @@ function UnrecognizedResult({
               >
                 {isRecording ? tr("Recording...", "பதிவு செய்யப்படுகிறது...") : tr("Unauthorized", "அனுமதியற்றவர்")}
               </Button>
+              <button
+                type="button"
+                className="btn btn-report-red"
+                onClick={() => {
+                  setMisbehaveError("");
+                  setMisbehaveAuthExpired(false);
+                  if (unauthComment.trim() && !misbehaveComment) setMisbehaveComment(unauthComment);
+                  if (unauthVoiceNote && !misbehaveVoiceNote) setMisbehaveVoiceNote(unauthVoiceNote);
+                  if (unauthProofPhoto && !misbehaveProofPhoto) setMisbehaveProofPhoto(unauthProofPhoto);
+                  setConfirmMisbehaveOpen(true);
+                }}
+                disabled={isRecording || isSubmittingMisbehave}
+              >
+                <ShieldAlert size={17} />
+                {tr("Misbehave", "தவறான நடத்தை")}
+              </button>
             </div>
             <SecurityActionConfirmDialog
               open={pendingConfirmUnauthorized}
@@ -2328,22 +2511,118 @@ function UnrecognizedResult({
                 handleMarkUnauthorized();
               }}
             />
+            <SecurityActionConfirmDialog
+              open={confirmMisbehaveOpen}
+              title={tr("Confirm Misbehave Report", "தவறான நடத்தை புகாரை உறுதி செய்")}
+              message={tr(
+                "Report this unverified person as Unauthorised / Misbehave and notify CSO, Manager, and Campus Supervisor.",
+                "சரிபார்க்கப்படாத இந்த நபரை தவறான நடத்தை எனப் பதிவு செய்து CSO, மேலாளர் மற்றும் வளாக மேற்பார்வையாளருக்குத் தெரிவிக்கவும்.",
+              )}
+              summaryTitle={restrictName.trim() || tr("External Visitor", "வெளி பார்வையாளர்")}
+              summaryDetail={failedRegisterNo ? `${tr("Entered Register No", "உள்ளிடப்பட்ட பதிவு எண்")}: ${failedRegisterNo}` : tr("Verification Required", "சரிபார்ப்பு தேவை")}
+              confirmLabel={tr("Confirm", "உறுதி செய்")}
+              busy={isSubmittingMisbehave}
+              errorText={misbehaveError}
+              onReauthenticate={misbehaveAuthExpired ? onSessionExpired : undefined}
+              locationOptions={defaultCampusLocations}
+              locationValue={misbehaveLocation}
+              onChangeLocation={setMisbehaveLocation}
+              showVoiceComment
+              commentValue={misbehaveComment}
+              onChangeComment={setMisbehaveComment}
+              showVoiceNote
+              voiceNote={misbehaveVoiceNote}
+              onChangeVoiceNote={setMisbehaveVoiceNote}
+              showProofPhoto
+              proofPhoto={misbehaveProofPhoto}
+              onChangeProofPhoto={setMisbehaveProofPhoto}
+              onCancel={() => {
+                setMisbehaveError("");
+                setMisbehaveAuthExpired(false);
+                setConfirmMisbehaveOpen(false);
+              }}
+              onConfirm={async () => {
+                if (isSubmittingMisbehave) return;
+                setIsSubmittingMisbehave(true);
+                setMisbehaveError("");
+                setMisbehaveAuthExpired(false);
+                try {
+                  const defaultObs = failedRegisterNo
+                    ? `Face match ${bestSimilarityPct}% (< 75%). Register No "${failedRegisterNo}" did not match database.`
+                    : `Face match ${bestSimilarityPct}% (< 75%). Verification failed.`;
+                  const created = await submitSecurityReport({
+                    classification: "UNAUTHORISED",
+                    person_name: restrictName.trim() || "External Visitor",
+                    mobile_number: restrictMobile.trim() || undefined,
+                    register_number: failedRegisterNo || undefined,
+                    location_block: misbehaveLocation || "Main Gate",
+                    comments: misbehaveComment.trim() || defaultObs,
+                    proof_photo: misbehaveProofPhoto || undefined,
+                    scan_photo: capturedPhoto || undefined,
+                    voice_note: misbehaveVoiceNote || undefined,
+                    notify_cso: true,
+                    client_submission_id: misbehaveSubmissionId,
+                  });
+                  setConfirmMisbehaveOpen(false);
+                  setMisbehaveResult(created);
+                } catch (err: any) {
+                  const isAuthErr = err?.status === 401;
+                  setMisbehaveAuthExpired(isAuthErr);
+                  setMisbehaveError(
+                    isAuthErr
+                      ? tr(
+                          "Your session expired or was signed out on this device. Please sign in again to submit this report.",
+                          "உங்கள் அமர்வு காலாவதியானது. புகாரைச் சமர்ப்பிக்க மீண்டும் உள்நுழையவும்.",
+                        )
+                      : err?.message || tr("Failed to submit misbehave report.", "தவறான நடத்தை பதிவு தோல்வியடைந்தது."),
+                  );
+                } finally {
+                  setIsSubmittingMisbehave(false);
+                }
+              }}
+            />
           </>
         ) : (role === "cso" || role === "supervisor") ? (
-          <div className="security-decision-actions">
-            <Button
-              variant="danger"
-              onClick={handleMarkUnauthorized}
-              disabled={isRecording}
-              icon={<ShieldAlert size={17} />}
-            >
-              {isRecording
-                ? tr("Recording...", "பதிவு செய்யப்படுகிறது...")
-                : role === "supervisor"
-                ? tr("Unauthorized", "அனுமதியற்றவர்")
-                : tr("Unauthorise", "அனுமதியற்றவர் எனக் குறி")}
-            </Button>
-          </div>
+          <>
+            <div className="security-decision-actions">
+              <Button
+                variant="danger"
+                onClick={handleMarkUnauthorized}
+                disabled={isRecording}
+                icon={<ShieldAlert size={17} />}
+              >
+                {isRecording
+                  ? tr("Recording...", "பதிவு செய்யப்படுகிறது...")
+                  : role === "supervisor"
+                  ? tr("Unauthorized", "அனுமதியற்றவர்")
+                  : tr("Unauthorise", "அனுமதியற்றவர் எனக் குறி")}
+              </Button>
+              <button
+                type="button"
+                className="btn btn-report-red"
+                onClick={() => setActionReportOpen(true)}
+              >
+                <ShieldAlert size={17} />
+                {tr("Misbehave", "தவறான நடத்தை")}
+              </button>
+            </div>
+            <ActionReportModal
+              isOpen={actionReportOpen}
+              onClose={() => setActionReportOpen(false)}
+              role={role}
+              initialClassification="UNAUTHORISED"
+              initialPersonName={restrictName.trim() || "External Visitor"}
+              initialRegisterNumber={failedRegisterNo || ""}
+              initialMobileNumber={restrictMobile.trim()}
+              defaultLocation={misbehaveLocation}
+              capturedPhoto={capturedPhoto}
+              onSubmitted={(created) => {
+                onAddAuditLog?.(buildActionReportAuditLog(created, role));
+                setActionReportOpen(false);
+                setMisbehaveResult(created);
+              }}
+            />
+          </>
         ) : (
           <Button
             variant="danger"
@@ -3299,6 +3578,47 @@ const logRows: LogRecord[] = [];
 
 const assignedGuardNumbers = new Set<string>();
 const recordKey = (row: LogRecord) => row.logId ?? `${row.name}-${row.dateTime}`;
+
+function getDedupedAlertRows(logs: LogRecord[], role: Role): LogRecord[] {
+  if (!["cso", "supervisor", "security", "admin", "warden"].includes(role)) return [];
+  const scoreRow = (row: LogRecord) =>
+    (row.voiceNote ? 4 : 0) +
+    (row.proofPhoto ? 3 : 0) +
+    (row.phoneNumber ? 2 : 0) +
+    (row.name && !/unrecogni[sz]ed|unknown person|external visitor/i.test(row.name) ? 2 : 0) +
+    (row.guardNotes && !row.guardNotes.startsWith("Face does not match") ? 1 : 0);
+  const bySignature = new Map<string, LogRecord>();
+  logs
+    .filter(row => row.accessCategory === "Unauthorized")
+    .forEach(row => {
+      const sig =
+        row.photo && (row.photo.includes("/faces/captured/") || row.photo.startsWith("data:image/"))
+          ? `photo:${row.photo.trim()}`
+          : `key:${recordKey(row)}`;
+      const existing = bySignature.get(sig);
+      if (!existing) {
+        bySignature.set(sig, row);
+        return;
+      }
+      const existingScore = scoreRow(existing);
+      const nextScore = scoreRow(row);
+      if (nextScore > existingScore || (nextScore === existingScore && (row.dateTime || "") > (existing.dateTime || ""))) {
+        bySignature.set(sig, row);
+      }
+    });
+  return Array.from(bySignature.values());
+}
+
+function getDedupedPortalReports(reports: SecurityReport[], role: Role): SecurityReport[] {
+  if (!["security", "supervisor", "cso", "manager", "admin"].includes(role)) return [];
+  const seenIds = new Set<string>();
+  const deduped = reports.filter(r => {
+    if (!r?.report_id || seenIds.has(r.report_id)) return false;
+    seenIds.add(r.report_id);
+    return true;
+  });
+  return role === "manager" ? deduped.filter(r => r.classification === "AUTHORISED") : deduped;
+}
 const deduplicateReviewActions = (actions?: ReviewAction[]): ReviewAction[] => {
   if (!Array.isArray(actions) || actions.length === 0) return [];
   return [actions[actions.length - 1]];
@@ -3653,6 +3973,7 @@ export function getUnauthorizedDateTime(row: LogRecord, reviews: Record<string, 
 }
 
 export const isRowUnauthorized = (row: LogRecord, rev: ReviewRecord): boolean => {
+  if (row.accessCategory === "Misbehaviour" || row.category === "Misbehaviour") return false;
   if (rev.status === "Unauthorised") return true;
   if (rev.status === "Authorised" || rev.status === "Verified" || rev.status === "Revoked") return false;
   return (
@@ -3892,7 +4213,7 @@ function AuditTable({
                   <td>{isUnauthRow ? "" : logValue(row.department)}</td>
                   {!hideInstituteColumn && <td>{isUnauthRow ? "" : logValue(row.institution)}</td>}
                   <td>{isUnauthRow ? "" : logValue(row.year?.replace("Year ", ""))}</td>
-                  <td>{isUnauthRow ? tr("Unauthorized", "அனுமதியற்றது") : translateStatusText(isTamil, category)}</td>
+                  <td>{isUnauthRow ? tr("Unauthorized", "அனுமதியற்றது") : isMisbehaveRow ? tr("Misbehave", "தவறான நடத்தை") : translateStatusText(isTamil, category)}</td>
                   <td>{isUnauthRow ? "" : logValue(accommodationOf(row))}</td>
                   <td className="action-taken-cell" title={actionTakenText}>{actionTakenText}</td>
                 </tr>
@@ -3984,7 +4305,6 @@ function AuditTable({
               <div><dt>{tr("Assigned Gate / Location", "ஒதுக்கப்பட்ட வாயில் / இடம்")}</dt><dd>{selected.block}</dd></div>
               <div><dt>{tr("Security Guard / Officer", "பாதுகாப்பு காவலர் / அதிகாரி")}</dt><dd>{selected.guard ? `${selected.guard} (${selected.guardNumber || "SG"})` : "Security Officer"}</dd></div>
               {selected.guardNotes && <div><dt>{tr("Security Guard Notes", "பாதுகாப்பு காவலர் குறிப்புகள்")}</dt><dd>{selected.guardNotes}</dd></div>}
-              {selected.logId && <div><dt>{tr("Incident ID", "சம்பவ எண்")}</dt><dd>{selected.logId}</dd></div>}
             </dl>
           </div>
         ) : !isRevoked ? (
@@ -4031,7 +4351,6 @@ function AuditTable({
           <div className="audit-detail-section">
             <div className="audit-detail-title">{tr("ORIGINAL SECURITY EVENT", "அசல் பாதுகாப்பு நிகழ்வு")}</div>
             <dl>
-              {selected.logId && <div><dt>{tr("Log ID / Reference Number", "பதிவு எண் / குறிப்பு எண்")}</dt><dd>{selected.logId}</dd></div>}
               <div><dt>{tr("Person Category", "நபர் வகை")}</dt><dd>{translatePersonCategory(isTamil, personCategory)}</dd></div>
               <div><dt>{tr("Original Event Category", "அசல் நிகழ்வு வகை")}</dt><dd>{translateStatusText(isTamil, selected.accessCategory)}</dd></div>
               <div><dt>{tr("Security Decision", "பாதுகாப்பு முடிவு")}</dt><dd>{translateStatusText(isTamil, authorizationStatus || "")}</dd></div>
@@ -4126,8 +4445,10 @@ type ActiveDeviceCount = {
   phone?: string | null;
   institution_id?: number | null;
   device_count: number;
+  is_active?: boolean;
   first_login_at?: string | null;
   last_login_at?: string | null;
+  logged_out_at?: string | null;
 };
 
 const ROLE_TO_DESIGNATION: Record<Role, WorklogDesignation> = {
@@ -4221,6 +4542,7 @@ function mergeWorklogWithDevices(
   session: StoredSession | null | undefined,
   nowMs: number,
   todayIso: string,
+  activityLogs: LogRecord[] = [],
 ): WorklogEntry[] {
   const dcByName = new Map<string, ActiveDeviceCount>();
   deviceCounts.forEach(dc => {
@@ -4244,26 +4566,35 @@ function mergeWorklogWithDevices(
   }
 
   for (const dc of deviceCounts) {
-    const key = `${dc.full_name.trim().toLowerCase()}|${todayIso}`;
-    if (seenKeys.has(key)) continue;
-    seenKeys.add(key);
-
     const roleKey = (dc.role || "security") as Role;
     const meta = roleMeta[roleKey];
     const parsedLogin = parseBackendUtcDate(dc.first_login_at || dc.last_login_at || undefined);
+    const parsedLastLogin = parseBackendUtcDate(dc.last_login_at || dc.first_login_at || undefined);
+    const entryDateIso = parsedLastLogin ? getLocalIsoDate(parsedLastLogin) : todayIso;
+    const key = `${dc.full_name.trim().toLowerCase()}|${entryDateIso}`;
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+
     const loginTs = parsedLogin ? parsedLogin.getTime() : nowMs;
-    const durationMinutes = Math.max(1, Math.floor((nowMs - loginTs) / 60000));
+    const parsedLogout = dc.is_active === false ? parseBackendUtcDate(dc.logged_out_at || undefined) : null;
+    const endTs = parsedLogout ? Math.max(loginTs, parsedLogout.getTime()) : nowMs;
+    const durationMinutes = Math.max(1, Math.floor((endTs - loginTs) / 60000));
     result.push({
       name: dc.full_name,
       officerId: meta?.guardNumber || meta?.supervisorNumber || `${dc.role.slice(0, 3).toUpperCase()}-${dc.user_id}`,
       email: `${dc.username}@srmtrichy.edu.in`,
       designation: ROLE_TO_DESIGNATION[roleKey] || "Security",
-      institution: (dc.role === "cso" || dc.role === "admin") ? "All institutions" : DEFAULT_INSTITUTION,
+      institution:
+        dc.role === "cso" || dc.role === "admin"
+          ? "All institutions"
+          : dc.institution_id
+          ? institutionNameFromId(dc.institution_id)
+          : DEFAULT_INSTITUTION,
       entry: formatLoginClockTime(loginTs),
-      exit: "—",
+      exit: parsedLogout ? formatLoginClockTime(parsedLogout.getTime()) : "—",
       durationMinutes,
-      day: "Today",
-      date: todayIso,
+      day: entryDateIso === todayIso ? "Today" : entryDateIso,
+      date: entryDateIso,
       devices: dc.device_count,
     });
   }
@@ -4271,10 +4602,34 @@ function mergeWorklogWithDevices(
   for (const item of baseEntries) {
     const key = `${item.name.trim().toLowerCase()}|${item.date}`;
     if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
     const dcMatch = dcByName.get(item.name.trim().toLowerCase());
     result.push({
       ...item,
       devices: dcMatch ? dcMatch.device_count : (item.devices ?? (item.exit === "—" ? 1 : 0)),
+    });
+  }
+
+  for (const logItem of activityLogs) {
+    const guardName = (logItem.guard || "").trim();
+    if (!guardName) continue;
+    const logDate = (logItem.dateTime || "").slice(0, 10) || todayIso;
+    const key = `${guardName.toLowerCase()}|${logDate}`;
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    const scanTs = Date.parse((logItem.dateTime || "").replace(" ", "T"));
+    result.push({
+      name: guardName,
+      officerId: logItem.guardNumber || "SEC-LOG",
+      email: `${guardName.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@srmtrichy.edu.in`,
+      designation: "Security",
+      institution: normalizeInstitutionName(logItem.institution || DEFAULT_INSTITUTION),
+      entry: Number.isNaN(scanTs) ? "08:00" : formatLoginClockTime(scanTs),
+      exit: "—",
+      durationMinutes: 1,
+      day: logDate === todayIso ? "Today" : logDate,
+      date: logDate,
+      devices: 0,
     });
   }
 
@@ -4416,7 +4771,7 @@ function SecurityWorklogTable({
             <th>{tr("Scans", "ஸ்கேன்கள்")}</th>
             <th>{tr("Authorized", "அங்கீகரிக்கப்பட்டவை")}</th>
             <th>{tr("Unauthorized", "அனுமதியற்றவை")}</th>
-            {showMisbehaviors && <th>{tr("Misbehaviors", "தவறான நடத்தை")}</th>}
+            {showMisbehaviors && <th>{tr("Misbehave", "தவறான நடத்தை")}</th>}
           </tr>
         </thead>
         <tbody>
@@ -4425,8 +4780,8 @@ function SecurityWorklogTable({
             const localAuth = officerScans.filter(row => row.accessCategory === "Authorized").length;
             const localUnauth = officerScans.filter(row => row.accessCategory === "Unauthorized").length;
             const dbStats = scanSummaryByName?.[item.name.trim().toLowerCase()];
-            const authorizedCount = showMisbehaviors ? localAuth + (dbStats?.authorized ?? 0) : localAuth;
-            const unauthorizedCount = showMisbehaviors ? localUnauth + (dbStats?.unauthorized ?? 0) : localUnauth;
+            const authorizedCount = showMisbehaviors && dbStats ? Math.max(localAuth, dbStats.authorized) : localAuth;
+            const unauthorizedCount = showMisbehaviors && dbStats ? Math.max(localUnauth, dbStats.unauthorized) : localUnauth;
             const misbehaviorCount = showMisbehaviors ? (dbStats?.misbehaviors ?? 0) : 0;
             const scansCount = showMisbehaviors
               ? authorizedCount + unauthorizedCount + misbehaviorCount
@@ -4599,7 +4954,6 @@ function UnauthorisedEntriesTable({
               <div><dt>{tr("Assigned Gate / Location", "ஒதுக்கப்பட்ட வாயில் / இடம்")}</dt><dd>{selected.block}</dd></div>
               <div><dt>{tr("Security Guard / Officer", "பாதுகாப்பு காவலர் / அதிகாரி")}</dt><dd>{selected.guard ? `${selected.guard} (${selected.guardNumber || "SG"})` : "Security Officer"}</dd></div>
               {selected.guardNotes && <div><dt>{tr("Security Guard Notes", "பாதுகாப்பு காவலர் குறிப்புகள்")}</dt><dd>{selected.guardNotes}</dd></div>}
-              {selected.logId && <div><dt>{tr("Incident ID", "சம்பவ எண்")}</dt><dd>{selected.logId}</dd></div>}
             </dl>
           </div>
         </section>
@@ -7271,7 +7625,7 @@ function UnauthorizedEntryDetailModal({
             </span>
             <div>
               <h3 id="unauth-entry-detail-title">{tr("Unauthorised", "அனுமதியற்றது")}</h3>
-              <p>{row.logId ? `${row.logId} · ` : ""}{getUnauthorizedDateTime(row, reviews)}</p>
+              <p>{getUnauthorizedDateTime(row, reviews)}</p>
             </div>
           </div>
           <button type="button" className="report-modal-close" onClick={onClose} aria-label={tr("Close", "மூடு")}>
@@ -7835,34 +8189,7 @@ function Alerts({
 }) {
   const { isTamil, tr } = useLanguage();
   const currentLogs = logs ?? logRows;
-  const rawAlertRows = currentLogs.filter(row => {
-    // Unauthorised notifications and records are visible across security oversight roles
-    if (!["cso", "supervisor", "security", "admin", "warden"].includes(role)) return false;
-    return row.accessCategory === "Unauthorized";
-  });
-  const unauthScore = (row: LogRecord) =>
-    (row.voiceNote ? 4 : 0) +
-    (row.proofPhoto ? 3 : 0) +
-    (row.phoneNumber ? 2 : 0) +
-    (row.name && !/unrecogni[sz]ed|unknown person|external visitor/i.test(row.name) ? 2 : 0) +
-    (row.guardNotes && !row.guardNotes.startsWith("Face does not match") ? 1 : 0);
-  const alertRowsMap = new Map<string, LogRecord>();
-  rawAlertRows.forEach(row => {
-    const captureSig = row.photo && (row.photo.includes("/faces/captured/") || row.photo.startsWith("data:image/"))
-      ? `photo:${row.photo.trim()}`
-      : `key:${recordKey(row)}`;
-    const existing = alertRowsMap.get(captureSig);
-    if (!existing) {
-      alertRowsMap.set(captureSig, row);
-    } else {
-      const existingScore = unauthScore(existing);
-      const nextScore = unauthScore(row);
-      if (nextScore > existingScore || (nextScore === existingScore && (row.dateTime || "") > (existing.dateTime || ""))) {
-        alertRowsMap.set(captureSig, row);
-      }
-    }
-  });
-  const alertRows = Array.from(alertRowsMap.values());
+  const alertRows = getDedupedAlertRows(currentLogs, role);
   const [readKeys, setReadKeys] = useState<string[]>([]);
   const [alertOrder, setAlertOrder] = useState(() => alertRows.map(recordKey));
   useEffect(() => {
@@ -7897,17 +8224,7 @@ function Alerts({
       fetchReports()
         .then(data => {
           if (Array.isArray(data)) {
-            const seenIds = new Set<string>();
-            const deduped = data.filter(r => {
-              if (!r?.report_id || seenIds.has(r.report_id)) return false;
-              seenIds.add(r.report_id);
-              return true;
-            });
-            if (role === "manager") {
-              setReportsList(deduped.filter(r => r.classification === "AUTHORISED"));
-            } else {
-              setReportsList(deduped);
-            }
+            setReportsList(getDedupedPortalReports(data, role));
           }
         })
         .catch(() => {});
@@ -8020,6 +8337,8 @@ function Alerts({
   const [unauthVehicleNumber, setUnauthVehicleNumber] = useState("");
   const [unauthPurpose, setUnauthPurpose] = useState("");
   const [actionTaken, setActionTaken] = useState("");
+  const [unauthProofPhoto, setUnauthProofPhoto] = useState<string | null>(null);
+  const [unauthVoiceNote, setUnauthVoiceNote] = useState<string | null>(null);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   const resolveAutoLocation = (row: LogRecord) =>
@@ -8055,6 +8374,8 @@ function Alerts({
     setUnauthVehicleNumber(selected.vehicleNumber || "");
     setUnauthPurpose("");
     setActionTaken("");
+    setUnauthProofPhoto(null);
+    setUnauthVoiceNote(null);
     setFormErrors({});
     setDialog(nextDialog);
   };
@@ -8104,6 +8425,8 @@ function Alerts({
         location: resolveAutoLocation(selected),
         dateTime: currentLocalDateTimeIso(),
         actionTaken: actionTaken.trim(),
+        proofPhoto: unauthProofPhoto || undefined,
+        voiceNote: unauthVoiceNote || undefined,
       };
 
       updateReview(
@@ -8112,7 +8435,20 @@ function Alerts({
         actionTaken.trim(),
         incidentData,
       );
+      setSelected(prev =>
+        prev
+          ? {
+              ...prev,
+              name: incidentData.fullName || prev.name,
+              phoneNumber: incidentData.contactNumber || prev.phoneNumber,
+              proofPhoto: incidentData.proofPhoto || prev.proofPhoto,
+              voiceNote: incidentData.voiceNote || prev.voiceNote,
+            }
+          : null,
+      );
       setDialog(null);
+      setUnauthProofPhoto(null);
+      setUnauthVoiceNote(null);
       setFormErrors({});
     } finally {
       setIsSubmitting(false);
@@ -8347,7 +8683,7 @@ function Alerts({
     const review = reviewFor(reviews, selected);
     const knownInstitution = !["Not identified", "Not available"].includes(selected.institution);
     return <>
-      <TopBar title={tr("Alert details", "எச்சரிக்கை விவரங்கள்")} subtitle={selected.logId} back={() => { setSelected(null); setDialog(null); }} />
+      <TopBar title={tr("Alert details", "எச்சரிக்கை விவரங்கள்")} back={() => { setSelected(null); setDialog(null); }} />
       <div className="page-content">
         <section className="alert-record-head">
           <div className="alert-symbol blue-bg">{selected.accessCategory === "Authorized" ? <ShieldCheck size={20} /> : <ShieldAlert size={20} />}</div>
@@ -8362,7 +8698,6 @@ function Alerts({
               <div className="alert-detail-photo-meta">
                 <Status tone="red">{tr("LIVE CAMERA CAPTURE", "நேரலை கேமரா பதிவு")}</Status>
                 <p>{tr(`Captured during facial scan at ${selected.block}`, `${selected.block} இல் முக ஸ்கேன் போது எடுக்கப்பட்டது`)}</p>
-                <small>{tr("Associated Event ID", "தொடர்புடைய நிகழ்வு எண்")}: {selected.logId || "DEN-•••-4039"}</small>
               </div>
             </div>
           </section>
@@ -8402,7 +8737,20 @@ function Alerts({
             </section>
           );
         })()}
-        <section className="info-card action-history"><div className="card-kicker"><History size={15} />{tr("ACTION HISTORY", "நடவடிக்கை வரலாறு")}</div><div className="history-list"><div><i><Shield size={13} /></i><p><strong>{tr("Original event recorded", "அசல் நிகழ்வு பதிவு செய்யப்பட்டது")}</strong><span>{selected.guard} · {selected.guardNumber}</span><small>{selected.dateTime.replace("T", " ")} · {selected.block}</small></p></div>{review.actions.map((action, index) => <div key={`${action.timestamp}${index}`}><i className={action.type === "Unauthorised" ? "danger-history" : ""}>{action.type === "Verified" || action.type === "Authorised" || action.type === "Revoked" ? <Check size={13} /> : <ShieldAlert size={13} />}</i><p><strong>{translateStatusText(isTamil, action.type)}</strong><span>{action.actor} · {action.actorNumber}</span><small>{action.timestamp}{action.reason ? ` · ${action.reason}` : ""}</small>{action.full_name && <small className="action-history-details">{tr("Name", "பெயர்")}: {action.full_name} · {tr("Contact", "தொடர்பு")}: {action.contact_number || "N/A"} · {tr("Location", "இடம்")}: {action.location || "N/A"}{action.purpose ? ` · ${tr("Purpose", "நோக்கம்")}: ${action.purpose}` : ""}</small>}</p></div>)}</div></section>
+        {(() => {
+          const visibleActions =
+            role === "supervisor"
+              ? review.actions.filter(
+                  action =>
+                    action.actorNumber !== "GUARD-AUTO" &&
+                    !(action.reason || "").startsWith("Face unrecognized"),
+                )
+              : review.actions;
+          if (role === "security" && visibleActions.length === 0) return null;
+          return (
+            <section className="info-card action-history"><div className="card-kicker"><History size={15} />{tr("ACTION HISTORY", "நடவடிக்கை வரலாறு")}</div><div className="history-list">{role !== "security" && <div><i><Shield size={13} /></i><p><strong>{tr("Original event recorded", "அசல் நிகழ்வு பதிவு செய்யப்பட்டது")}</strong><span>{selected.guard} · {selected.guardNumber}</span><small>{selected.dateTime.replace("T", " ")} · {selected.block}</small></p></div>}{visibleActions.map((action, index) => <div key={`${action.timestamp}${index}`}><i className={action.type === "Unauthorised" ? "danger-history" : ""}>{action.type === "Verified" || action.type === "Authorised" || action.type === "Revoked" ? <Check size={13} /> : <ShieldAlert size={13} />}</i><p><strong>{translateStatusText(isTamil, action.type)}</strong><span>{action.actor} · {action.actorNumber}</span><small>{action.timestamp}{action.reason ? ` · ${action.reason}` : ""}</small>{action.full_name && <small className="action-history-details">{tr("Name", "பெயர்")}: {action.full_name} · {tr("Contact", "தொடர்பு")}: {action.contact_number || "N/A"} · {tr("Location", "இடம்")}: {action.location || "N/A"}{action.purpose ? ` · ${tr("Purpose", "நோக்கம்")}: ${action.purpose}` : ""}</small>}</p></div>)}</div></section>
+          );
+        })()}
         {(role === "cso" || role === "manager" || role === "supervisor") && (
           <div className={`review-actions ${role === "cso" || role === "manager" ? "two-actions" : ""}`}>
             <Button
@@ -8526,6 +8874,20 @@ function Alerts({
                 />
                 {formErrors.actionTaken && <small className="field-error">{formErrors.actionTaken}</small>}
               </label>
+
+              {role === "supervisor" && (
+                <>
+                  <VoiceNoteRecorder
+                    value={unauthVoiceNote}
+                    onChangeValue={setUnauthVoiceNote}
+                    disabled={isSubmitting}
+                  />
+                  <ProofPhotoPicker
+                    photo={unauthProofPhoto}
+                    onChangePhoto={setUnauthProofPhoto}
+                  />
+                </>
+              )}
             </div>
             <div className="dialog-actions">
               <Button
@@ -8533,6 +8895,8 @@ function Alerts({
                 disabled={isSubmitting}
                 onClick={() => {
                   setDialog(null);
+                  setUnauthProofPhoto(null);
+                  setUnauthVoiceNote(null);
                   setFormErrors({});
                 }}
               >
@@ -11908,7 +12272,7 @@ function Worklog({
   }, []);
 
   useEffect(() => {
-    if (!csoScope) return;
+    if (!csoScope && scope !== "admin") return;
     let active = true;
     (async () => {
       try {
@@ -11939,7 +12303,7 @@ function Worklog({
     return () => {
       active = false;
     };
-  }, [csoScope]);
+  }, [csoScope, scope, logs]);
 
   const todayIso = getLocalIsoDate(new Date(nowMs));
   const deviceCounts = useActiveDeviceCounts();
@@ -11949,6 +12313,7 @@ function Worklog({
     session,
     nowMs,
     todayIso,
+    logs,
   );
 
   const accessibleEntries = combinedEntries.filter(item =>
@@ -11970,16 +12335,6 @@ function Worklog({
   );
 
   const totalMinutes = rows.reduce((total, item) => total + item.durationMinutes, 0);
-  const todayUsers = new Set(accessibleEntries.filter(item => item.date === todayIso).map(item => item.officerId)).size;
-  const todayScans = logs.filter(row => row.dateTime.slice(0, 10) === todayIso);
-
-  const dayTiles = [
-    { label: "Users", value: todayUsers, tone: "users" },
-    { label: "Scans", value: todayScans.length, tone: "scans" },
-    { label: "Authorized", value: todayScans.filter(row => row.accessCategory === "Authorized").length, tone: "authorized" },
-    { label: "Unauthorized", value: todayScans.filter(row => row.accessCategory === "Unauthorized").length, tone: "unauthorized" },
-    { label: "Visitors", value: todayScans.filter(row => row.accessCategory === "Visitors").length, tone: "visitors" },
-  ];
 
   const selectedOfficer = rows.find(item => item.name === selectedOfficerName);
   if (selectedOfficer) {
@@ -12008,22 +12363,6 @@ function Worklog({
         />
       )}
       <div className={`page-content ${isWebWorklog ? "cso-web-page" : ""}`}>
-        {isAdminWebWorklog && (
-          <section className="day-tiles admin-worklog-day-tiles" aria-label="Today's activity">
-            <div className="day-tiles-head">
-              <strong>Today&apos;s Activity</strong>
-              <span>{new Date(nowMs).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</span>
-            </div>
-            <div className="day-tiles-grid">
-              {dayTiles.map(tile => (
-                <div key={tile.label} className={`day-tile ${tile.tone}`}>
-                  <strong>{tile.value}</strong>
-                  <span>{tile.label}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
         {csoScope ? (
           <div className="cso-kpi-grid three">
             <div className="cso-kpi-card">
@@ -12073,7 +12412,10 @@ function Worklog({
                     <option>Security</option>
                   </>
                 ) : (
-                  adminPortalDesignations.map(item => <option key={item}>{item}</option>)
+                  <>
+                    {adminPortalDesignations.map(item => <option key={item}>{item}</option>)}
+                    <option>Super Admin</option>
+                  </>
                 )}
               </select>
             </Field>
@@ -12138,8 +12480,8 @@ function Worklog({
                 rows={rows}
                 scans={logs}
                 onSelectOfficer={name => setSelectedOfficerName(name)}
-                showMisbehaviors={csoScope}
-                scanSummaryByName={csoScope ? scanSummaryByName : undefined}
+                showMisbehaviors={csoScope || isAdminWebWorklog}
+                scanSummaryByName={csoScope || isAdminWebWorklog ? scanSummaryByName : undefined}
               />
             ) : (
               <div className="empty-state">
@@ -12580,7 +12922,12 @@ function CampusEntries({
               proofPhoto: r.proof_photo || undefined,
               voiceNote: r.voice_note || undefined,
               actionTaken: r.cso_comments || r.supervisor_comments || r.security_comments || r.status,
-              reviewStatus: isRevoked ? "Revoked" : "Pending Verification",
+              reviewStatus:
+                r.status === "REVOKED"
+                  ? "Revoked"
+                  : r.status === "ACTION TAKEN"
+                  ? "Verified"
+                  : "Pending Verification",
             };
           });
         setMisbehaviourRows(mappedMis);
@@ -14326,6 +14673,7 @@ export default function App() {
   const [scanAttempts, setScanAttempts] = useState(0);
   const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
   const [biometricScores, setBiometricScores] = useState<Record<string, number> | null>(null);
+  const [lowMatchCandidate, setLowMatchCandidate] = useState<LowMatchScanCandidate | null>(null);
   const [liveLocations, setLiveLocations] = useState<CampusLocationItem[]>([]);
 
   useEffect(() => {
@@ -15188,25 +15536,100 @@ export default function App() {
     setStack([]);
     go("login");
   };
-  const completeScan = (capturedImage: string | null, matchResult?: StudentMatch | null, scores?: Record<string, number> | null) => {
+  const appendScanAccessLog = (opts: {
+    logId?: string;
+    name: string;
+    identifier: string;
+    institute?: string;
+    department?: string;
+    photo?: string | null;
+    authorized: boolean;
+    notes?: string;
+    student?: StudentMatch;
+  }) => {
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+    const dateStr = getLocalIsoDate(now);
+    const dateTimeStr = `${dateStr}T${timeStr}`;
+    const recordId = opts.logId || `${opts.authorized ? "ENT" : "SEC"}-${Date.now()}`;
+    const initials = opts.name
+      .split(" ")
+      .map(w => w[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || (opts.authorized ? "ST" : "EV");
+
+    const newRecord: LogRecord = {
+      initials,
+      name: opts.name,
+      id: opts.identifier || "Not available",
+      institution: normalizeInstitutionName(opts.institute || DEFAULT_INSTITUTION),
+      department: opts.department || "Not available",
+      year: opts.student?.year ? `Year ${opts.student.year}` : undefined,
+      batch: opts.student?.batch,
+      residence: opts.student?.accommodationType === "Hosteller" ? "Hosteller" : opts.student?.accommodationType ? "Day scholar" : undefined,
+      hostel: opts.student?.hostelName,
+      room: opts.student?.roomNumber,
+      block: role === "warden" ? "Bharathi Hostel" : role === "staff" ? "Block A" : role === "cso" ? "Central Security Office" : role === "supervisor" ? "Main Campus" : "Main Gate",
+      time: timeStr,
+      dateTime: dateTimeStr,
+      event: opts.authorized ? "Entry" : "Denied",
+      tone: opts.authorized ? "green" : "red",
+      personType: opts.authorized ? "Student" : "Unauthorised",
+      category: opts.authorized ? "Internal · Campus" : "Unauthorised visitor",
+      accessCategory: opts.authorized ? "Authorized" : "Unauthorized",
+      logId: recordId,
+      guard: role === "warden" ? roleMeta.warden.name : role === "cso" ? roleMeta.cso.name : role === "supervisor" ? roleMeta.supervisor.name : "G. Selvam",
+      guardNumber: role === "warden" ? (roleMeta.warden.supervisorNumber || "WRD-B-0011") : role === "cso" ? (roleMeta.cso.supervisorNumber || "CSO-0001") : role === "supervisor" ? (roleMeta.supervisor.supervisorNumber || "SUP-B-0004") : "GRD-B-0017",
+      guardNotes: opts.notes,
+      entries: 1,
+      decision: opts.authorized ? "Authorised" : "Denied",
+      photo: opts.photo || undefined,
+    };
+
+    setLogs(current => [newRecord, ...current.filter(c => c.logId !== recordId)]);
+  };
+
+  const completeScan = (
+    capturedImage: string | null,
+    matchResult?: StudentMatch | null,
+    scores?: Record<string, number> | null,
+    lowMatch?: LowMatchScanCandidate | null,
+    backendLogId?: string,
+    snapshotUrl?: string,
+  ) => {
     setCapturedPhoto(capturedImage);
     setBiometricScores(scores ?? null);
     const nextAttempt = scanAttempts + 1;
     setScanAttempts(nextAttempt);
 
-    if (matchResult) {
+    if (matchResult && matchResult.similarity >= FACE_MATCH_AUTH_THRESHOLD) {
+      setLowMatchCandidate(null);
       setIdentityCase("student");
       setMatchedStudent(matchResult);
       setVerificationMethod("face");
+      appendScanAccessLog({
+        logId: backendLogId,
+        name: matchResult.name,
+        identifier: matchResult.registerNumber,
+        institute: matchResult.institute,
+        department: matchResult.department,
+        photo: snapshotUrl || capturedImage || matchResult.photo,
+        authorized: true,
+        notes: `Face Matched ${matchResult.similarity}% - Authorised - Access Granted`,
+        student: matchResult,
+      });
       go("identity");
       return;
     }
 
-    // Wait for officer confirmation (Unauthorized -> Confirm, or Register ID verification) before recording log
+    setLowMatchCandidate(lowMatch ?? null);
+    // < 75% rejects directly; 75% - < 85% opens Register No verification
     go("unrecognized");
   };
   const verifyRegister = async (registerNumber: string) => {
     const regTrimmed = registerNumber.trim().toUpperCase();
+    const expectedIdentifier = lowMatchCandidate?.registerNumber?.trim().toUpperCase() || undefined;
     if (role === "security" || role === "warden" || role === "supervisor" || role === "cso") {
       try {
         const resp = await fetch(`${API_BASE_URL}/api/v1/ai/verify-face`, {
@@ -15214,6 +15637,7 @@ export default function App() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             register_number: regTrimmed,
+            expected_identifier: expectedIdentifier,
             image_base64: capturedPhoto,
             location_block: role === "cso" ? "Central Security Office" : role === "supervisor" ? "Main Campus" : role === "warden" ? "Bharathi Hostel" : "Gate 1 Main Entrance",
             guard_name: role === "warden" ? roleMeta.warden.name : role === "cso" ? roleMeta.cso.name : role === "supervisor" ? roleMeta.supervisor.name : "G. Selvam",
@@ -15238,23 +15662,50 @@ export default function App() {
               roomNumber: mp.room_number,
               photo: mp.photo_url || capturedPhoto || "",
             };
-            setIdentityCase("student");
-            setMatchedStudent(buildAuthoritativeStudentMatch(found, mp, {
+            const authMatch = buildAuthoritativeStudentMatch(found, mp, {
               similarity: 100,
               photoOverride: capturedPhoto,
-            }));
+            });
+            setLowMatchCandidate(null);
+            setIdentityCase("student");
+            setMatchedStudent(authMatch);
             setVerificationMethod("register");
+            appendScanAccessLog({
+              logId: data.log_id,
+              name: authMatch.name,
+              identifier: authMatch.registerNumber,
+              institute: authMatch.institute,
+              department: authMatch.department,
+              photo: data.snapshot_url || capturedPhoto || authMatch.photo,
+              authorized: true,
+              notes: "Authorised (Verified via Register No)",
+              student: authMatch,
+            });
             go("identity");
             return true;
           }
+          appendScanAccessLog({
+            logId: data.log_id,
+            name: "External Visitor",
+            identifier: regTrimmed,
+            photo: data.snapshot_url || capturedPhoto,
+            authorized: false,
+            notes: data.message || `Register No "${regTrimmed}" did not match database`,
+          });
+          return false;
         }
       } catch (err) {
         console.warn("Backend register verification error:", err);
       }
     }
 
+    const expectedReg = lowMatchCandidate?.registerNumber?.trim().toUpperCase();
+    if (expectedReg && regTrimmed !== expectedReg) {
+      return false;
+    }
     const match = studentMatches.find(person => person.registerNumber.toUpperCase() === regTrimmed);
     if (!match) return false;
+    setLowMatchCandidate(null);
     setIdentityCase("student");
     setMatchedStudent({
       ...match,
@@ -15322,6 +15773,8 @@ export default function App() {
             name: incidentData?.fullName || l.name,
             phoneNumber: incidentData?.contactNumber || l.phoneNumber,
             vehicleNumber: incidentData?.vehicleNumber || l.vehicleNumber,
+            proofPhoto: incidentData?.proofPhoto || l.proofPhoto,
+            voiceNote: incidentData?.voiceNote || l.voiceNote,
             decision: type === "Authorised" ? "Authorised" : "Denied",
             accessCategory: type === "Authorised" ? "Authorized" : l.accessCategory,
           };
@@ -15358,6 +15811,8 @@ export default function App() {
         location_block: row.block,
         guard_name: row.guard,
         guard_number: row.guardNumber,
+        proof_photo: incidentData?.proofPhoto,
+        voice_note: incidentData?.voiceNote,
       }),
     }).catch(err => {
       console.warn("Could not sync supervisor review to backend:", err);
@@ -15432,7 +15887,7 @@ export default function App() {
     if (screen === "home") content = <LevelOneHome role={role} go={go} />;
     else if (screen === "scan") content = <LevelOneScan role={role} go={go} completeScan={completeScan} logs={logs} />;
     else if (screen === "logs") content = <Logs role={role} reviews={reviews} logs={logs} />;
-    else if (screen === "unrecognized") content = <UnrecognizedResult role={role} go={go} verifyRegister={verifyRegister} capturedPhoto={capturedPhoto} biometricScores={biometricScores} onRecordEvent={recordUnauthorizedEvent} />;
+    else if (screen === "unrecognized") content = <UnrecognizedResult role={role} go={go} verifyRegister={verifyRegister} capturedPhoto={capturedPhoto} biometricScores={biometricScores} lowMatchCandidate={lowMatchCandidate} onRecordEvent={recordUnauthorizedEvent} onSessionExpired={() => { void forceReauthenticate(); }} />;
     else if (screen === "identity") content = <IdentityResult role={role} go={go} identityCase={identityCase} verificationMethod={verificationMethod} student={matchedStudent} capturedPhoto={capturedPhoto} fieldVisibility={adminLogFieldVisibility} onSessionExpired={() => { void forceReauthenticate(); }} />;
     else if (screen === "unauthorised") {
       if (role === "security" || role === "warden") {
@@ -15452,7 +15907,7 @@ export default function App() {
     else content = <AccessSupervisorHome go={go} todayCount={todayPassCount} />;
   } else if (role === "supervisor") {
     if (screen === "scan") content = <LevelOneScan role="supervisor" go={go} completeScan={completeScan} logs={logs} />;
-    else if (screen === "unrecognized") content = <UnrecognizedResult role="supervisor" go={go} verifyRegister={verifyRegister} capturedPhoto={capturedPhoto} biometricScores={biometricScores} onRecordEvent={recordUnauthorizedEvent} onAddAuditLog={addAuditLog} />;
+    else if (screen === "unrecognized") content = <UnrecognizedResult role="supervisor" go={go} verifyRegister={verifyRegister} capturedPhoto={capturedPhoto} biometricScores={biometricScores} lowMatchCandidate={lowMatchCandidate} onRecordEvent={recordUnauthorizedEvent} onAddAuditLog={addAuditLog} />;
     else if (screen === "identity") content = <IdentityResult role="supervisor" go={go} identityCase={identityCase} verificationMethod={verificationMethod} student={matchedStudent} capturedPhoto={capturedPhoto} fieldVisibility={adminLogFieldVisibility} onAddAuditLog={addAuditLog} />;
     else if (screen === "unauthorised") content = <UnauthorizedForm role="supervisor" go={go} capturedPhoto={capturedPhoto} onRecordEvent={recordUnauthorizedEvent} />;
     else if (screen === "success") content = <Success role="supervisor" go={go} />;
@@ -15461,7 +15916,7 @@ export default function App() {
     else content = <SupervisorHome go={go} reviews={reviews} logs={logs} />;
   } else if (role === "cso") {
     if (screen === "scan") content = <LevelOneScan role="cso" go={go} completeScan={completeScan} logs={logs} />;
-    else if (screen === "unrecognized") content = <UnrecognizedResult role="cso" go={go} verifyRegister={verifyRegister} capturedPhoto={capturedPhoto} biometricScores={biometricScores} onRecordEvent={recordUnauthorizedEvent} onAddAuditLog={addAuditLog} />;
+    else if (screen === "unrecognized") content = <UnrecognizedResult role="cso" go={go} verifyRegister={verifyRegister} capturedPhoto={capturedPhoto} biometricScores={biometricScores} lowMatchCandidate={lowMatchCandidate} onRecordEvent={recordUnauthorizedEvent} onAddAuditLog={addAuditLog} />;
     else if (screen === "identity") content = <IdentityResult role="cso" go={go} identityCase={identityCase} verificationMethod={verificationMethod} student={matchedStudent} capturedPhoto={capturedPhoto} fieldVisibility={adminLogFieldVisibility} onAddAuditLog={addAuditLog} />;
     else if (screen === "unauthorised") content = <UnauthorizedForm role="cso" go={go} capturedPhoto={capturedPhoto} onRecordEvent={recordUnauthorizedEvent} />;
     else if (screen === "success") content = <Success role="cso" go={go} />;
@@ -15528,11 +15983,16 @@ export default function App() {
   }
 
   const isWebPortal = screen !== "login" && screen !== "forgot" && isWebPortalRole(role);
-  const isAlertRole = isWebPortal || ["security", "supervisor", "warden"].includes(role);
+  const hasPortalReports =
+    screen !== "login" &&
+    screen !== "forgot" &&
+    ["security", "supervisor", "cso", "manager", "admin"].includes(role);
   const [webReports, setWebReports] = useState<SecurityReport[]>([]);
+  const [webAdminRequests, setWebAdminRequests] = useState<any[]>([]);
   useEffect(() => {
-    if (!session?.token || !isAlertRole || screen === "login" || screen === "forgot") {
+    if (!hasPortalReports || !session?.token) {
       setWebReports([]);
+      setWebAdminRequests([]);
       return;
     }
     let active = true;
@@ -15543,10 +16003,22 @@ export default function App() {
         }
       })
       .catch(() => {});
+    if (role === "admin") {
+      fetch(`${API_BASE_URL}/api/v1/manager-requests/`)
+        .then(res => (res.ok ? res.json() : []))
+        .then(data => {
+          if (active && Array.isArray(data)) {
+            setWebAdminRequests(data);
+          }
+        })
+        .catch(() => {});
+    } else {
+      setWebAdminRequests([]);
+    }
     return () => {
       active = false;
     };
-  }, [isAlertRole, session?.token, role, screen]);
+  }, [hasPortalReports, session?.token, role, screen, logs, reviews]);
 
   const webNotifications = useMemo<WebAlertNotification[]>(() => {
     const reportItems: WebAlertNotification[] = webReports
@@ -15584,22 +16056,12 @@ export default function App() {
     return [...reportItems, ...accessItems].slice(0, 15);
   }, [webReports, logs, reviews]);
 
-  const webAlertCount = useMemo(() => {
-    if (!["cso", "supervisor", "security", "admin", "warden", "manager"].includes(role)) return 0;
-    const openReports = webReports.filter(r => {
-      if (r.status === "ACTION TAKEN" || r.status === "REVOKED") return false;
-      if (role === "manager" && r.classification !== "AUTHORISED") return false;
-      return true;
-    }).length;
-    const pendingLogs = ["cso", "supervisor", "security", "admin", "warden"].includes(role)
-      ? logs.filter(
-          row =>
-            row.accessCategory === "Unauthorized" &&
-            reviewFor(reviews, row).status === "Pending Verification"
-        ).length
-      : 0;
-    return openReports + pendingLogs;
-  }, [webReports, logs, reviews, role]);
+  const portalAlertsCount = useMemo(() => {
+    const reportCount = getDedupedPortalReports(webReports, role).length;
+    const alertRowCount = getDedupedAlertRows(logs, role).length;
+    const requestCount = role === "admin" ? webAdminRequests.length : 0;
+    return reportCount + alertRowCount + requestCount;
+  }, [webReports, logs, role, webAdminRequests]);
   const navScreens: Screen[] = ["home", "scan", "logs", "workload", "assignments", "audit", "users", "institution-users", "campus-entries", "login-logs", "visitor-pass", "pass-records", "welfare-logs", "manager-students", "admin-locations", "admin-audit-logs", "admin-access-settings", "admin-bulk-students", "admin-securities", "accommodation-details"];
   const showNav = !isWebPortal && screen !== "login" && (navScreens.includes(screen) || (role === "manager" && screen === "profile"));
   return (
@@ -15613,7 +16075,7 @@ export default function App() {
           webLayout={isWebPortal}
           session={session}
           onLogout={() => { void handleLogout(); }}
-          alertCount={webAlertCount}
+          alertCount={portalAlertsCount}
           notifications={webNotifications}
         >
           {content}

@@ -429,7 +429,16 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .similar-match-person { min-width: 0; flex: 1; display: grid; gap: 3px; }
 .similar-match-person strong { overflow: hidden; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .similar-match-person small { color: var(--muted); font-size: 7px; }
-.similarity-score { padding: 5px 7px; color: #08744e; background: #e5f7ef; border-radius: 99px; font-size: 7px; font-weight: 800; white-space: nowrap; }
+.similarity-score { padding: 5px 8px; color: #08744e; background: #e5f7ef; border-radius: 99px; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.similarity-score.low-orange { color: #b45309; background: #fef3c7; border: 1px solid #fcd34d; }
+.similarity-score.low-red { color: #b91c1c; background: #fee2e2; border: 1px solid #fca5a5; }
+.verified-badge.match-authorised-green { color: #065f46; background: #d1fae5; border-color: #6ee7b7; font-size: 11px; padding: 6px 12px; }
+.similarity-status-banner { margin-top: 10px; padding: 8px 14px; display: inline-flex; align-items: center; gap: 7px; border-radius: 99px; font-size: 12px; font-weight: 800; text-align: center; }
+.similarity-status-banner.low-orange { color: #9a3412; background: #ffedd5; border: 1px solid #fdba74; }
+.similarity-status-banner.low-red { color: #991b1b; background: #fee2e2; border: 1px solid #fca5a5; }
+.similarity-threshold-note { margin-top: 6px; color: var(--muted); font-size: 12px; text-align: center; }
+.unverified-actions-row { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+.unverified-actions-row .btn { min-height: 38px; padding: 8px 14px; font-size: 12px; }
 .similar-match-summary > svg { flex: none; color: #8290a3; transition: transform .2s ease; }
 .similar-match-summary > svg.expanded { transform: rotate(90deg); }
 .similar-match-details { padding: 0 12px 12px; border-top: 1px solid #edf0f4; }

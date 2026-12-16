@@ -34,8 +34,10 @@ class DeviceCountOut(BaseModel):
     phone: Optional[str] = None
     institution_id: Optional[int] = None
     device_count: int
+    is_active: bool = True
     first_login_at: Optional[datetime] = None
     last_login_at: Optional[datetime] = None
+    logged_out_at: Optional[datetime] = None
 
 
 class TokenPayload(BaseModel):

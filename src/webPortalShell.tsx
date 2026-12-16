@@ -100,7 +100,7 @@ function getWebNavItems(role: WebPortalRole, alertCount: number): WebNavItem[] {
     { screen: "admin-audit-logs", label: "Audit Logs History", icon: <History size={18} /> },
     { screen: "admin-access-settings", label: "Access & Field Settings", icon: <SlidersHorizontal size={18} /> },
     { screen: "login-logs", label: "User Worklog", icon: <FileClock size={18} /> },
-    { screen: "alerts", label: "Notifications", icon: <Bell size={18} />, badge: alertCount > 0 ? alertCount : undefined },
+    { screen: "alerts", label: "Alerts", icon: <Bell size={18} />, badge: alertCount > 0 ? alertCount : undefined },
   ];
 }
 
@@ -118,7 +118,7 @@ function getWebScreenHeading(role: WebPortalRole, active: Screen): { title: stri
     unrecognized: "Unrecognized Face",
     unauthorised: "Unauthorized Event",
     success: "Entry Confirmed",
-    alerts: role === "admin" ? "Notifications" : "Security Alerts",
+    alerts: role === "admin" ? "Alerts" : "Security Alerts",
     "campus-entries": role === "manager" ? "Entry Logs" : role === "cso" ? "Entries & Incident Records" : "Campus Records",
     "login-logs": role === "cso" ? "Worklog - All Institutions" : "User Worklog",
     "create-guard": "Securities & Supervisors",
@@ -314,7 +314,7 @@ export default function WebPortalLayout({
                   <div className="web-notif-head">
                     <div>
                       <strong>Security Alerts</strong>
-                      <span>{alertCount} pending review</span>
+                      <span>{alertCount} {alertCount === 1 ? "alert" : "alerts"}</span>
                     </div>
                     <button
                       type="button"
