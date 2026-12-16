@@ -5,8 +5,9 @@ import sys
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
 from app.core.database import Base, engine
@@ -116,6 +117,12 @@ def ensure_accommodation_columns():
                     )
                 conn.commit()
             elif "postgres" in engine.url.drivername:
+                if os.environ.get("VERCEL"):
+                    has_latest = conn.exec_driver_sql(
+                        "SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'department' LIMIT 1"
+                    ).fetchone()
+                    if has_latest:
+                        return
                 for col_name, col_type in new_cols:
                     try:
                         conn.exec_driver_sql(f"ALTER TABLE students ADD COLUMN IF NOT EXISTS {col_name} {col_type}")
@@ -339,6 +346,14 @@ app.mount("/media", StaticFiles(directory=settings.LOCAL_STORAGE_DIR), name="med
 app.include_router(api_router, prefix=settings.API_V1_STR)
 
 
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"{type(exc).__name__}: {exc}"},
+    )
+
+
 @app.get("/health", tags=["Health"])
 def health_check():
     return {
@@ -346,6 +361,8 @@ def health_check():
         "service": settings.PROJECT_NAME,
         "database": "connected",
         "storage": settings.STORAGE_BACKEND,
+        "yunet_exists": os.path.exists(settings.FACE_DETECTION_MODEL_PATH),
+        "sface_exists": os.path.exists(settings.FACE_RECOGNITION_MODEL_PATH),
     }
 
 

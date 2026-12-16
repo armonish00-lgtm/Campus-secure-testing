@@ -2,6 +2,7 @@ import os
 from typing import Generator
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
+from sqlalchemy.pool import NullPool
 from app.core.config import settings
 
 # Normalize postgres:// to postgresql:// for SQLAlchemy 2.0 compatibility
@@ -19,18 +20,26 @@ connect_args = {}
 if db_url.startswith("sqlite"):
     connect_args = {"check_same_thread": False}
 
-fallback_db_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../campus_secure_dev.db"))
+fallback_db_path = (
+    "/tmp/campus_secure_dev.db"
+    if os.environ.get("VERCEL")
+    else os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../campus_secure_dev.db"))
+)
 fallback_url = f"sqlite:///{fallback_db_path}"
 
 engine = None
 if db_url.startswith("postgresql"):
     try:
+        pg_kwargs = (
+            {"poolclass": NullPool}
+            if os.environ.get("VERCEL")
+            else {"pool_size": 5, "max_overflow": 5}
+        )
         temp_engine = create_engine(
             db_url,
             connect_args=connect_args,
             pool_pre_ping=True,
-            pool_size=5,
-            max_overflow=5,
+            **pg_kwargs,
         )
         with temp_engine.connect() as conn:
             pass

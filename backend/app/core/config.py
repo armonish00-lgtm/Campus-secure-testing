@@ -23,7 +23,11 @@ class Settings(BaseSettings):
 
     # Storage
     STORAGE_BACKEND: str = "local"  # "local" or "minio"
-    LOCAL_STORAGE_DIR: str = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../uploads"))
+    LOCAL_STORAGE_DIR: str = (
+        "/tmp/campus_secure_uploads"
+        if os.environ.get("VERCEL")
+        else os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../uploads"))
+    )
     MINIO_ENDPOINT: str = "http://localhost:9000"
     MINIO_ACCESS_KEY: str = "minioadmin"
     MINIO_SECRET_KEY: str = "minioadmin"

@@ -20,6 +20,7 @@ from app.models.staff import Staff
 from app.models.access_log import AccessLog
 from app.models.biometric import BiometricTemplate
 from app.services.access_log_service import log_access_event
+from app.services.media_utils import persist_captured_photo
 from app.schemas.access_log import AccessLogCreate
 from app.api.deps import get_current_user_optional
 from app.models.user import User
@@ -99,20 +100,12 @@ def _save_scan_snapshot(image_base64: Optional[str] = None, probe_img: Optional[
             if probe_img is None:
                 probe_img = decode_base64_image(raw)
         if probe_img is not None and getattr(probe_img, "size", 0) > 0:
-            ts_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-            rand_hex = uuid.uuid4().hex[:6]
-            filename = f"intruder_{ts_str}_{rand_hex}.jpg"
-            upload_path = os.path.abspath(
-                os.path.join(os.path.dirname(__file__), f"../../../../uploads/intruders/{filename}")
+            return persist_captured_photo(
+                image_bgr=probe_img,
+                upload_subdir="intruders",
+                public_subdir="captured",
+                prefix="intruder",
             )
-            public_path = os.path.abspath(
-                os.path.join(os.path.dirname(__file__), f"../../../../public/faces/captured/{filename}")
-            )
-            os.makedirs(os.path.dirname(upload_path), exist_ok=True)
-            os.makedirs(os.path.dirname(public_path), exist_ok=True)
-            cv2.imwrite(upload_path, probe_img)
-            cv2.imwrite(public_path, probe_img)
-            return f"/faces/captured/{filename}"
     except Exception:
         pass
     return None

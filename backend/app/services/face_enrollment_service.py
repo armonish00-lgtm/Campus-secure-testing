@@ -25,6 +25,7 @@ from ai.matcher import FaceMatcher
 from app.core.config import settings
 from app.models.biometric import BiometricTemplate
 from app.models.student import Student
+from app.services.media_utils import persist_captured_photo
 
 _detector: Optional[FaceDetector] = None
 _embedder: Optional[FaceEmbedder] = None
@@ -251,19 +252,18 @@ def extract_enrollment_embeddings(
 
 
 def save_enrolled_photo_file(register_number: str, image_bgr: np.ndarray) -> str:
-    """Save an enrolled student's photo cleanly on disk and return its public /faces URL."""
+    """Save an enrolled student's photo cleanly on disk (or compact data URI on Vercel)."""
     safe_reg = re.sub(r"[^A-Za-z0-9_-]+", "_", register_number.strip().upper()) or "student"
     filename = f"{safe_reg}.jpg"
-
-    upload_path = os.path.join(settings.LOCAL_STORAGE_DIR, "student_photos", filename)
-    public_path = _resolve_repo_path("public", "faces", "enrolled", filename)
-
-    os.makedirs(os.path.dirname(upload_path), exist_ok=True)
-    os.makedirs(os.path.dirname(public_path), exist_ok=True)
-
-    cv2.imwrite(upload_path, image_bgr)
-    cv2.imwrite(public_path, image_bgr)
-    return f"/faces/enrolled/{filename}"
+    return (
+        persist_captured_photo(
+            image_bgr=image_bgr,
+            upload_subdir="student_photos",
+            public_subdir="enrolled",
+            filename=filename,
+        )
+        or f"/faces/enrolled/{filename}"
+    )
 
 
 def _sync_enrolled_embeddings_json(
@@ -418,14 +418,14 @@ def append_verified_face_embedding(
     if not saved_photo_url:
         ts_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         filename = f"{reg_clean}_{ts_str}.jpg"
-        upload_path = os.path.join(settings.LOCAL_STORAGE_DIR, "captured_faces", filename)
-        public_path = _resolve_repo_path("public", "faces", "captured", filename)
-        os.makedirs(os.path.dirname(upload_path), exist_ok=True)
-        os.makedirs(os.path.dirname(public_path), exist_ok=True)
-        cv2.imwrite(upload_path, probe_img)
-        cv2.imwrite(public_path, probe_img)
-        saved_photo_url = f"/faces/captured/{filename}"
-        target_obj.photo_url = saved_photo_url
+        saved_photo_url = persist_captured_photo(
+            image_bgr=probe_img,
+            upload_subdir="captured_faces",
+            public_subdir="captured",
+            filename=filename,
+        )
+        if saved_photo_url:
+            target_obj.photo_url = saved_photo_url
 
     # Cap total stored embeddings at 6 (preserving the first 2 original enrolled embeddings)
     updated_embs = list(existing_embs)

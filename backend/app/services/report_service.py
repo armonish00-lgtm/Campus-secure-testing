@@ -30,6 +30,7 @@ from app.services.institution_scope import (
     effective_cso_institution_id,
     resolve_report_institution_id,
 )
+from app.services.media_utils import persist_captured_photo
 
 
 def _utcnow() -> datetime:
@@ -44,22 +45,17 @@ def _persist_proof_photo(proof_photo: Optional[str]) -> Optional[str]:
         try:
             header, b64_part = raw.split(",", 1)
             ext = "png" if "png" in header.lower() else "jpg"
+            mime = "image/png" if ext == "png" else "image/jpeg"
             raw_bytes = base64.b64decode(b64_part)
             ts_str = _utcnow().strftime("%Y%m%d_%H%M%S")
             filename = f"proof_{ts_str}_{uuid.uuid4().hex[:6]}.{ext}"
-            upload_path = os.path.abspath(
-                os.path.join(os.path.dirname(__file__), f"../../../uploads/proofs/{filename}")
-            )
-            public_path = os.path.abspath(
-                os.path.join(os.path.dirname(__file__), f"../../../public/faces/captured/{filename}")
-            )
-            os.makedirs(os.path.dirname(upload_path), exist_ok=True)
-            os.makedirs(os.path.dirname(public_path), exist_ok=True)
-            with open(upload_path, "wb") as f:
-                f.write(raw_bytes)
-            with open(public_path, "wb") as f:
-                f.write(raw_bytes)
-            return f"/faces/captured/{filename}"
+            return persist_captured_photo(
+                raw_bytes=raw_bytes,
+                upload_subdir="proofs",
+                public_subdir="captured",
+                filename=filename,
+                mime_type=mime,
+            ) or raw
         except Exception:
             return raw
     return raw
